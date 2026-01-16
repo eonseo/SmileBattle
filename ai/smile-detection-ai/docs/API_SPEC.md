@@ -312,12 +312,12 @@ const ws = new WebSocket('ws://localhost:8000/api/v1/ws/stream');
 }
 ```
 
-**웃음 확정 이벤트** (duration 충족 시)
+**웃음 확정 이벤트 (패배)** (duration 충족 시 - 먼저 웃은 사람이 패배)
 ```json
 {
-  "type": "smile_confirmed",
+  "type": "game_over",
   "data": {
-    "face_id": 0,
+    "loser_face_id": 0,
     "smile_probability": 0.85,
     "duration": 0.52,
     "timestamp": 1705401600500
@@ -353,9 +353,9 @@ const ws = new WebSocket('ws://localhost:8000/api/v1/ws/stream');
    ├─ 클라이언트: 프레임 전송 (type: frame)
    └─ 서버: 분석 결과 반환 (type: result)
 
-4. 웃음 확정
-   └─ 서버: smile_confirmed 이벤트 전송
-   └─ 게임: 패배 처리
+4. 웃음 확정 (먼저 웃은 사람 패배)
+   └─ 서버: game_over 이벤트 전송 (loser_face_id 포함)
+   └─ 게임: 해당 face_id 플레이어 패배 처리
 
 5. 라운드 종료 / 게임 종료
    └─ WS 연결 종료
@@ -377,9 +377,9 @@ ws.onmessage = (event) => {
   if (msg.type === 'result') {
     // UI 업데이트
     updateSmileGauge(msg.data.faces);
-  } else if (msg.type === 'smile_confirmed') {
-    // 게임 패배 처리
-    handleGameOver(msg.data.face_id);
+  } else if (msg.type === 'game_over') {
+    // 먼저 웃은 사람 패배 처리
+    handleGameOver(msg.data.loser_face_id);
   }
 };
 
