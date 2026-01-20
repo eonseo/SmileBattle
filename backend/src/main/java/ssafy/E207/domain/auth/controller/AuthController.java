@@ -21,7 +21,6 @@ import ssafy.E207.global.jwt.JwtCookieProvider;
 @RequiredArgsConstructor
 @RequestMapping("/auth")
 public class AuthController {
-
     private final AuthService authService;
     private final JwtCookieProvider jwtCookieProvider;
 
