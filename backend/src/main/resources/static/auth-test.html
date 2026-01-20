@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>E207 소셜 로그인 테스트</title>
+  <style>
+    body { font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; max-width: 800px; margin: 32px auto; padding: 0 16px; }
+    code, pre { background: #f6f8fa; padding: 2px 6px; border-radius: 4px; }
+    pre { padding: 12px; overflow: auto; }
+    button { margin-right: 8px; margin-bottom: 8px; padding: 10px 12px; cursor: pointer; }
+    .hint { color: #555; }
+  </style>
+</head>
+<body>
+  <h1>소셜 로그인 테스트 페이지</h1>
+  <p class="hint">프론트 없이도 OAuth 로그인 플로우를 브라우저에서 태울 수 있게 만든 테스트 페이지입니다.</p>
+
+  <h2>1) 로그인 시작</h2>
+  <p>
+    <button onclick="location.href='/auth/test/KAKAO/start'">Kakao 시작</button>
+    <button onclick="location.href='/auth/test/NAVER/start'">Naver 시작</button>
+    <button onclick="location.href='/auth/test/GOOGLE/start'">Google 시작</button>
+  </p>
+
+  <h2>2) 콜백 결과</h2>
+  <p class="hint">로그인 성공 후 콜백 API가 JSON을 응답합니다. 브라우저에서는 그대로 보이고, 개발자도구 Network에서 <code>Set-Cookie</code>도 확인할 수 있어요.</p>
+
+  <h2>중요 설정</h2>
+  <ul>
+    <li>각 소셜 콘솔에 <code>redirect_uri</code>로 백엔드 콜백 URL을 등록해야 합니다.</li>
+    <li>예: <code>http://localhost:8080/auth/test/KAKAO/callback</code></li>
+    <li>현재 백엔드는 <code>application.yml</code>의 <code>oauth.*.redirect-uri</code> 값을 사용합니다.</li>
+  </ul>
+
+  <h2>회원가입 필요 케이스</h2>
+  <p class="hint">
+    가입된 유저가 없으면 <code>404</code>와 함께 <code>registerToken</code>이 내려오도록 처리돼 있습니다.
+    그 토큰을 사용해 기존 <code>POST /auth/regist</code>로 회원가입을 진행하면 됩니다.
+  </p>
+
+  <h2>로그인 API 직접 호출 예시</h2>
+  <pre>
+POST /auth/login
+{
+  "oauthProvider": "KAKAO",
+  "authorizationCode": "...",
+  "redirectUri": "http://localhost:8080/auth/test/KAKAO/callback"
+}
+  </pre>
+</body>
+</html>
+
