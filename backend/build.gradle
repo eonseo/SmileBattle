@@ -46,6 +46,9 @@ dependencies {
 
     /* ====== prometheus ====== */
     implementation 'io.micrometer:micrometer-registry-prometheus'
+
+	/* ====== .env 관리 ====== */
+    implementation 'io.github.cdimascio:dotenv-java:3.0.0'
 }
 
 tasks.named('test') {
