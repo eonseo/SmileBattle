@@ -1,5 +1,6 @@
 package ssafy.E207.domain.auth.controller;
 
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -52,8 +53,9 @@ public class AuthTestController {
     private final GoogleProperties googleProperties;
 
     @GetMapping("/{provider}/start")
-    public ResponseEntity<Void> start(@PathVariable OAuthProvider provider) {
-        String redirectUri = getRedirectUri(provider);
+    public ResponseEntity<Void> start(@PathVariable OAuthProvider provider, HttpServletRequest httpRequest) {
+        // provider는 redirect_uri에 포함되어야 최종 콜백(auth-callback.html)에서 다시 확인 가능
+        String redirectUri = buildAbsoluteRedirectUri(httpRequest, provider);
 
         String authorizeUrl = switch (provider) {
             case KAKAO -> UriComponentsBuilder
@@ -68,7 +70,6 @@ public class AuthTestController {
                     .queryParam("response_type", "code")
                     .queryParam("client_id", naverProperties.getClientId())
                     .queryParam("redirect_uri", redirectUri)
-                    // state는 네이버가 권장(필수에 가깝지만), 테스트 편의를 위해 고정값
                     .queryParam("state", "E207")
                     .build(true)
                     .toUriString();
@@ -121,6 +122,16 @@ public class AuthTestController {
                 .body(new ResTemplate<>(HttpStatus.OK, "소셜 로그인 테스트 성공", tokens));
     }
 
+    private String buildAbsoluteRedirectUri(HttpServletRequest request, OAuthProvider provider) {
+        String host = request.getHeader("Host");
+        String scheme = request.getScheme();
+        if (host == null || host.isBlank()) {
+            host = "localhost:8080";
+        }
+        // redirect_uri 자체에 provider를 포함(이 값이 카카오 콘솔에 정확히 등록돼 있어야 함)
+        return scheme + "://" + host + "/auth-callback.html?provider=" + provider.name();
+    }
+
     private String getRedirectUri(OAuthProvider provider) {
         return switch (provider) {
             case KAKAO -> kakaoProperties.getRedirectUri();
@@ -129,4 +140,3 @@ public class AuthTestController {
         };
     }
 }
-
