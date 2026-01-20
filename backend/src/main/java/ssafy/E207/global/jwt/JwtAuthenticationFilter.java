@@ -136,7 +136,27 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
 	@Override
 	protected boolean shouldNotFilter(HttpServletRequest request) throws ServletException {
-		// 모든 요청에 대해 필터를 수행하되, 헤더가 없으면 doFilterInternal에서 자연스럽게 넘어감
-		return false;
+		String path = request.getServletPath();
+		if (path == null) {
+			return false;
+		}
+
+		// 정적 리소스 및 테스트 페이지는 인증/토큰 파싱 대상이 아님
+		return path.equals("/")
+				|| path.equals("/auth-test.html")
+				|| path.equals("/favicon.ico")
+				|| path.startsWith("/css/")
+				|| path.startsWith("/js/")
+				|| path.startsWith("/images/")
+				|| path.startsWith("/webjars/")
+				|| path.endsWith(".html")
+				|| path.endsWith(".css")
+				|| path.endsWith(".js")
+				|| path.endsWith(".png")
+				|| path.endsWith(".jpg")
+				|| path.endsWith(".jpeg")
+				|| path.endsWith(".gif")
+				|| path.endsWith(".svg")
+				|| path.endsWith(".ico");
 	}
 }

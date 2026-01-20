@@ -26,7 +26,7 @@ import org.springframework.util.Assert;
  * </ul>
  */
 @Getter
-//@ConfigurationProperties(prefix = "jwt")
+@ConfigurationProperties(prefix = "jwt")
 public class JwtProperties {
 
 	private final String secret;
