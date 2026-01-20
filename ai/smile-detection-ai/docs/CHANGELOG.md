@@ -10,10 +10,16 @@
 - `api/` 폴더 생성 - FastAPI 서버 코드
 - `api/main.py` - 서버 진입점, CORS 설정
 - `api/routers/health.py` - GET /health 엔드포인트
-- `api/routers/analyze.py` - POST /analyze/image, /analyze/base64 엔드포인트
+- `api/routers/analyze.py` - POST /analyze/image, /analyze/base64, /analyze/batch 엔드포인트
 - `api/routers/settings.py` - GET, PATCH /settings 엔드포인트
-- `api/schemas/` - Pydantic 스키마 정의
-- `api/services/model_service.py` - 모델 로딩 및 추론 서비스 (싱글톤)
+- `api/schemas/` - Pydantic 스키마 정의 (BatchFramesRequest 추가)
+- `api/services/model_service.py` - 모델 로딩 및 추론 서비스 (싱글톤, analyze_sequence 추가)
+
+### 배치 API 추가 (Y자형 듀얼헤드)
+- `POST /analyze/batch` - 10프레임 시퀀스 배치 분석
+- 입력: `(1, seq_len, C, H, W)` 형태로 LSTM에 전달
+- Smile Head: 시퀀스 전체의 시간적 패턴으로 웃음 판단
+- Emotion Head: 마지막 프레임 기준 감정 분류
 
 ### 아키텍처 결정
 - HTTP 전용 (WebSocket 제외)

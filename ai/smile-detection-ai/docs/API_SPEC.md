@@ -169,7 +169,79 @@ POST /analyze/base64
 
 ---
 
-### 4. 설정 조회/변경
+### 4. 프레임 시퀀스 배치 분석 (메인 API)
+
+10프레임 시퀀스를 받아 Y자형 듀얼헤드 모델로 분석
+
+```
+POST /analyze/batch
+```
+
+**Request**
+- Content-Type: `application/json`
+
+```json
+{
+  "frames": [
+    "base64_frame_1",
+    "base64_frame_2",
+    "...",
+    "base64_frame_10"
+  ],
+  "threshold": 0.18,
+  "return_faces": false
+}
+```
+
+| 파라미터 | 타입 | 필수 | 설명 |
+|----------|------|------|------|
+| `frames` | string[] | O | Base64 인코딩된 프레임 리스트 (10프레임 권장) |
+| `threshold` | float | X | 웃음 임계값 (기본: 0.18) |
+| `return_faces` | bool | X | 크롭된 얼굴 이미지 반환 여부 (기본: false) |
+
+**응답**
+```json
+{
+  "success": true,
+  "data": {
+    "smile": {
+      "probability": 0.85,
+      "is_smiling": true
+    },
+    "emotion": {
+      "label": "Happy",
+      "confidence": 0.72,
+      "all_scores": {
+        "Neutral": 0.10,
+        "Anger": 0.02,
+        "Disgust": 0.01,
+        "Fear": 0.03,
+        "Happy": 0.72,
+        "Sad": 0.05,
+        "Surprise": 0.07
+      }
+    },
+    "bbox": {
+      "x1": 100,
+      "y1": 50,
+      "x2": 200,
+      "y2": 180
+    },
+    "sequence_length": 10,
+    "processing_time_ms": 85
+  }
+}
+```
+
+**모델 동작 방식 (Y자형 듀얼헤드)**
+- 10프레임을 `(1, 10, C, H, W)` 형태로 모델에 입력
+- CNN: 각 프레임에서 특징 추출
+- LSTM: 시간적 패턴 학습 → **웃음 확률** 출력
+- Emotion Head: 마지막 프레임 기준 → **감정 분류** 출력
+
+---
+
+### 5. 설정 조회/변경
 
 #### 현재 설정 조회
 ```
@@ -203,40 +275,53 @@ PATCH /settings
 
 ## 게임 연동 시나리오 (HTTP 방식)
 
-### 프론트엔드 연동 예시
+### 프론트엔드 연동 예시 (배치 API 사용)
 
 ```javascript
-// 프레임 분석 요청 (10fps 반복 호출)
-async function analyzeFrame(canvas) {
-  const base64 = canvas.toDataURL('image/jpeg', 0.8).split(',')[1];
+// 프레임 버퍼 (10프레임 수집)
+const frameBuffer = [];
+const BATCH_SIZE = 10;
 
-  const response = await fetch('http://localhost:8000/api/v1/analyze/base64', {
+// 프레임 수집 (10fps)
+function captureFrame(video, canvas) {
+  const ctx = canvas.getContext('2d');
+  ctx.drawImage(video, 0, 0);
+  const base64 = canvas.toDataURL('image/jpeg', 0.8).split(',')[1];
+  frameBuffer.push(base64);
+}
+
+// 10프레임 모이면 배치 분석
+async function analyzeBatch() {
+  if (frameBuffer.length < BATCH_SIZE) return;
+
+  const frames = frameBuffer.splice(0, BATCH_SIZE);
+
+  const response = await fetch('http://localhost:8000/api/v1/analyze/batch', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      image: base64,
+      frames: frames,
       threshold: 0.18
     })
   });
 
   const result = await response.json();
 
-  if (result.success && result.data.faces.length > 0) {
-    const face = result.data.faces[0];
-    updateSmileGauge(face.smile.probability);
+  if (result.success) {
+    updateSmileGauge(result.data.smile.probability);
 
-    if (face.smile.is_smiling) {
+    if (result.data.smile.is_smiling) {
       // 백엔드로 게이지 정보 전송 (WS)
-      sendToBackend(face.smile.probability);
+      sendToBackend(result.data.smile.probability);
     }
   }
 }
 
-// 10fps로 반복 호출
-setInterval(() => {
-  captureFrame(video, canvas);
-  analyzeFrame(canvas);
-}, 100);
+// 10fps로 프레임 캡처
+setInterval(() => captureFrame(video, canvas), 100);
+
+// 1초마다 배치 분석 (10프레임씩)
+setInterval(() => analyzeBatch(), 1000);
 ```
 
 ---
@@ -259,3 +344,4 @@ setInterval(() => {
 |------|------|----------|
 | 1.0.0 | 2025-01-16 | 초기 버전 |
 | 1.1.0 | 2025-01-20 | WebSocket 제거, HTTP 전용으로 변경 |
+| 1.2.0 | 2025-01-20 | 배치 API 추가 (Y자형 듀얼헤드, LSTM 시퀀스 입력) |

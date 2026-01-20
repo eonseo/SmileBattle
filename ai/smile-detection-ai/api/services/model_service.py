@@ -212,6 +212,102 @@ class ModelService:
         image = cv2.imdecode(nparr, cv2.IMREAD_COLOR)
         return image
 
+    def analyze_sequence(
+        self,
+        frames: List[np.ndarray],
+        threshold: Optional[float] = None,
+        return_faces: bool = False
+    ) -> Dict:
+        """
+        프레임 시퀀스 분석 (Y자형 듀얼헤드)
+        - 10프레임을 한 번에 받아서 (1, seq_len, C, H, W) 형태로 모델에 입력
+        - Smile Head: LSTM으로 시간적 패턴 분석
+        - Emotion Head: 마지막 프레임 기준 감정 분류
+        """
+        start_time = time.time()
+
+        if threshold is None:
+            threshold = self.settings["smile_threshold"]
+
+        if not frames:
+            return {
+                "smile": {"probability": 0.0, "is_smiling": False},
+                "emotion": None,
+                "sequence_length": 0,
+                "processing_time_ms": int((time.time() - start_time) * 1000)
+            }
+
+        # 첫 프레임에서 얼굴 탐지 (이후 프레임은 같은 위치 사용)
+        first_frame = frames[0]
+        faces = self.extract_faces(first_frame)
+
+        if not faces:
+            return {
+                "smile": {"probability": 0.0, "is_smiling": False},
+                "emotion": None,
+                "faces_detected": 0,
+                "sequence_length": len(frames),
+                "processing_time_ms": int((time.time() - start_time) * 1000)
+            }
+
+        # 첫 번째 얼굴 기준으로 처리 (단일 플레이어)
+        face_data = faces[0]
+        bbox = face_data["bbox"]
+
+        # 각 프레임에서 같은 위치의 얼굴 크롭 후 텐서로 변환
+        frame_tensors = []
+        for frame in frames:
+            face_img = frame[bbox["y1"]:bbox["y2"], bbox["x1"]:bbox["x2"]]
+            if face_img.size > 0:
+                tensor = self.preprocess_face(face_img)
+                frame_tensors.append(tensor)
+
+        if not frame_tensors:
+            return {
+                "smile": {"probability": 0.0, "is_smiling": False},
+                "emotion": None,
+                "faces_detected": 0,
+                "sequence_length": len(frames),
+                "processing_time_ms": int((time.time() - start_time) * 1000)
+            }
+
+        # (seq_len, C, H, W) -> (1, seq_len, C, H, W)
+        sequence_tensor = torch.stack(frame_tensors).unsqueeze(0).to(self.device)
+
+        # 모델 추론
+        with torch.no_grad():
+            smile_logits, emotion_logits = self.model(sequence_tensor)
+            smile_prob = torch.sigmoid(smile_logits).item()
+            emotion_probs = torch.softmax(emotion_logits, dim=1).squeeze().cpu().numpy()
+
+        # 감정 레이블
+        emotion_labels = ["Neutral", "Anger", "Disgust", "Fear", "Happy", "Sad", "Surprise"]
+        emotion_idx = int(np.argmax(emotion_probs))
+
+        result = {
+            "smile": {
+                "probability": round(smile_prob, 4),
+                "is_smiling": smile_prob >= threshold
+            },
+            "emotion": {
+                "label": emotion_labels[emotion_idx],
+                "confidence": round(float(emotion_probs[emotion_idx]), 4),
+                "all_scores": {
+                    label: round(float(prob), 4)
+                    for label, prob in zip(emotion_labels, emotion_probs)
+                }
+            },
+            "bbox": bbox,
+            "sequence_length": len(frame_tensors),
+            "processing_time_ms": int((time.time() - start_time) * 1000)
+        }
+
+        if return_faces:
+            _, buffer = cv2.imencode('.jpg', face_data["image"])
+            result["face_image"] = base64.b64encode(buffer).decode('utf-8')
+
+        return result
+
     def get_settings(self) -> Dict:
         return self.settings.copy()
 
