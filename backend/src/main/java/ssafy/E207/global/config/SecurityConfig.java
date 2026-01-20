@@ -56,7 +56,7 @@ public class SecurityConfig {
 								"/auth/login",
 								"/auth/regist",
 								"/auth/refresh",
-								"/auth/test/**",
+								"/oauth2/**",
 								"/user/nickname",
 								"/error")
 						.permitAll()

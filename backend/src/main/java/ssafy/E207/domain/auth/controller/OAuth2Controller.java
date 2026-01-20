@@ -1,6 +1,6 @@
 package ssafy.E207.domain.auth.controller;
 
-import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -14,12 +14,14 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.util.UriComponentsBuilder;
 import ssafy.E207.domain.auth.dto.request.OAuthLoginRequest;
 import ssafy.E207.domain.auth.dto.response.AuthTokenResponse;
+import ssafy.E207.domain.auth.exception.NeedRegistrationException;
+import ssafy.E207.domain.auth.exception.SocialAuthException;
+import ssafy.E207.domain.auth.service.AuthService;
 import ssafy.E207.global.common.enums.OAuthProvider;
 import ssafy.E207.global.common.template.ResTemplate;
 import ssafy.E207.global.config.social.GoogleProperties;
 import ssafy.E207.global.config.social.KakaoProperties;
 import ssafy.E207.global.config.social.NaverProperties;
-import ssafy.E207.domain.auth.service.AuthService;
 import ssafy.E207.global.jwt.JwtCookieProvider;
 
 import java.util.Objects;
@@ -28,22 +30,17 @@ import static org.springframework.http.HttpHeaders.LOCATION;
 import static org.springframework.http.HttpHeaders.SET_COOKIE;
 
 /**
- * 프론트 없이도 소셜 로그인 플로우를 브라우저로 테스트할 수 있게 해주는 컨트롤러입니다.
+ * 현업형 OAuth2 라우팅.
  *
- * <p>
- * 1) /auth/test/{provider}/start 로 접속 -> 각 provider authorize URL로 리다이렉트
- * 2) 소셜 로그인 성공 -> provider가 redirect_uri로 code 전달
- * 3) /auth/test/{provider}/callback 이 code를 받아서 기존 /auth/login 로직(AuthService#login)을 호출
- * </p>
- *
- * <p>
- * 주의: redirect_uri는 각 소셜 콘솔에 반드시 등록되어 있어야 합니다.
- * </p>
+ * <ul>
+ *   <li>인가 시작: GET /oauth2/authorization/{provider}</li>
+ *   <li>인가 콜백: GET /oauth2/callback/{provider}</li>
+ * </ul>
  */
 @RestController
 @RequiredArgsConstructor
-@RequestMapping("/auth/test")
-public class AuthTestController {
+@RequestMapping("/oauth2")
+public class OAuth2Controller {
 
     private final AuthService authService;
     private final JwtCookieProvider jwtCookieProvider;
@@ -52,27 +49,23 @@ public class AuthTestController {
     private final NaverProperties naverProperties;
     private final GoogleProperties googleProperties;
 
-    @GetMapping("/{provider}/start")
-    public ResponseEntity<Void> start(@PathVariable OAuthProvider provider, HttpServletRequest httpRequest) {
-        // provider는 redirect_uri에 포함되어야 최종 콜백(auth-callback.html)에서 다시 확인 가능
-        String redirectUri = buildAbsoluteRedirectUri(httpRequest, provider);
+    @GetMapping("/authorization/{provider}")
+    public ResponseEntity<Void> authorization(@PathVariable String provider) {
+        OAuthProvider oauthProvider = parseProvider(provider);
+        String redirectUri = getRedirectUri(oauthProvider);
 
-        String authorizeUrl = switch (provider) {
+        UriComponentsBuilder builder = switch (oauthProvider) {
             case KAKAO -> UriComponentsBuilder
                     .fromUriString("https://kauth.kakao.com/oauth/authorize")
                     .queryParam("response_type", "code")
                     .queryParam("client_id", kakaoProperties.getClientId())
-                    .queryParam("redirect_uri", redirectUri)
-                    .build(true)
-                    .toUriString();
+                    .queryParam("redirect_uri", redirectUri);
             case NAVER -> UriComponentsBuilder
                     .fromUriString("https://nid.naver.com/oauth2.0/authorize")
                     .queryParam("response_type", "code")
                     .queryParam("client_id", naverProperties.getClientId())
                     .queryParam("redirect_uri", redirectUri)
-                    .queryParam("state", "E207")
-                    .build(true)
-                    .toUriString();
+                    .queryParam("state", "E207");
             case GOOGLE -> UriComponentsBuilder
                     .fromUriString("https://accounts.google.com/o/oauth2/v2/auth")
                     .queryParam("response_type", "code")
@@ -80,56 +73,88 @@ public class AuthTestController {
                     .queryParam("redirect_uri", redirectUri)
                     .queryParam("scope", "openid email profile")
                     .queryParam("access_type", "offline")
-                    .queryParam("prompt", "consent")
-                    .build(true)
-                    .toUriString();
+                    .queryParam("prompt", "consent");
         };
+
+        String authorizeUrl = builder.build().encode().toUriString();
 
         return ResponseEntity.status(HttpStatus.FOUND)
                 .header(LOCATION, authorizeUrl)
                 .build();
     }
 
-    @GetMapping("/{provider}/callback")
-    public ResponseEntity<ResTemplate<?>> callback(
-            @PathVariable OAuthProvider provider,
+    @GetMapping("/callback/{provider}")
+    public Object callback(
+            @PathVariable String provider,
             @Valid @RequestParam("code") String code,
             @RequestParam(value = "state", required = false) String state,
             @RequestParam(value = "error", required = false) String error,
-            @RequestParam(value = "error_description", required = false) String errorDescription
+            @RequestParam(value = "error_description", required = false) String errorDescription,
+            @RequestParam(value = "redirect", required = false) String redirect,
+            HttpServletResponse response
     ) {
+        OAuthProvider oauthProvider = parseProvider(provider);
+
         if (error != null) {
             String message = "소셜 로그인 실패: " + error + (errorDescription != null ? (" (" + errorDescription + ")") : "");
             return ResponseEntity.status(HttpStatus.BAD_REQUEST)
                     .body(ResTemplate.error(HttpStatus.BAD_REQUEST, message));
         }
 
-        // 네이버는 state 검증이 원칙이지만, 여기선 간단히만 체크
-        if (provider == OAuthProvider.NAVER && state != null && !Objects.equals(state, "E207")) {
+        if (oauthProvider == OAuthProvider.NAVER && state != null && !Objects.equals(state, "E207")) {
             return ResponseEntity.status(HttpStatus.BAD_REQUEST)
                     .body(ResTemplate.error(HttpStatus.BAD_REQUEST, "state 값이 올바르지 않습니다."));
         }
 
-        String redirectUri = getRedirectUri(provider);
+        String redirectUri = getRedirectUri(oauthProvider);
+        OAuthLoginRequest request = new OAuthLoginRequest(oauthProvider, code, redirectUri);
 
-        OAuthLoginRequest request = new OAuthLoginRequest(provider, code, redirectUri);
-        AuthTokenResponse tokens = authService.login(request);
+        // 기본 리다이렉트 목적지
+        String target = (redirect == null || redirect.isBlank()) ? "/auth-test.html" : redirect;
 
-        ResponseCookie refreshCookie = jwtCookieProvider.createRefreshTokenCookie(tokens.refreshToken());
+        try {
+            AuthTokenResponse tokens = authService.login(request);
 
-        return ResponseEntity.status(HttpStatus.OK)
-                .header(SET_COOKIE, jwtCookieProvider.asHeader(refreshCookie))
-                .body(new ResTemplate<>(HttpStatus.OK, "소셜 로그인 테스트 성공", tokens));
+            ResponseCookie refreshCookie = jwtCookieProvider.createRefreshTokenCookie(tokens.refreshToken());
+            response.addHeader(SET_COOKIE, jwtCookieProvider.asHeader(refreshCookie));
+
+            String targetUrl = UriComponentsBuilder.fromUriString(target)
+                    .queryParam("accessToken", tokens.accessToken())
+                    .build(true)
+                    .toUriString();
+
+            return ResponseEntity.status(HttpStatus.FOUND)
+                    .header(LOCATION, targetUrl)
+                    .build();
+        } catch (NeedRegistrationException e) {
+            // 신규 유저: registerToken을 넘겨서 auth-test.html에서 회원가입 테스트로 이어갈 수 있게 함
+            String targetUrl = UriComponentsBuilder.fromUriString(target)
+                    .queryParam("registerToken", e.getRegisterToken())
+                    .build(true)
+                    .toUriString();
+
+            return ResponseEntity.status(HttpStatus.FOUND)
+                    .header(LOCATION, targetUrl)
+                    .build();
+        } catch (SocialAuthException e) {
+            // 외부 OAuth 서버 통신 오류(구글 토큰 교환 실패 등)
+            String targetUrl = UriComponentsBuilder.fromUriString(target)
+                    .queryParam("oauthError", e.getMessage())
+                    .build(true)
+                    .toUriString();
+
+            return ResponseEntity.status(HttpStatus.FOUND)
+                    .header(LOCATION, targetUrl)
+                    .build();
+        }
     }
 
-    private String buildAbsoluteRedirectUri(HttpServletRequest request, OAuthProvider provider) {
-        String host = request.getHeader("Host");
-        String scheme = request.getScheme();
-        if (host == null || host.isBlank()) {
-            host = "localhost:8080";
+    private OAuthProvider parseProvider(String raw) {
+        try {
+            return OAuthProvider.valueOf(raw.trim().toUpperCase());
+        } catch (Exception e) {
+            throw new IllegalArgumentException("지원하지 않는 provider 입니다: " + raw);
         }
-        // redirect_uri 자체에 provider를 포함(이 값이 카카오 콘솔에 정확히 등록돼 있어야 함)
-        return scheme + "://" + host + "/auth-callback.html?provider=" + provider.name();
     }
 
     private String getRedirectUri(OAuthProvider provider) {

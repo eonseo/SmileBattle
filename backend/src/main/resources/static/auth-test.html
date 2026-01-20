@@ -28,9 +28,9 @@
     <div class="card">
       <h2>1) 로그인 시작</h2>
       <p class="row">
-        <button onclick="location.href='/auth/test/KAKAO/start'">Kakao 시작</button>
-        <button onclick="location.href='/auth/test/NAVER/start'">Naver 시작</button>
-        <button onclick="location.href='/auth/test/GOOGLE/start'">Google 시작</button>
+        <button onclick="location.href='/oauth2/authorization/KAKAO'">Kakao 시작</button>
+        <button onclick="location.href='/oauth2/authorization/NAVER'">Naver 시작</button>
+        <button onclick="location.href='/oauth2/authorization/GOOGLE'">Google 시작</button>
         <button onclick="clearLocal()">결과 초기화</button>
       </p>
       <p class="small">로그인 후 콜백 API가 JSON을 응답합니다. 이 페이지는 마지막 결과를 로컬에 저장해 토큰을 표시합니다.</p>
@@ -94,9 +94,10 @@
       <h2>설정 참고</h2>
       <ul>
         <li>각 소셜 콘솔에 <code>redirect_uri</code>로 아래 URL을 등록해야 합니다.</li>
-        <li>예: <code>http://localhost:8080/auth-callback.html</code></li>
-        <li>이때 provider는 authorize 요청에서 <code>provider=KAKAO</code> 같은 queryParam으로 함께 전달됩니다.</li>
-        <li>인가코드(code)는 위 콜백 페이지가 받고, 페이지가 백엔드 콜백 API(<code>/auth/test/{provider}/callback</code>)를 호출해서 토큰을 발급합니다.</li>
+        <li>Kakao: <code>http://localhost:8080/oauth2/callback/kakao</code></li>
+        <li>Naver: <code>http://localhost:8080/oauth2/callback/naver</code></li>
+        <li>Google: <code>http://localhost:8080/oauth2/callback/google</code></li>
+        <li>인가 시작 URL: <code>http://localhost:8080/oauth2/authorization/{provider}</code></li>
       </ul>
     </div>
   </div>
@@ -134,18 +135,17 @@
     }
 
     function applyPayload(payload) {
-      // ResTemplate 형태를 가정
       setText('lastResponse', safeJsonStringify(payload));
 
       const data = payload?.data;
-      // 로그인/회원가입 성공 시 AuthTokenResponse
       if (data?.accessToken) setText('accessToken', data.accessToken);
       if (data?.refreshToken) setText('refreshToken', data.refreshToken);
-
-      // 회원가입 필요 시 NeedRegistrationResponse
       if (data?.registerToken) setText('registerToken', data.registerToken);
 
-      // refreshToken은 쿠키에서도 시도(단, HttpOnly라면 실패)
+      // oauthError는 별도 필드이므로 lastResponse로만 확인
+
+      // refreshToken은 HttpOnly 쿠키라면 JS로 읽을 수 없고, 화면에 안 찍히는 것이 정상.
+      // cookieRefresh는 HttpOnly=false인 개발환경에서만 동작 가능.
       const refreshCookieName = getRefreshCookieNameFromLastResponseOrDefault();
       const cookieRefresh = readCookie(refreshCookieName);
       if (cookieRefresh) setText('refreshToken', cookieRefresh);
@@ -175,63 +175,99 @@
       setText('signUpResponse', '');
     }
 
-    // 페이지 로드시 저장된 결과 자동 로드
+    function getQueryParam(name) {
+      try {
+        const url = new URL(location.href);
+        return url.searchParams.get(name);
+      } catch {
+        return null;
+      }
+    }
+
+    function stripQueryParams() {
+      try {
+        const url = new URL(location.href);
+        if ([...url.searchParams.keys()].length === 0) return;
+        url.search = '';
+        history.replaceState({}, document.title, url.toString());
+      } catch {
+        // ignore
+      }
+    }
+
+    function bootstrapFromCallbackRedirect() {
+      const accessToken = getQueryParam('accessToken');
+      const registerToken = getQueryParam('registerToken');
+      const oauthError = getQueryParam('oauthError');
+      if (!accessToken && !registerToken && !oauthError) return;
+
+      const payload = {
+        code: oauthError ? 500 : (registerToken ? 404 : 200),
+        message: oauthError
+          ? 'OAuth 처리 중 오류(redirect)'
+          : (registerToken ? '회원가입이 필요합니다.(redirect)' : '소셜 로그인 성공(redirect)'),
+        data: {}
+      };
+
+      if (accessToken) payload.data.accessToken = accessToken;
+      if (registerToken) payload.data.registerToken = registerToken;
+      if (oauthError) payload.data.oauthError = oauthError;
+
+      saveToStorage(payload);
+      applyPayload(payload);
+
+      // 토큰/에러가 URL에 남지 않도록 제거
+      stripQueryParams();
+    }
+
+    // 1) 콜백 redirect 쿼리(accessToken/registerToken/oauthError)가 있으면 최우선 반영
+    bootstrapFromCallbackRedirect();
+
+    // 2) 그 다음 저장된 결과 자동 로드
     loadFromStorage();
 
-    // ---- 여기부터는 "A안" 지원: 콜백 JSON을 브라우저에서 확인한 뒤, 사용자가 붙여넣기 없이도 페이지에 남기기
-    // 콜백 응답을 이 페이지가 직접 받을 수는 없지만, 사용자가 콜백 JSON을 복사하기 귀찮으니
-    // 브라우저 Back으로 돌아왔을 때 마지막 저장값을 보여주는 방식으로 운영.
-
-    async function fetchRefresh() {
-      try {
-        const res = await fetch('/auth/refresh', { method: 'POST', credentials: 'include' });
-        const json = await res.json();
-        setText('lastResponse', safeJsonStringify(json));
+    function fetchRefresh() {
+      fetch('/auth/refresh', {
+        method: 'POST',
+        credentials: 'include'
+      })
+      .then(async (response) => {
+        const json = await response.json();
         saveToStorage(json);
         applyPayload(json);
-      } catch (e) {
-        setText('lastResponse', String(e));
-      }
+      })
+      .catch(e => {
+        const payload = { code: 500, message: 'refresh 호출 실패', data: { oauthError: String(e) } };
+        saveToStorage(payload);
+        applyPayload(payload);
+      });
     }
 
-    async function signUp() {
-      const registerToken = document.getElementById('registerToken')?.value?.trim();
-      const nickname = document.getElementById('nickname')?.value?.trim();
-      const isMarketingRaw = document.getElementById('isMarketing')?.value?.trim();
+    function signUp() {
+      const registerToken = document.getElementById('registerToken').value.trim();
+      const nickname = document.getElementById('nickname').value.trim();
+      const isMarketing = document.getElementById('isMarketing').value.trim();
 
-      if (!registerToken) {
-        setText('signUpResponse', 'registerToken이 없습니다. 먼저 소셜 로그인 후 회원가입 필요 응답을 받아주세요.');
-        return;
-      }
-      if (!nickname) {
-        setText('signUpResponse', 'nickname을 입력해주세요.');
-        return;
-      }
+      if (!registerToken) return alert('회원가입 토큰이 없습니다.');
+      if (!nickname) return alert('닉네임을 입력해 주세요.');
 
-      const isMarketing = String(isMarketingRaw).toLowerCase() === 'true';
-
-      const body = { registerToken, nickname, isMarketing };
-
-      try {
-        const res = await fetch('/auth/regist', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          credentials: 'include',
-          body: JSON.stringify(body)
-        });
-        const json = await res.json();
-        setText('signUpResponse', safeJsonStringify(json));
-        // 회원가입 성공하면 access/refresh 토큰이 내려오므로 바로 반영
-        saveToStorage(json);
-        applyPayload(json);
-      } catch (e) {
-        setText('signUpResponse', String(e));
-      }
+      fetch('/auth/regist', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+        },
+        credentials: 'include',
+        body: JSON.stringify({
+          registerToken,
+          nickname,
+          isMarketing: (isMarketing === 'true'),
+        }),
+      })
+      .then(response => response.json())
+      .then(applyPayload)
+      .catch(console.error);
     }
-
-    // 사용자가 콜백 JSON을 복사해서 붙여넣을 수 있는 간단 입력도 제공(옵션)
-    // 콘솔에서: localStorage.setItem('E207_AUTH_TEST_LAST', JSON.stringify(<콜백 JSON>)); 이후 '저장된 결과 불러오기'
   </script>
 </body>
 </html>
-
