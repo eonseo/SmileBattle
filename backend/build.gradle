@@ -29,6 +29,11 @@ dependencies {
 	implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
 	implementation 'org.springframework.boot:spring-boot-starter-security'
 	implementation 'org.springframework.boot:spring-boot-starter-web'
+	implementation 'org.springframework.boot:spring-boot-starter-validation' // 추가: Bean Validation API 및 구현 (Hibernate Validator)
+	implementation 'org.springframework.boot:spring-boot-starter-data-redis' // 추가: Redis 사용(RefreshToken 등)
+	implementation 'io.jsonwebtoken:jjwt-api:0.11.5'
+	runtimeOnly 'io.jsonwebtoken:jjwt-impl:0.11.5'
+	runtimeOnly 'io.jsonwebtoken:jjwt-jackson:0.11.5' // jjwt에서 Jackson을 사용한 Claims 파싱
 	compileOnly 'org.projectlombok:lombok'
 	runtimeOnly 'com.mysql:mysql-connector-j'
 	annotationProcessor 'org.projectlombok:lombok'
@@ -41,6 +46,12 @@ dependencies {
 
     /* ====== prometheus ====== */
     implementation 'io.micrometer:micrometer-registry-prometheus'
+
+	/* ====== .env 관리 ====== */
+    implementation 'io.github.cdimascio:dotenv-java:3.0.0'
+
+	/* ====== Swagger 등록 ====== */
+	implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:2.8.6'
 }
 
 tasks.named('test') {
