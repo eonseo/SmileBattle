@@ -52,6 +52,7 @@
 | `scripts/preprocess_video.py` | 비디오 전처리 |
 | `scripts/record_video.py` | 비디오 녹화 |
 | `scripts/verify_smiles_dataset.py` | 데이터셋 검증 |
+| `scripts/export_onnx.py` | ONNX 변환 스크립트 |
 
 ### 테스트
 | 파일 | 설명 |
@@ -128,14 +129,16 @@ data/
 **현재 브랜치**: `fast-api-11`
 
 **마지막 작업** (2025-01-21):
-- Binary 배치 API 구현 (`/analyze/binary-batch`)
-- 프론트와 협의: Binary 전송, Window=10, Stride=8
-- 수정 파일: `api/schemas/analyze.py`, `api/services/model_service.py`, `api/routers/analyze.py`, `docs/API_SPEC.md`
+- Window=3, Stride=2로 변경 (10프레임에서 축소)
+- HTTP 오버헤드 식별 (Server Time 12ms, HTTP Total이 병목)
+- ONNX 변환 스크립트 작성 및 실행 (`scripts/export_onnx.py`)
+- ONNX 모델 생성: `models/smile_detector.onnx` (7.36MB)
+- 프론트엔드 직접 추론 가이드 작성 (`docs/FRONTEND_INFERENCE.md`)
 
 **다음 할 일**:
-- [ ] 프론트와 연동 테스트
-- [ ] GPU 환경 성능 테스트
-- [ ] Fine-tuning (필요 시)
+- [ ] 프론트에서 ONNX Runtime Web으로 직접 추론 연동
+- [ ] MediaPipe 얼굴 탐지 + ONNX 추론 통합
+- [ ] 성능 비교 테스트 (서버 API vs 프론트 직접 추론)
 
 ---
 
