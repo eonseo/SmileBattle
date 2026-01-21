@@ -45,3 +45,35 @@ class BatchFramesRequest(BaseModel):
     frames: List[str]  # base64 인코딩된 프레임 리스트
     threshold: Optional[float] = 0.18
     return_faces: Optional[bool] = False
+
+
+class FrameScore(BaseModel):
+    """프레임별 점수"""
+    frame: int
+    score: float
+
+
+class BinaryBatchMetadata(BaseModel):
+    """Binary 배치 응답 메타데이터"""
+    processingTime: float  # ms
+    modelVersion: str
+    receivedFrames: int
+    receivedBytes: int
+
+
+class BinaryBatchResponse(BaseModel):
+    """Binary 배치 분석 응답"""
+    success: bool
+    isSmiling: bool
+    confidence: float
+    frameResults: List[FrameScore]
+    avgScore: float
+    metadata: BinaryBatchMetadata
+
+
+class BinaryBatchErrorResponse(BaseModel):
+    """Binary 배치 에러 응답"""
+    success: bool = False
+    error: str
+    message: str
+    receivedShape: Optional[List[int]] = None

@@ -125,16 +125,16 @@ data/
 ## 현재 작업 컨텍스트
 <!-- 작업할 때마다 여기 업데이트 -->
 
-**현재 브랜치**: `ai/feat/pre-trained-model-4`
+**현재 브랜치**: `fast-api-11`
 
-**마지막 작업**:
-- 웹캠 테스트 개선: MediaPipe 얼굴 탐지 + 다중 인물 지원
-- 트랙바로 실시간 설정 조절 (threshold 18%, duration 0.2초)
-- API 명세서 작성 (`docs/API_SPEC.md`)
+**마지막 작업** (2025-01-21):
+- Binary 배치 API 구현 (`/analyze/binary-batch`)
+- 프론트와 협의: Binary 전송, Window=10, Stride=8
+- 수정 파일: `api/schemas/analyze.py`, `api/services/model_service.py`, `api/routers/analyze.py`, `docs/API_SPEC.md`
 
 **다음 할 일**:
-- [ ] FastAPI 서버 구현 (src/api/)
-- [ ] WebSocket 실시간 스트림 구현
+- [ ] 프론트와 연동 테스트
+- [ ] GPU 환경 성능 테스트
 - [ ] Fine-tuning (필요 시)
 
 ---

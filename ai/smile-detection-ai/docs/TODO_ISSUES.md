@@ -7,64 +7,35 @@
 ## 현재 상태
 
 - FastAPI 서버 기본 구조 완성
-- `/analyze/batch` 엔드포인트 구현됨 (Base64 방식)
+- `/analyze/batch` 엔드포인트 구현됨 (Base64 방식, 테스트용)
+- `/analyze/binary-batch` 엔드포인트 구현됨 (Binary 방식, 프로덕션용) ✅
 
 ---
 
-## 문제점
+## 완료된 작업 (2025-01-21)
 
-### 1. 프레임 전송 방식 미확정
+### Binary 배치 API 구현 완료
 
-**현재 구현:**
-```
-프론트 → Base64 문자열 10개 (JSON) → AI 서버
-```
+**프론트와 협의 결과:**
+- 전송 방식: Binary (application/octet-stream)
+- 텐서 shape: (1, 10, 3, 224, 224)
+- 정규화: 0~1 (프론트에서 완료)
+- 채널 순서: RGB
+- 윈도우 설정: Window=10, Stride=8 (2프레임 오버랩)
 
-**문제:**
-- 프론트팀이 **WebRTC** 사용 중
-- Base64 인코딩은 비효율적 (33% 용량 증가, CPU 오버헤드)
-- 실시간 화상회의에 적합하지 않을 수 있음
-
----
-
-## 프론트팀에 확인할 것
-
-1. WebRTC 영상에서 **어떻게 프레임 추출**하고 있어?
-2. AI 서버에 **어떤 형식**으로 보낼 계획이야?
-   - Base64 문자열? (현재 구현)
-   - 바이너리 (Blob/File)?
-   - multipart/form-data?
+**수정된 파일:**
+- `api/schemas/analyze.py` - Binary 응답 스키마 추가
+- `api/services/model_service.py` - `analyze_binary_batch()` 메서드 추가
+- `api/routers/analyze.py` - `/analyze/binary-batch` 엔드포인트 추가
+- `docs/API_SPEC.md` - API 문서 업데이트
 
 ---
 
-## 해결 방안 (프론트 답변에 따라 선택)
+## 다음 할 일
 
-### A. Base64 유지 (현재 방식)
-- 변경 없음
-- 단점: 비효율적
-
-### B. multipart/form-data로 변경
-```python
-@router.post("/analyze/batch")
-async def analyze_batch(
-    frames: List[UploadFile] = File(...)  # 파일 10개
-):
-```
-- 바이너리 전송, Base64보다 효율적
-
-### C. 바이너리 직접 전송
-- 더 효율적이지만 구현 복잡
-
----
-
-## 수정 필요 파일 (방식 변경 시)
-
-| 파일 | 수정 내용 |
-|------|----------|
-| `api/schemas/analyze.py` | `BatchFramesRequest` 수정 또는 삭제 |
-| `api/routers/analyze.py` | `/analyze/batch` 엔드포인트 수정 |
-| `api/services/model_service.py` | 디코딩 로직 수정 |
-| `docs/API_SPEC.md` | API 문서 업데이트 |
+- [ ] 프론트와 연동 테스트
+- [ ] GPU 환경에서 성능 테스트
+- [ ] 에러 핸들링 강화 (필요 시)
 
 ---
 
@@ -77,4 +48,4 @@ ai/smile-detection-ai/docs/TODO_ISSUES.md 확인해서 이어서 작업해
 
 ---
 
-*작성일: 2025-01-20*
+*최종 수정: 2025-01-21*

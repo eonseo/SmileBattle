@@ -308,6 +308,55 @@ class ModelService:
 
         return result
 
+    def analyze_binary_batch(
+        self,
+        tensor_data: bytes,
+        shape: Tuple[int, ...],
+        threshold: Optional[float] = None
+    ) -> Dict:
+        """
+        Binary 텐서 배치 분석
+        - 프론트에서 전처리 완료된 Float32 텐서를 직접 받음
+        - shape: (1, 10, 3, 224, 224)
+        - 정규화: 0~1 (프론트에서 완료)
+        """
+        start_time = time.time()
+        received_bytes = len(tensor_data)
+
+        if threshold is None:
+            threshold = self.settings["smile_threshold"]
+
+        # bytes -> numpy -> torch
+        tensor = np.frombuffer(tensor_data, dtype=np.float32)
+        tensor = tensor.reshape(shape)  # (1, 10, 3, 224, 224)
+        tensor = torch.from_numpy(tensor).to(self.device)
+
+        # 모델 추론
+        with torch.no_grad():
+            smile_logits, emotion_logits = self.model(tensor)
+            smile_prob = torch.sigmoid(smile_logits).item()
+
+        # 프레임별 점수 (현재 모델은 시퀀스 전체에 대해 1개 출력)
+        # 개별 프레임 점수가 필요하면 각 프레임 개별 추론 필요
+        frame_scores = [{"frame": i, "score": round(smile_prob, 4)} for i in range(shape[1])]
+
+        avg_score = smile_prob
+        is_smiling = avg_score >= threshold
+
+        return {
+            "success": True,
+            "isSmiling": is_smiling,
+            "confidence": round(avg_score, 4),
+            "frameResults": frame_scores,
+            "avgScore": round(avg_score, 4),
+            "metadata": {
+                "processingTime": round((time.time() - start_time) * 1000, 2),
+                "modelVersion": "v1.0.0",
+                "receivedFrames": shape[1],
+                "receivedBytes": received_bytes
+            }
+        }
+
     def get_settings(self) -> Dict:
         return self.settings.copy()
 

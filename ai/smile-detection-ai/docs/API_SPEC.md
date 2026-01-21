@@ -241,7 +241,143 @@ POST /analyze/batch
 
 ---
 
-### 5. 설정 조회/변경
+### 5. Binary 배치 분석 (프로덕션용)
+
+프론트에서 전처리 완료된 Float32 텐서를 직접 수신하여 분석
+
+```
+POST /analyze/binary-batch
+```
+
+**Request**
+- Content-Type: `application/octet-stream`
+- Body: `Float32Array.buffer` (정규화 완료된 텐서)
+
+**Headers**
+
+| 헤더 | 타입 | 필수 | 설명 |
+|------|------|------|------|
+| `X-Tensor-Shape` | string | O | 텐서 shape (예: `1,10,3,224,224`) |
+| `X-Tensor-Dtype` | string | X | 데이터 타입 (기본: `float32`) |
+| `X-Timestamp` | string | X | 클라이언트 타임스탬프 |
+| `threshold` | float | X | 웃음 판정 임계값 (기본: 0.18) |
+
+**텐서 스펙**
+
+| 항목 | 값 |
+|------|-----|
+| Shape | `(1, 10, 3, 224, 224)` |
+| Dtype | Float32 |
+| 정규화 | 0~1 (프론트에서 완료) |
+| 채널 순서 | RGB, Channel-first |
+| 바이트 크기 | 6,021,120 bytes (약 5.74 MB) |
+
+**성공 응답**
+```json
+{
+  "success": true,
+  "isSmiling": true,
+  "confidence": 0.94,
+  "frameResults": [
+    {"frame": 0, "score": 0.94},
+    {"frame": 1, "score": 0.94},
+    ...
+  ],
+  "avgScore": 0.94,
+  "metadata": {
+    "processingTime": 145,
+    "modelVersion": "v1.0.0",
+    "receivedFrames": 10,
+    "receivedBytes": 6021120
+  }
+}
+```
+
+**에러 응답**
+```json
+{
+  "success": false,
+  "error": "InvalidTensorShape",
+  "message": "Expected shape (1,10,3,224,224), got (1,5,3,224,224)",
+  "receivedShape": [1, 5, 3, 224, 224]
+}
+```
+
+**프론트엔드 연동 예시**
+```javascript
+// 슬라이딩 윈도우 설정
+const WINDOW_SIZE = 10;
+const STRIDE = 8;
+let frameBuffer = [];
+
+// 프레임 캡처 (ImageCapture API)
+async function captureFrame(imageCapture, canvas, ctx) {
+  const imageBitmap = await imageCapture.grabFrame();
+  ctx.drawImage(imageBitmap, 0, 0, 224, 224);
+  const imageData = ctx.getImageData(0, 0, 224, 224);
+  return imageData;
+}
+
+// 텐서 생성 (10프레임)
+function createBatchTensor(frames) {
+  const tensor = new Float32Array(1 * 10 * 3 * 224 * 224);
+  let offset = 0;
+
+  for (const frame of frames) {
+    const data = frame.data;
+    // RGB 채널 분리, 0~1 정규화
+    for (let c = 0; c < 3; c++) {
+      for (let i = 0; i < 224 * 224; i++) {
+        tensor[offset++] = data[i * 4 + c] / 255.0;
+      }
+    }
+  }
+  return tensor;
+}
+
+// Binary 전송
+async function analyzeBinaryBatch(tensor) {
+  const response = await fetch('http://localhost:8000/api/v1/analyze/binary-batch', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/octet-stream',
+      'X-Tensor-Shape': '1,10,3,224,224',
+      'X-Tensor-Dtype': 'float32'
+    },
+    body: tensor.buffer
+  });
+  return response.json();
+}
+
+// 연속 분석 루프 (Window=10, Stride=8)
+async function analyzeLoop() {
+  while (isAnalyzing) {
+    // 8프레임 새로 캡처
+    for (let i = 0; i < STRIDE; i++) {
+      const frame = await captureFrame(imageCapture, canvas, ctx);
+      frameBuffer.push(frame);
+    }
+
+    // 오래된 프레임 제거 (윈도우 유지)
+    while (frameBuffer.length > WINDOW_SIZE) {
+      frameBuffer.shift();
+    }
+
+    if (frameBuffer.length === WINDOW_SIZE) {
+      const tensor = createBatchTensor(frameBuffer);
+      const result = await analyzeBinaryBatch(tensor);
+
+      if (result.success) {
+        updateSmileGauge(result.confidence);
+      }
+    }
+  }
+}
+```
+
+---
+
+### 6. 설정 조회/변경
 
 #### 현재 설정 조회
 ```
@@ -345,3 +481,4 @@ setInterval(() => analyzeBatch(), 1000);
 | 1.0.0 | 2025-01-16 | 초기 버전 |
 | 1.1.0 | 2025-01-20 | WebSocket 제거, HTTP 전용으로 변경 |
 | 1.2.0 | 2025-01-20 | 배치 API 추가 (Y자형 듀얼헤드, LSTM 시퀀스 입력) |
+| 1.3.0 | 2025-01-21 | Binary 배치 API 추가 (프로덕션용) |
