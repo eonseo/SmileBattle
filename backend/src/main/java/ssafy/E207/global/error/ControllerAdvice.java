@@ -7,6 +7,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import ssafy.E207.domain.auth.dto.response.NeedRegistrationResponse;
+import ssafy.E207.domain.auth.exception.NeedRegistrationException;
 import ssafy.E207.global.common.template.ResTemplate;
 import ssafy.E207.global.error.exception.*;
 
@@ -45,11 +47,10 @@ public class ControllerAdvice {
     @ExceptionHandler({ NotFoundGroupException.class })
     @ResponseStatus(HttpStatus.NOT_FOUND)
     public ResTemplate<?> handleNotFoundDate(RuntimeException e, HttpServletRequest request) {
-//        if (e instanceof NeedRegistrationException ne) {
-//            log.info("Need Registration: tokenIssued");
-//            NeedRegistrationResponse response = NeedRegistrationResponse.of(ne.getRegisterToken());
-//            return new ResTemplate<>(HttpStatus.NOT_FOUND, "회원가입이 필요합니다.", response);
-//        }
+        if (e instanceof NeedRegistrationException ne) {
+            NeedRegistrationResponse response = NeedRegistrationResponse.of(ne.getRegisterToken());
+            return new ResTemplate<>(HttpStatus.NOT_FOUND, "회원가입이 필요합니다.", response);
+        }
 //        logError("NOT_FOUND", HttpStatus.NOT_FOUND, e, request);
         return createErrorResponse(e, HttpStatus.NOT_FOUND);
     }

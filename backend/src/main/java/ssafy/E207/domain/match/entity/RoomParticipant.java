@@ -17,7 +17,8 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
-import ssafy.E207.domain.user.entity.User;
+import ssafy.E207.domain.auth.entity.User;
+import ssafy.E207.global.common.entity.BaseEntity;
 
 @Entity
 @NoArgsConstructor
@@ -25,7 +26,7 @@ import ssafy.E207.domain.user.entity.User;
 @Builder
 @Getter
 @Setter
-public class RoomParticipant extends BaseTimeEntity{
+public class RoomParticipant extends BaseEntity {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;

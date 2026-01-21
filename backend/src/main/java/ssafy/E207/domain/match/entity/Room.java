@@ -16,13 +16,14 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import ssafy.E207.global.common.entity.BaseEntity;
 
 @Entity
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
 @Getter
-public class Room extends BaseTimeEntity{
+public class Room extends BaseEntity {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -54,15 +55,15 @@ public class Room extends BaseTimeEntity{
 
 	@Enumerated(EnumType.STRING)
 	private RoomType roomType; // 1) room type 컬럼 생성
-
-	// 총 턴수
-	@Builder.Default
-	private int maxTurn = 3;
-
-	// 현재 턴수
-	@Builder.Default
-	private int currentTurn = 1;
-
-	// 현재 공격하는 유저 ID
-	private Long turnUserId;
+	//
+	// // 총 턴수
+	// @Builder.Default
+	// private int maxTurn = 3;
+	//
+	// // 현재 턴수
+	// @Builder.Default
+	// private int currentTurn = 1;
+	//
+	// // 현재 공격하는 유저 ID
+	// private Long turnUserId;
 }

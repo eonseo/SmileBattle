@@ -11,7 +11,7 @@ import lombok.NoArgsConstructor;
 @Builder
 public class ChatMessageDto {
 	public enum MessageType {
-		CHAT, READY_CHANGE, BATTLE_START, BATTLE_END, LAUGH_DETECTED, HOST_LEFT, ERROR
+		CHAT, READY_CHANGE, BATTLE_START, BATTLE_END, LAUGH_DETECTED, PARTICIPANT_LEFT, SURRENDER, HOST_LEFT, ERROR
 	}
 	private MessageType type;
 	private Long roomId;

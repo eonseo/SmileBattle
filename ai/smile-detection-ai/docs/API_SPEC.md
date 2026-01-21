@@ -5,15 +5,27 @@
 | 항목 | 내용 |
 |------|------|
 | 서비스명 | Smile Detection API |
-| 버전 | v1.0.0 |
+| 버전 | v1.1.0 |
 | Base URL | `http://localhost:8000/api/v1` |
-| 프로토콜 | HTTP/HTTPS, WebSocket |
+| 프로토콜 | HTTP |
+
+---
+
+## 아키텍처
+
+```
+AI 서버 (FastAPI) ←──HTTP──→ 프론트 ←──WS──→ 백엔드
+```
+
+- AI 서버: 웃음 감지만 담당
+- 프론트: 프레임 전송, 결과 수신, 백엔드로 게이지 전송
+- 백엔드: 게임 로직, 멀티플레이어 동기화
 
 ---
 
 ## 인증
 
-현재 버전에서는 인증 없이 사용 가능. (추후 JWT 토큰 인증 추가 예정)
+현재 버전에서는 인증 없이 사용 가능.
 
 ---
 
@@ -68,7 +80,7 @@ GET /health
     "status": "healthy",
     "model_loaded": true,
     "device": "cuda",
-    "version": "1.0.0"
+    "version": "1.1.0"
   }
 }
 ```
@@ -123,7 +135,7 @@ POST /analyze/image
             "Surprise": 0.07
           }
         },
-        "face_image": "base64_encoded_string..."  // return_faces=true일 때만
+        "face_image": "base64_encoded_string..."
       }
     ],
     "total_faces": 1,
@@ -136,7 +148,7 @@ POST /analyze/image
 
 ### 3. Base64 이미지 분석
 
-Base64 인코딩된 이미지 분석
+Base64 인코딩된 이미지 분석 (프론트에서 canvas로 추출한 이미지용)
 
 ```
 POST /analyze/base64
@@ -157,43 +169,75 @@ POST /analyze/base64
 
 ---
 
-### 4. 배치 이미지 분석
+### 4. 프레임 시퀀스 배치 분석 (메인 API)
 
-여러 이미지 동시 분석 (최대 10장)
+10프레임 시퀀스를 받아 Y자형 듀얼헤드 모델로 분석
 
 ```
 POST /analyze/batch
 ```
 
 **Request**
-- Content-Type: `multipart/form-data`
+- Content-Type: `application/json`
+
+```json
+{
+  "frames": [
+    "base64_frame_1",
+    "base64_frame_2",
+    "...",
+    "base64_frame_10"
+  ],
+  "threshold": 0.18,
+  "return_faces": false
+}
+```
 
 | 파라미터 | 타입 | 필수 | 설명 |
 |----------|------|------|------|
-| `images` | file[] | O | 분석할 이미지들 (최대 10장) |
+| `frames` | string[] | O | Base64 인코딩된 프레임 리스트 (10프레임 권장) |
 | `threshold` | float | X | 웃음 임계값 (기본: 0.18) |
+| `return_faces` | bool | X | 크롭된 얼굴 이미지 반환 여부 (기본: false) |
 
 **응답**
 ```json
 {
   "success": true,
   "data": {
-    "results": [
-      {
-        "image_index": 0,
-        "faces": [ ... ]
-      },
-      {
-        "image_index": 1,
-        "faces": [ ... ]
+    "smile": {
+      "probability": 0.85,
+      "is_smiling": true
+    },
+    "emotion": {
+      "label": "Happy",
+      "confidence": 0.72,
+      "all_scores": {
+        "Neutral": 0.10,
+        "Anger": 0.02,
+        "Disgust": 0.01,
+        "Fear": 0.03,
+        "Happy": 0.72,
+        "Sad": 0.05,
+        "Surprise": 0.07
       }
-    ],
-    "total_images": 2,
-    "total_faces": 3,
-    "processing_time_ms": 120
+    },
+    "bbox": {
+      "x1": 100,
+      "y1": 50,
+      "x2": 200,
+      "y2": 180
+    },
+    "sequence_length": 10,
+    "processing_time_ms": 85
   }
 }
 ```
+
+**모델 동작 방식 (Y자형 듀얼헤드)**
+- 10프레임을 `(1, 10, C, H, W)` 형태로 모델에 입력
+- CNN: 각 프레임에서 특징 추출
+- LSTM: 시간적 패턴 학습 → **웃음 확률** 출력
+- Emotion Head: 마지막 프레임 기준 → **감정 분류** 출력
 
 ---
 
@@ -210,10 +254,7 @@ GET /settings
   "success": true,
   "data": {
     "smile_threshold": 0.18,
-    "smile_duration": 0.2,
-    "max_faces": 4,
-    "sequence_length": 4,
-    "ema_alpha": 0.3
+    "max_faces": 4
   }
 }
 ```
@@ -226,174 +267,61 @@ PATCH /settings
 **Request**
 ```json
 {
-  "smile_threshold": 0.25,
-  "smile_duration": 0.5
+  "smile_threshold": 0.25
 }
 ```
 
 ---
 
-## WebSocket API
+## 게임 연동 시나리오 (HTTP 방식)
 
-### 실시간 스트림 분석
-
-게임에서 실시간 웃음 감지에 사용
-
-```
-WS /ws/stream
-```
-
-#### 연결
-```javascript
-const ws = new WebSocket('ws://localhost:8000/api/v1/ws/stream');
-```
-
-#### 클라이언트 → 서버 메시지
-
-**프레임 전송**
-```json
-{
-  "type": "frame",
-  "data": {
-    "image": "base64_encoded_frame",
-    "timestamp": 1705401600000
-  }
-}
-```
-
-**설정 변경**
-```json
-{
-  "type": "config",
-  "data": {
-    "threshold": 0.20,
-    "duration": 0.3
-  }
-}
-```
-
-**연결 종료**
-```json
-{
-  "type": "close"
-}
-```
-
-#### 서버 → 클라이언트 메시지
-
-**분석 결과**
-```json
-{
-  "type": "result",
-  "data": {
-    "faces": [
-      {
-        "face_id": 0,
-        "smile_probability": 0.85,
-        "is_smiling": true,
-        "is_confirmed": true,
-        "smile_duration": 0.5,
-        "emotion": "Happy",
-        "bbox": [100, 50, 200, 180]
-      },
-      {
-        "face_id": 1,
-        "smile_probability": 0.12,
-        "is_smiling": false,
-        "is_confirmed": false,
-        "smile_duration": 0,
-        "emotion": "Neutral",
-        "bbox": [300, 60, 400, 190]
-      }
-    ],
-    "timestamp": 1705401600050,
-    "latency_ms": 50
-  }
-}
-```
-
-**웃음 확정 이벤트 (패배)** (duration 충족 시 - 먼저 웃은 사람이 패배)
-```json
-{
-  "type": "game_over",
-  "data": {
-    "loser_face_id": 0,
-    "smile_probability": 0.85,
-    "duration": 0.52,
-    "timestamp": 1705401600500
-  }
-}
-```
-
-**에러**
-```json
-{
-  "type": "error",
-  "data": {
-    "code": "NO_FACE_DETECTED",
-    "message": "프레임에서 얼굴을 찾을 수 없습니다"
-  }
-}
-```
-
----
-
-## 게임 연동 시나리오
-
-### 개그배틀 게임 흐름
-
-```
-1. 게임 시작
-   └─ WS 연결: /ws/stream
-
-2. 라운드 시작
-   └─ 서버: 설정 초기화 (threshold, duration)
-
-3. 실시간 분석 (30fps)
-   ├─ 클라이언트: 프레임 전송 (type: frame)
-   └─ 서버: 분석 결과 반환 (type: result)
-
-4. 웃음 확정 (먼저 웃은 사람 패배)
-   └─ 서버: game_over 이벤트 전송 (loser_face_id 포함)
-   └─ 게임: 해당 face_id 플레이어 패배 처리
-
-5. 라운드 종료 / 게임 종료
-   └─ WS 연결 종료
-```
-
-### 프론트엔드 연동 예시
+### 프론트엔드 연동 예시 (배치 API 사용)
 
 ```javascript
-// 웹캠 프레임을 WebSocket으로 전송
-const ws = new WebSocket('ws://localhost:8000/api/v1/ws/stream');
+// 프레임 버퍼 (10프레임 수집)
+const frameBuffer = [];
+const BATCH_SIZE = 10;
 
-ws.onopen = () => {
-  console.log('연결됨');
-};
-
-ws.onmessage = (event) => {
-  const msg = JSON.parse(event.data);
-
-  if (msg.type === 'result') {
-    // UI 업데이트
-    updateSmileGauge(msg.data.faces);
-  } else if (msg.type === 'game_over') {
-    // 먼저 웃은 사람 패배 처리
-    handleGameOver(msg.data.loser_face_id);
-  }
-};
-
-// 프레임 전송 (canvas에서 추출)
-function sendFrame(canvas) {
+// 프레임 수집 (10fps)
+function captureFrame(video, canvas) {
+  const ctx = canvas.getContext('2d');
+  ctx.drawImage(video, 0, 0);
   const base64 = canvas.toDataURL('image/jpeg', 0.8).split(',')[1];
-  ws.send(JSON.stringify({
-    type: 'frame',
-    data: {
-      image: base64,
-      timestamp: Date.now()
-    }
-  }));
+  frameBuffer.push(base64);
 }
+
+// 10프레임 모이면 배치 분석
+async function analyzeBatch() {
+  if (frameBuffer.length < BATCH_SIZE) return;
+
+  const frames = frameBuffer.splice(0, BATCH_SIZE);
+
+  const response = await fetch('http://localhost:8000/api/v1/analyze/batch', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      frames: frames,
+      threshold: 0.18
+    })
+  });
+
+  const result = await response.json();
+
+  if (result.success) {
+    updateSmileGauge(result.data.smile.probability);
+
+    if (result.data.smile.is_smiling) {
+      // 백엔드로 게이지 정보 전송 (WS)
+      sendToBackend(result.data.smile.probability);
+    }
+  }
+}
+
+// 10fps로 프레임 캡처
+setInterval(() => captureFrame(video, canvas), 100);
+
+// 1초마다 배치 분석 (10프레임씩)
+setInterval(() => analyzeBatch(), 1000);
 ```
 
 ---
@@ -404,10 +332,9 @@ function sendFrame(canvas) {
 |------|-----|
 | 권장 프레임 크기 | 640x480 |
 | 최대 프레임 크기 | 1920x1080 |
-| 권장 전송 FPS | 10-15 fps |
+| 권장 전송 FPS | 10 fps |
 | 평균 응답 시간 | 30-50ms (GPU) |
 | 최대 동시 얼굴 | 4명 |
-| WebSocket 타임아웃 | 30초 (무응답 시) |
 
 ---
 
@@ -416,3 +343,5 @@ function sendFrame(canvas) {
 | 버전 | 날짜 | 변경사항 |
 |------|------|----------|
 | 1.0.0 | 2025-01-16 | 초기 버전 |
+| 1.1.0 | 2025-01-20 | WebSocket 제거, HTTP 전용으로 변경 |
+| 1.2.0 | 2025-01-20 | 배치 API 추가 (Y자형 듀얼헤드, LSTM 시퀀스 입력) |

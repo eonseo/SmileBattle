@@ -3,6 +3,7 @@ package ssafy.E207.domain.match.controller;
 import java.security.Principal;
 import java.util.Collections;
 import java.util.List;
+import java.util.UUID;
 
 import org.springframework.messaging.handler.annotation.DestinationVariable;
 import org.springframework.messaging.handler.annotation.MessageMapping;
@@ -14,7 +15,6 @@ import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import ssafy.E207.domain.match.dto.ChatMessageDto;
-import ssafy.E207.domain.match.entity.ParticipantRole;
 import ssafy.E207.domain.match.entity.Room;
 import ssafy.E207.domain.match.entity.RoomParticipant;
 import ssafy.E207.domain.match.entity.RoomStatus;
@@ -22,7 +22,7 @@ import ssafy.E207.domain.match.entity.RoomType;
 import ssafy.E207.domain.match.repository.RoomParticipantRepository;
 import ssafy.E207.domain.match.repository.RoomRepository;
 import ssafy.E207.global.error.exception.NotFoundUserException;
-import ssafy.E207.global.jwt.CustomUserDetails;
+import ssafy.E207.global.jwt.UserPrincipal;
 
 @Slf4j
 @Controller
@@ -37,8 +37,8 @@ public class StompController {
 	public void sendMessage(@DestinationVariable Long roomId, ChatMessageDto chatMessageDto, Principal principal) {
 		log.info("Received message type: {}, room: {}", chatMessageDto.getType(), roomId);
 		Authentication auth = (Authentication) principal;
-		CustomUserDetails user = (CustomUserDetails) auth.getPrincipal();
-		Long currentUserId = user.getId();
+		UserPrincipal user = (UserPrincipal) auth.getPrincipal();
+		UUID currentUserId = user.getUserId();
 		Room room = roomRepository.findById(roomId).orElseThrow();
 
 		log.info("Event: {} | Room: {} | User: {}",
@@ -71,6 +71,7 @@ public class StompController {
 							.roomId(room.getId())
 							.message(firstTurnId.toString())
 							.build();
+						messageTemplate.convertAndSend("/topic/" + roomId, chatMessageDto);
 						messageTemplate.convertAndSend("/topic/" + roomId, res);
 						return;
 					}
@@ -110,7 +111,11 @@ public class StompController {
 			// 	roomRepository.saveAndFlush(room);
 			// 	break;
 			case BATTLE_END:
-				room.updateStatus(RoomStatus.WAITING);
+				room.updateStatus(RoomStatus.TERMINATED);
+				roomRepository.saveAndFlush(room);
+				break;
+			case SURRENDER:
+				room.updateStatus(RoomStatus.TERMINATED);
 				roomRepository.saveAndFlush(room);
 				break;
 		}

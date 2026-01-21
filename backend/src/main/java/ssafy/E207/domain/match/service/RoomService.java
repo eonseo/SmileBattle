@@ -2,6 +2,7 @@ package ssafy.E207.domain.match.service;
 
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 import org.json.simple.JSONObject;
@@ -25,6 +26,8 @@ import io.openvidu.java.client.SessionProperties;
 import jakarta.annotation.PostConstruct;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
+import ssafy.E207.domain.auth.entity.User;
+import ssafy.E207.domain.auth.repository.UserRepository;
 import ssafy.E207.domain.match.dto.ChatMessageDto;
 import ssafy.E207.domain.match.dto.RoomCreateReqDto;
 import ssafy.E207.domain.match.dto.RoomCreateResDto;
@@ -34,11 +37,10 @@ import ssafy.E207.domain.match.dto.RoomListDto;
 import ssafy.E207.domain.match.entity.ParticipantRole;
 import ssafy.E207.domain.match.entity.Room;
 import ssafy.E207.domain.match.entity.RoomParticipant;
+import ssafy.E207.domain.match.entity.RoomStatus;
 import ssafy.E207.domain.match.entity.RoomType;
 import ssafy.E207.domain.match.repository.RoomParticipantRepository;
 import ssafy.E207.domain.match.repository.RoomRepository;
-import ssafy.E207.domain.user.entity.User;
-import ssafy.E207.domain.user.repository.UserRepository;
 import ssafy.E207.global.error.exception.NotFoundRoomException;
 import ssafy.E207.global.error.exception.NotFoundUserException;
 
@@ -69,44 +71,49 @@ public class RoomService {
 	}
 
 	public void handleWebhook(JSONObject json) {
-
 		String event = (String)json.get("event");
-		String sessionId = (String)json.get("sessionId"); // 우리가 세팅한 방 ID (문자열 형태)
+		Long sessionId = Long.parseLong((String)json.get("sessionId")); // 방 ID
 
+		// 참가자가 나간 경우
 		if ("participantLeft".equals(event)) {
-			String serverDataStr = (String)json.get("serverData");
 			try {
 				JSONParser parser = new JSONParser();
-				JSONObject serverObj = (JSONObject)parser.parse(serverDataStr);
-				// serverData 세팅 시 id를 담았으므로 파싱 (Long 타입으로 변환)
-				Object userIdObj = serverObj.get("userId");
-				Long userId = Long.parseLong(userIdObj.toString());
-				String nickname = (String)serverObj.get("nickname");
+				JSONObject serverData = (JSONObject)parser.parse((String)json.get("serverData"));
 
-				Long roomId = Long.parseLong(sessionId);
+				UUID userId = UUID.fromString(serverData.get("userId").toString());
+				String nickname = (String)serverData.get("nickname");
 
-				System.out.println("from [" + roomId + "] user [" + userId + "][" + nickname + "] left.");
+				System.out.println("from [" + sessionId + "] user [" + userId + "][" + nickname + "] left.");
 
 				Optional<RoomParticipant> participantOptional = roomParticipantRepository.findByRoomIdAndUserId(
-					roomId, userId);
+					sessionId, userId);
 
-				// 해당 방에서 참여자 삭제
-				if (participantOptional.isPresent()) {
-					roomParticipantRepository.deleteByRoomIdAndUserId(roomId, userId);
-
-					// 퇴장하는 유저가 이 방의 방장인지 확인
-					RoomParticipant participant = participantOptional.get();
-					boolean isHost = (participant.getRole() == ParticipantRole.HOST);
-
-					// 방장이 나갔다면 방 폭파
-					if (isHost) {
-						ChatMessageDto leaveMessage = new ChatMessageDto();
-						leaveMessage.setType(ChatMessageDto.MessageType.HOST_LEFT);
-						leaveMessage.setMessage("방장이 퇴장하여 방이 종료되었습니다.");
-						messageTemplate.convertAndSend("/topic/" + roomId, leaveMessage);
-						roomRepository.deleteById(roomId);
-					}
+				Room room = roomRepository.findById(sessionId).orElseThrow();
+				if (room.getStatus().equals(RoomStatus.TERMINATED)) {
+					ChatMessageDto leaveMessage = new ChatMessageDto();
+					leaveMessage.setType(ChatMessageDto.MessageType.PARTICIPANT_LEFT);
+					leaveMessage.setMessage("참여자가 나가 게임이 종료되었습니다.");
+					room.updateStatus(RoomStatus.TERMINATED);
+					messageTemplate.convertAndSend("/topic/" + sessionId, leaveMessage);
 				}
+
+				// // 해당 방에서 참여자 삭제
+				// if (participantOptional.isPresent()) {
+				// 	roomParticipantRepository.deleteByRoomIdAndUserId(sessionId, userId);
+				//
+				// 	// 퇴장하는 유저가 이 방의 방장인지 확인
+				// 	RoomParticipant participant = participantOptional.get();
+				// 	boolean isHost = (participant.getRole() == ParticipantRole.HOST);
+				//
+				// 	// 방장이 나갔다면 방 폭파
+				// 	if (isHost) {
+				// 		ChatMessageDto leaveMessage = new ChatMessageDto();
+				// 		leaveMessage.setType(ChatMessageDto.MessageType.HOST_LEFT);
+				// 		leaveMessage.setMessage("방장이 퇴장하여 방이 종료되었습니다.");
+				// 		messageTemplate.convertAndSend("/topic/" + sessionId, leaveMessage);
+				// 		roomRepository.deleteById(sessionId);
+				// 	}
+				// }
 
 			} catch (Exception e) {
 				System.err.println("Webhook participantLeft 처리 중 오류: " + e.getMessage());
@@ -115,12 +122,11 @@ public class RoomService {
 
 		if ("sessionDestroyed".equals(event)) {
 			try {
-				Long roomId = Long.parseLong(sessionId);
-				System.out.println("room [" + roomId + "] destroyed");
+				System.out.println("room [" + sessionId + "] destroyed");
 
 				// 방 삭제
 				// roomparticipant cascade 삭제됨
-				roomRepository.deleteById(roomId);
+				roomRepository.deleteById(sessionId);
 
 				// 메모리에서 제거
 				this.mapSessions.remove(sessionId);
@@ -148,7 +154,7 @@ public class RoomService {
 		return roomList;
 	}
 
-	public RoomCreateResDto createRoom(Long userId, RoomCreateReqDto roomCreateReqDto) throws
+	public RoomCreateResDto createRoom(UUID userId, RoomCreateReqDto roomCreateReqDto) throws
 		OpenViduJavaClientException,
 		OpenViduHttpException {
 		User user = userRepository.findById(userId)
@@ -210,7 +216,7 @@ public class RoomService {
 	}
 
 	// TODO: 비번검증
-	public RoomJoinResDto joinRoom(Long userId, RoomJoinReqDto roomJoinReqDto) throws
+	public RoomJoinResDto joinRoom(UUID userId, RoomJoinReqDto roomJoinReqDto) throws
 		OpenViduJavaClientException,
 		OpenViduHttpException {
 		User user = userRepository.findById(userId)
