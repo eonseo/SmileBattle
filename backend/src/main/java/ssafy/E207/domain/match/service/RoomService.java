@@ -10,8 +10,6 @@ import org.json.simple.parser.JSONParser;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
 import org.springframework.messaging.simp.SimpMessageSendingOperations;
 import org.springframework.stereotype.Service;
 
@@ -28,17 +26,18 @@ import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import ssafy.E207.domain.auth.entity.User;
 import ssafy.E207.domain.auth.repository.UserRepository;
-import ssafy.E207.domain.match.dto.ChatMessageDto;
-import ssafy.E207.domain.match.dto.RoomCreateReqDto;
-import ssafy.E207.domain.match.dto.RoomCreateResDto;
-import ssafy.E207.domain.match.dto.RoomJoinReqDto;
-import ssafy.E207.domain.match.dto.RoomJoinResDto;
-import ssafy.E207.domain.match.dto.RoomListDto;
-import ssafy.E207.domain.match.entity.ParticipantRole;
+import ssafy.E207.domain.match.dto.StompMessage;
+import ssafy.E207.domain.match.dto.request.RoomCreateRequest;
+import ssafy.E207.domain.match.dto.response.RoomCreateResponse;
+import ssafy.E207.domain.match.dto.request.RoomJoinRequest;
+import ssafy.E207.domain.match.dto.response.RoomJoinResponse;
+import ssafy.E207.domain.match.dto.response.RoomListResponse;
+import ssafy.E207.global.common.enums.MessageType;
+import ssafy.E207.global.common.enums.ParticipantRole;
 import ssafy.E207.domain.match.entity.Room;
 import ssafy.E207.domain.match.entity.RoomParticipant;
-import ssafy.E207.domain.match.entity.RoomStatus;
-import ssafy.E207.domain.match.entity.RoomType;
+import ssafy.E207.global.common.enums.RoomStatus;
+import ssafy.E207.global.common.enums.RoomType;
 import ssafy.E207.domain.match.repository.RoomParticipantRepository;
 import ssafy.E207.domain.match.repository.RoomRepository;
 import ssafy.E207.global.error.exception.NotFoundRoomException;
@@ -90,8 +89,8 @@ public class RoomService {
 
 				Room room = roomRepository.findById(sessionId).orElseThrow();
 				if (!room.getStatus().equals(RoomStatus.TERMINATED)) {
-					ChatMessageDto leaveMessage = new ChatMessageDto();
-					leaveMessage.setType(ChatMessageDto.MessageType.PARTICIPANT_LEFT);
+					StompMessage leaveMessage = new StompMessage();
+					leaveMessage.setType(MessageType.PARTICIPANT_LEFT);
 					leaveMessage.setMessage("참여자가 나가 게임이 종료되었습니다.");
 					room.updateStatus(RoomStatus.TERMINATED);
 					messageTemplate.convertAndSend("/topic/" + sessionId, leaveMessage);
@@ -138,10 +137,10 @@ public class RoomService {
 		}
 	}
 
-	public Page<RoomListDto> getRoomList(Pageable pageable) {
+	public Page<RoomListResponse> getRoomList(Pageable pageable) {
 		Page<Room> roomPage = roomRepository.findAll(pageable);
 
-		Page<RoomListDto> roomList = roomPage.map(room -> RoomListDto.builder()
+		Page<RoomListResponse> roomList = roomPage.map(room -> RoomListResponse.builder()
 			.id(room.getId())
 			.name(room.getName())
 			.hostNickname(room.getHostNickname())
@@ -154,7 +153,7 @@ public class RoomService {
 		return roomList;
 	}
 
-	public RoomCreateResDto createRoom(UUID userId, RoomCreateReqDto roomCreateReqDto) throws
+	public RoomCreateResponse createRoom(UUID userId, RoomCreateRequest roomCreateRequest) throws
 		OpenViduJavaClientException,
 		OpenViduHttpException {
 		User user = userRepository.findById(userId)
@@ -162,8 +161,8 @@ public class RoomService {
 
 		// 1. DB에 방 정보 저장
 		Room savedRoom = Room.builder()
-			.name(roomCreateReqDto.getName())
-			.password(roomCreateReqDto.getPassword())
+			.name(roomCreateRequest.getName())
+			.password(roomCreateRequest.getPassword())
 			.hostNickname(user.getNickname())
 			.roomType(RoomType.RANKED)
 			.build();
@@ -206,7 +205,7 @@ public class RoomService {
 		roomParticipantRepository.save(chatParticipant);
 
 		// 5. 응답
-		RoomCreateResDto response = RoomCreateResDto.builder()
+		RoomCreateResponse response = RoomCreateResponse.builder()
 			.id(savedRoom.getId())
 			.name(savedRoom.getName())
 			.token(token)
@@ -216,12 +215,12 @@ public class RoomService {
 	}
 
 	// TODO: 비번검증
-	public RoomJoinResDto joinRoom(UUID userId, RoomJoinReqDto roomJoinReqDto) throws
+	public RoomJoinResponse joinRoom(UUID userId, RoomJoinRequest roomJoinRequest) throws
 		OpenViduJavaClientException,
 		OpenViduHttpException {
 		User user = userRepository.findById(userId)
 			.orElseThrow(() -> new NotFoundUserException("사용자를 찾을 수 없습니다."));
-		Room room = roomRepository.findById(roomJoinReqDto.getId())
+		Room room = roomRepository.findById(roomJoinRequest.getId())
 			.orElseThrow(() -> new NotFoundRoomException("존재하지 않는 방입니다."));
 		// if (room.getPassword() != null && !room.getPassword().isEmpty()) {
 		// 	if (!room.getPassword().equals(roomJoinReqDto.getPassword())) {
@@ -265,7 +264,7 @@ public class RoomService {
 		}
 
 		// 5. 응답
-		RoomJoinResDto response = RoomJoinResDto.builder()
+		RoomJoinResponse response = RoomJoinResponse.builder()
 			.id(room.getId())
 			.name(room.getName())
 			.token(token)

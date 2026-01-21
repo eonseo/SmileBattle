@@ -1,4 +1,4 @@
-package ssafy.E207.domain.websocket.config;
+package ssafy.E207.domain.match.config;
 
 import org.springframework.context.annotation.Configuration;
 import org.springframework.messaging.simp.config.ChannelRegistration;
@@ -13,7 +13,7 @@ import lombok.RequiredArgsConstructor;
 @EnableWebSocketMessageBroker
 @RequiredArgsConstructor
 public class StompWebSocketConfig implements WebSocketMessageBrokerConfigurer {
-	private final StompHandler stompHandler;
+	private final StompJwtInterceptor stompJwtInterceptor;
 
 	// 웹소켓 통신을 맺을 경로를 지정
 	// 클라이언트측에서 이 경로로 소켓을 받아오게 됨
@@ -48,7 +48,7 @@ public class StompWebSocketConfig implements WebSocketMessageBrokerConfigurer {
 	// 그런데 비회원에게도 서비스를 해야 하기 때문에 어떻게 처리할지 생각해봐야.
 	@Override
 	public void configureClientInboundChannel(ChannelRegistration registration) {
-		registration.interceptors(stompHandler);
+		registration.interceptors(stompJwtInterceptor);
 	}
 
 

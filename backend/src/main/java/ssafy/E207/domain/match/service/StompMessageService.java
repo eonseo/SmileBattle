@@ -1,56 +1,59 @@
-package ssafy.E207.domain.match.controller;
+package ssafy.E207.domain.match.service;
 
 import java.security.Principal;
 import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
 
-import org.springframework.messaging.handler.annotation.DestinationVariable;
-import org.springframework.messaging.handler.annotation.MessageMapping;
 import org.springframework.messaging.simp.SimpMessageSendingOperations;
 import org.springframework.security.core.Authentication;
-import org.springframework.stereotype.Controller;
+import org.springframework.stereotype.Service;
 
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import ssafy.E207.domain.match.dto.ChatMessageDto;
+import ssafy.E207.domain.match.dto.StompMessage;
 import ssafy.E207.domain.match.entity.Room;
 import ssafy.E207.domain.match.entity.RoomParticipant;
-import ssafy.E207.domain.match.entity.RoomStatus;
-import ssafy.E207.domain.match.entity.RoomType;
+import ssafy.E207.global.common.enums.MessageType;
+import ssafy.E207.global.common.enums.RoomStatus;
+import ssafy.E207.global.common.enums.RoomType;
 import ssafy.E207.domain.match.repository.RoomParticipantRepository;
 import ssafy.E207.domain.match.repository.RoomRepository;
 import ssafy.E207.global.error.exception.NotFoundUserException;
 import ssafy.E207.global.jwt.UserPrincipal;
 
+
 @Slf4j
-@Controller
 @RequiredArgsConstructor
+@Service
 @Transactional
-public class StompController {
+public class StompMessageService {
 	private final SimpMessageSendingOperations messageTemplate;
 	private final RoomParticipantRepository roomParticipantRepository;
 	private final RoomRepository roomRepository;
-	//publish/{roomId}
-	@MessageMapping("/{roomId}")
-	public void sendMessage(@DestinationVariable Long roomId, ChatMessageDto chatMessageDto, Principal principal) {
-		log.info("Received message type: {}, room: {}", chatMessageDto.getType(), roomId);
-		Authentication auth = (Authentication) principal;
-		UserPrincipal user = (UserPrincipal) auth.getPrincipal();
-		UUID currentUserId = user.getUserId();
+
+	public void handleMessage(Long roomId, StompMessage stompMessage, Principal principal){
 		Room room = roomRepository.findById(roomId).orElseThrow();
 
+		Authentication auth = (Authentication) principal;
+		UserPrincipal user = (UserPrincipal) auth.getPrincipal();
+		UUID senderId = user.getUserId();
+
+		MessageType messageType = stompMessage.getType();
+		String message = stompMessage.getMessage();
+
+		log.info("Received message type: {}, room: {}", stompMessage.getType(), roomId);
 		log.info("Event: {} | Room: {} | User: {}",
-			chatMessageDto.getType(), roomId, chatMessageDto.getSenderNickname());
+			stompMessage.getType(), roomId, stompMessage.getSenderNickname());
 
-		switch (chatMessageDto.getType()) {
+		switch (stompMessage.getType()) {
 			case READY_CHANGE:
-				RoomParticipant participant = roomParticipantRepository.findByRoomIdAndUserId(roomId, currentUserId)
+				RoomParticipant participant = roomParticipantRepository.findByRoomIdAndUserId(roomId, senderId)
 					.orElseThrow(() -> new NotFoundUserException("참가자 정보 없음"));
-				log.info("User READY CHANGED", chatMessageDto.getSenderId());
+				log.info("User READY CHANGED", stompMessage.getSenderId());
 
-				boolean isReady = "READY".equals(chatMessageDto.getMessage());
+				boolean isReady = "READY".equals(stompMessage.getMessage());
 				participant.setReady(isReady);
 				roomParticipantRepository.save(participant);
 
@@ -66,20 +69,20 @@ public class StompController {
 
 						room.updateStatus(RoomStatus.PLAYING);
 						roomRepository.saveAndFlush(room);
-						ChatMessageDto res = ChatMessageDto.builder()
-							.type(ChatMessageDto.MessageType.BATTLE_START)
+						StompMessage res = StompMessage.builder()
+							.type(MessageType.BATTLE_START)
 							.roomId(room.getId())
 							.message(firstTurnId.toString())
 							.build();
-						messageTemplate.convertAndSend("/topic/" + roomId, chatMessageDto);
+						messageTemplate.convertAndSend("/topic/" + roomId, stompMessage);
 						messageTemplate.convertAndSend("/topic/" + roomId, res);
 						return;
 					}
 				}
 				break;
 			case LAUGH_DETECTED:
-				log.info("LAUGH DETECTED from User {}", chatMessageDto.getSenderId());
-				chatMessageDto.setMessage(chatMessageDto.getSenderNickname() + "님이 웃으셨습니다!");
+				log.info("LAUGH DETECTED from User {}", stompMessage.getSenderId());
+				stompMessage.setMessage(stompMessage.getSenderNickname() + "님이 웃으셨습니다!");
 				break;
 			//
 			// case BATTLE_START:
@@ -120,7 +123,6 @@ public class StompController {
 				break;
 		}
 
-		messageTemplate.convertAndSend("/topic/" + roomId, chatMessageDto);
+		messageTemplate.convertAndSend("/topic/" + roomId, stompMessage);
 	}
-
 }

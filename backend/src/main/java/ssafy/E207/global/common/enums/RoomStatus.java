@@ -1,4 +1,4 @@
-package ssafy.E207.domain.match.entity;
+package ssafy.E207.global.common.enums;
 
 public enum RoomStatus {
 	WAITING,   // 대기 중

@@ -1,17 +1,17 @@
-package ssafy.E207.domain.match.dto;
+package ssafy.E207.domain.match.dto.response;
 
 
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
-import ssafy.E207.domain.match.entity.RoomStatus;
+import ssafy.E207.global.common.enums.RoomStatus;
 
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-public class RoomListDto {
+public class RoomListResponse {
 	private Long id;
 	private String name;
 	private String hostNickname;

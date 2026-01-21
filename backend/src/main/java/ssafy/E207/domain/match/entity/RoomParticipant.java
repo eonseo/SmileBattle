@@ -19,6 +19,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 import ssafy.E207.domain.auth.entity.User;
 import ssafy.E207.global.common.entity.BaseEntity;
+import ssafy.E207.global.common.enums.ParticipantRole;
 
 @Entity
 @NoArgsConstructor

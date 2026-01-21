@@ -1,4 +1,4 @@
-package ssafy.E207.domain.websocket.config;
+package ssafy.E207.domain.match.config;
 
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;

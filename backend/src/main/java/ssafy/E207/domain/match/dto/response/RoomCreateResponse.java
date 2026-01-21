@@ -1,4 +1,4 @@
-package ssafy.E207.domain.match.dto;
+package ssafy.E207.domain.match.dto.response;
 
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -9,7 +9,8 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-public class RoomCreateReqDto {
+public class RoomCreateResponse {
+	Long id;
 	String name;
-	String password;
+	String token;
 }

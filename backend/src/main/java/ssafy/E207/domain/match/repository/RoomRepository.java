@@ -8,7 +8,6 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
 
-import ssafy.E207.domain.match.dto.RoomListResDto;
 import ssafy.E207.domain.match.entity.Room;
 
 @Repository

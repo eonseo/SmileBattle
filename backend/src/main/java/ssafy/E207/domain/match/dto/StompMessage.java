@@ -4,15 +4,13 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import ssafy.E207.global.common.enums.MessageType;
 
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-public class ChatMessageDto {
-	public enum MessageType {
-		CHAT, READY_CHANGE, BATTLE_START, BATTLE_END, LAUGH_DETECTED, PARTICIPANT_LEFT, SURRENDER, HOST_LEFT, ERROR
-	}
+public class StompMessage {
 	private MessageType type;
 	private Long roomId;
 	private Long senderId;

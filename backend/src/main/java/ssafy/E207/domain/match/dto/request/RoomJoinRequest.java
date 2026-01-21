@@ -1,4 +1,4 @@
-package ssafy.E207.domain.match.dto;
+package ssafy.E207.domain.match.dto.request;
 
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -9,7 +9,7 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-public class RoomJoinReqDto {
+public class RoomJoinRequest {
 	Long id;
 	String password;
 }

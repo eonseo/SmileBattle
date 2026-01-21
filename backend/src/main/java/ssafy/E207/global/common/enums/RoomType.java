@@ -1,4 +1,4 @@
-package ssafy.E207.domain.match.entity;
+package ssafy.E207.global.common.enums;
 
 public enum RoomType {
 	RANKED, CASUAL
