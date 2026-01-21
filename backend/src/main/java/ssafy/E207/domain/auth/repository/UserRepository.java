@@ -26,4 +26,13 @@ public interface UserRepository extends JpaRepository<User, UUID> {
      * @return 중복 시 true, 사용 가능 시 false
      */
     boolean existsByNickname(String nickname);
+
+	// TODO: application.yml 복구시 삭제
+	/**
+	 * 닉네임으로 찾기.
+	 *
+	 * @param nickname 사용자 닉네임
+	 * @return 사용자 엔티티(Optional)
+	 */
+	Optional<User> findByNickname(String nickname);
 }

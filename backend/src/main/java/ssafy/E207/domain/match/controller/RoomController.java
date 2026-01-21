@@ -47,7 +47,7 @@ public class RoomController {
 	// 방 리스트
 	@GetMapping("/api/room/list")
 	public ResponseEntity<ResTemplate<?>> getRoomList(
-		@PageableDefault(size = 9, sort = "createdTime", direction = Sort.Direction.DESC) Pageable pageable) {
+		@PageableDefault(size = 9, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable) {
 		Page<RoomListDto> roomList = roomService.getRoomList(pageable);
 		return ResponseEntity.status(HttpStatus.OK)
 			.body(ResTemplate.success(HttpStatus.OK, "방 목록 조회 성공", roomList));

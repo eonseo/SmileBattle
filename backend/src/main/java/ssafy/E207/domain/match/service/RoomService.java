@@ -89,7 +89,7 @@ public class RoomService {
 					sessionId, userId);
 
 				Room room = roomRepository.findById(sessionId).orElseThrow();
-				if (room.getStatus().equals(RoomStatus.TERMINATED)) {
+				if (!room.getStatus().equals(RoomStatus.TERMINATED)) {
 					ChatMessageDto leaveMessage = new ChatMessageDto();
 					leaveMessage.setType(ChatMessageDto.MessageType.PARTICIPANT_LEFT);
 					leaveMessage.setMessage("참여자가 나가 게임이 종료되었습니다.");
@@ -148,7 +148,7 @@ public class RoomService {
 			.status(room.getStatus())
 			.isPrivate(room.getPassword() != null && !room.getPassword().isEmpty())
 			.participantCount(room.getRoomParticipants().size())
-			.createdTime(room.getCreatedTime().toString())
+			.createdTime(room.getCreatedAt().toString())
 			.build());
 
 		return roomList;

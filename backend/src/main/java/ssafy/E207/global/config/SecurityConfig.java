@@ -58,8 +58,12 @@ public class SecurityConfig {
 								"/auth/refresh",
 								"/oauth2/**",
 								"/user/nickname",
-								"/error")
+								"/error",
+								"/temp/**",
+								"/connect/**",  // StompHandler에서 토큰 검사함
+								"/api/webhook")
 						.permitAll()
+
 						.anyRequest().authenticated())
 				.exceptionHandling(handler -> handler
 						.authenticationEntryPoint(jwtAuthenticationEntryPoint))
@@ -79,6 +83,7 @@ public class SecurityConfig {
 
 		// 1. 허용할 Origin 설정 (application.yml 참고)
 		configuration.setAllowedOrigins(corsProperties.getAllowedOrigins());
+		configuration.setAllowedOrigins(List.of("http://localhost:3000", "https://localhost:3000"));
 
 		// 2. 허용할 HTTP Method 명시
 		configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"));
