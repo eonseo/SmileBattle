@@ -336,22 +336,15 @@ class ModelService:
             smile_logits, emotion_logits = self.model(tensor)
             smile_prob = torch.sigmoid(smile_logits).item()
 
-        # 프레임별 점수 (현재 모델은 시퀀스 전체에 대해 1개 출력)
-        # 개별 프레임 점수가 필요하면 각 프레임 개별 추론 필요
-        frame_scores = [{"frame": i, "score": round(smile_prob, 4)} for i in range(shape[1])]
-
-        avg_score = smile_prob
-        is_smiling = avg_score >= threshold
+        is_smiling = smile_prob >= threshold
 
         return {
             "success": True,
             "isSmiling": is_smiling,
-            "confidence": round(avg_score, 4),
-            "frameResults": frame_scores,
-            "avgScore": round(avg_score, 4),
+            "confidence": round(smile_prob, 4),
             "metadata": {
                 "processingTime": round((time.time() - start_time) * 1000, 2),
-                "modelVersion": "v1.0.0",
+                "modelVersion": self.config['model'].get('version', 'unknown'),
                 "receivedFrames": shape[1],
                 "receivedBytes": received_bytes
             }
