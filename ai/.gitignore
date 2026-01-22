@@ -15,10 +15,15 @@ ENV/
 *.pt
 
 # Data
-data/raw/*
-data/processed/*
-!data/raw/.gitkeep
-!data/processed/.gitkeep
+**/data/raw/*
+**/data/processed/*
+**/data/collected/*
+**/data/eval/*
+**/data/evaluation/*
+!**/data/raw/.gitkeep
+!**/data/processed/.gitkeep
+!**/data/collected/.gitkeep
+!**/data/eval/.gitkeep
 
 # Logs
 logs/
@@ -48,3 +53,11 @@ Thumbs.db
 # TensorBoard
 runs/
 logs/tensorboard/
+
+# Temporary files
+tmpclaude*
+*.tmp
+
+# Large binary files in docs
+docs/*.zip
+docs/*.html

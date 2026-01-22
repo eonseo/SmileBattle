@@ -12,6 +12,7 @@ data:
 
 # 모델 설정
 model:
+  version: "1.0.0"
   name: "DualHeadSmileCNN_LSTM"
   backbone: "mobilenet_v3_small"  # mobilenet_v3_small, mobilenet_v3_large, efficientnet_b0
   pretrained: true

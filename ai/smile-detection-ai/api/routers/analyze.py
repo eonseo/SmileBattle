@@ -1,10 +1,10 @@
-from fastapi import APIRouter, UploadFile, File, Form, HTTPException
+from fastapi import APIRouter, UploadFile, File, Form, HTTPException, Request, Header
 from typing import Optional
 import cv2
 import numpy as np
 
 from api.schemas.common import success_response, error_response
-from api.schemas.analyze import Base64Request, BatchFramesRequest
+from api.schemas.analyze import Base64Request, BatchFramesRequest, BinaryBatchResponse, BinaryBatchErrorResponse
 from api.services.model_service import model_service
 
 router = APIRouter()
@@ -117,3 +117,67 @@ async def analyze_batch(request: BatchFramesRequest):
         raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=error_response("MODEL_ERROR", f"분석 실패: {str(e)}"))
+
+
+@router.post("/analyze/binary-batch", response_model=BinaryBatchResponse)
+async def analyze_binary_batch(
+    request: Request,
+    x_tensor_shape: str = Header(..., description="텐서 shape (예: 1,10,3,224,224)"),
+    x_tensor_dtype: str = Header(default="float32", description="데이터 타입"),
+    x_timestamp: Optional[str] = Header(default=None, description="클라이언트 타임스탬프"),
+    threshold: Optional[float] = Header(default=0.18, description="웃음 판정 임계값")
+):
+    """
+    Binary 텐서 배치 분석 (프로덕션용)
+
+    - Content-Type: application/octet-stream
+    - Body: Float32Array.buffer (정규화 완료된 텐서)
+    - Shape: (1, 10, 3, 224, 224)
+    """
+    if not model_service.is_loaded():
+        return BinaryBatchErrorResponse(
+            error="MODEL_ERROR",
+            message="모델이 로드되지 않았습니다"
+        )
+
+    # shape 파싱
+    try:
+        shape = tuple(map(int, x_tensor_shape.split(',')))
+        if len(shape) != 5:
+            return BinaryBatchErrorResponse(
+                error="InvalidTensorShape",
+                message=f"Expected 5D shape, got {len(shape)}D",
+                receivedShape=list(shape)
+            )
+    except ValueError as e:
+        return BinaryBatchErrorResponse(
+            error="InvalidTensorShape",
+            message=f"Shape 파싱 실패: {str(e)}"
+        )
+
+    # body 읽기
+    try:
+        body = await request.body()
+        expected_bytes = np.prod(shape) * 4  # float32 = 4 bytes
+
+        if len(body) != expected_bytes:
+            return BinaryBatchErrorResponse(
+                error="InvalidTensorSize",
+                message=f"Expected {expected_bytes} bytes, got {len(body)} bytes",
+                receivedShape=list(shape)
+            )
+    except Exception as e:
+        return BinaryBatchErrorResponse(
+            error="ReadError",
+            message=f"Body 읽기 실패: {str(e)}"
+        )
+
+    # 분석
+    try:
+        result = model_service.analyze_binary_batch(body, shape, threshold)
+        return BinaryBatchResponse(**result)
+    except Exception as e:
+        return BinaryBatchErrorResponse(
+            error="MODEL_ERROR",
+            message=f"분석 실패: {str(e)}"
+        )
