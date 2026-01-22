@@ -109,15 +109,39 @@ dataset/
 
 ---
 
-## 6. 예상 결과
+## 6. Baseline 측정 결과 (2025-01-22)
 
-| 지표 | Baseline (예상) | Finetuned (목표) |
-|------|-----------------|------------------|
-| Accuracy | 75~80% | 85%+ |
-| Recall | 70~75% | 90%+ |
-| Precision | 75~80% | 85%+ |
-| F1 | 72~77% | 87%+ |
-| AUC | 0.80~0.85 | 0.90+ |
+### 데이터셋
+- 총 샘플: 80개 시퀀스
+- Smile: 40개
+- Non-smile: 40개
+
+### 성능 지표 (threshold=0.5)
+
+| 지표 | Baseline | Finetuned (목표) |
+|------|----------|------------------|
+| Accuracy | **65.00%** | 85%+ |
+| Precision | **62.50%** | 85%+ |
+| Recall | **75.00%** | 90%+ |
+| F1 Score | **68.18%** | 87%+ |
+| ROC AUC | **0.6606** | 0.90+ |
+
+### Confusion Matrix
+```
+                 Predicted
+                 Non-Smile  Smile
+Actual Non-Smile      22      18
+Actual Smile          10      30
+```
+
+### 분석
+- Recall(75%)이 Precision(62.5%)보다 높음 → FP가 많음 (안 웃었는데 웃었다고 판정)
+- Optimal Threshold: **0.8659** (현재 0.5 대비 높음)
+- AUC 0.66 → 개선 여지 많음
+
+### 결과 파일
+- `data/evaluation/baseline_results_20260122_112534.json`
+- `data/evaluation/baseline_roc_20260122_112534.png`
 
 ---
 

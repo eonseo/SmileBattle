@@ -8,74 +8,82 @@
 
 ```
 ai/smile-detection-ai/
-├── src/                    # 핵심 소스코드
-│   ├── data/               # 데이터셋 로더
-│   │   ├── dataset.py
-│   │   ├── fer2013_dataset.py
-│   │   ├── genki4k_dataset.py
-│   │   ├── smiles_dataset.py
-│   │   ├── multi_dataset.py
-│   │   └── balanced_sampler.py
-│   ├── models/             # 모델 정의
-│   │   ├── smile_detector.py
-│   │   └── smile_detector_dual.py
-│   ├── training/           # 학습 관련
-│   │   ├── trainer.py
-│   │   └── loss.py
-│   └── utils/              # 유틸리티
-│       ├── config.py
-│       └── metrics.py
-│
-├── scripts/                # 실행 스크립트
-│   ├── download_datasets.py
-│   ├── preprocess_video.py
-│   ├── record_video.py
-│   └── verify_smiles_dataset.py
-│
+├── api/                    # FastAPI 서버
+├── checkpoints/            # PyTorch 체크포인트 (.pth)
+├── data/                   # 데이터셋
+│   ├── collected/          # 파인튜닝용 학습 데이터
+│   └── eval/               # 평가용 데이터 (80개 시퀀스)
 ├── docs/                   # 문서
-├── data/                   # 데이터셋 (git 제외)
-├── checkpoints/            # 학습된 모델 (git 제외)
-├── models/                 # 배포용 모델
-├── logs/                   # 학습 로그
-├── notebooks/              # Jupyter 노트북
+├── models/                 # 배포용 ONNX 모델
+├── scripts/                # 유틸리티 스크립트
+├── src/                    # 핵심 소스코드 (모델 정의, 학습 로직)
+├── venv/                   # 가상환경
 │
-├── train.py                # 학습 진입점
-├── config.yaml             # 설정 파일
-├── requirements.txt        # 의존성
-└── test_*.py               # 테스트 파일들
+├── config.yaml             # 학습 설정
+├── README.md               # 프로젝트 설명
+├── requirements.txt        # Python 의존성
+├── test_webcam.py          # 웹캠 테스트
+└── train.py                # 학습 진입점
 ```
 
 ---
 
-## 주요 파일 설명
+## 주요 파일/폴더 역할
 
-| 파일 | 역할 |
+### 루트 파일
+
+| 파일 | 역할 | 실행 방법 |
+|------|------|-----------|
+| `train.py` | 모델 학습 진입점 | `python train.py` |
+| `test_webcam.py` | 웹캠으로 실시간 테스트 | `python test_webcam.py` |
+| `config.yaml` | 학습 하이퍼파라미터 설정 | - |
+
+### scripts/
+
+| 파일 | 역할 | 실행 방법 |
+|------|------|-----------|
+| `collect_data.py` | 웹캠 데이터 수집 (9초 촬영) | `python scripts/collect_data.py` |
+| `visualize_data.py` | 수집 데이터 시각화/검증 | `python scripts/visualize_data.py` |
+| `evaluate_baseline.py` | ONNX 모델 성능 평가 | `python scripts/evaluate_baseline.py` |
+| `export_onnx.py` | PyTorch → ONNX 변환 | `python scripts/export_onnx.py` |
+
+### src/
+
+| 폴더 | 역할 |
 |------|------|
-| `train.py` | 모델 학습 메인 스크립트 |
-| `config.yaml` | 하이퍼파라미터, 경로 설정 |
-| `src/models/smile_detector.py` | 웃음 감지 모델 |
-| `src/models/smile_detector_dual.py` | 듀얼 헤드 모델 |
-| `src/training/trainer.py` | 학습 루프 |
-| `src/data/multi_dataset.py` | 멀티 데이터셋 로더 |
+| `src/models/` | 모델 아키텍처 정의 (Y자형 듀얼헤드) |
+| `src/training/` | 학습 로직 (trainer, loss) |
+| `src/data/` | 데이터셋 로더 |
+| `src/utils/` | 유틸리티 (config, metrics) |
+
+### 모델 파일
+
+| 경로 | 역할 |
+|------|------|
+| `checkpoints/best_model.pth` | Baseline PyTorch 가중치 |
+| `models/smile_detector.onnx` | Baseline ONNX 모델 (배포용) |
+
+### 데이터
+
+| 경로 | 역할 |
+|------|------|
+| `data/collected/` | 파인튜닝용 학습 데이터 |
+| `data/eval/` | 평가용 데이터 (Baseline 측정에 사용) |
 
 ---
 
 ## FastAPI 서버
 
 ```
-ai/smile-detection-ai/
-├── api/                        # FastAPI 서버
-│   ├── main.py                 # 서버 진입점, CORS 설정
-│   ├── routers/
-│   │   ├── health.py           # GET /health
-│   │   ├── analyze.py          # POST /analyze/image, /analyze/base64
-│   │   └── settings.py         # GET, PATCH /settings
-│   ├── schemas/
-│   │   ├── common.py           # 공통 응답 형식
-│   │   ├── analyze.py          # 분석 요청/응답 스키마
-│   │   └── settings.py         # 설정 스키마
-│   └── services/
-│       └── model_service.py    # 모델 로딩/추론 (싱글톤)
+api/
+├── main.py                 # 서버 진입점
+├── routers/
+│   ├── health.py           # GET /health
+│   └── analyze.py          # POST /analyze/binary-batch
+├── schemas/
+│   └── analyze.py          # 요청/응답 스키마
+└── services/
+    └── model_service.py    # 모델 로딩/추론
 ```
 
 ### 서버 실행
@@ -86,8 +94,18 @@ uvicorn api.main:app --reload --host 0.0.0.0 --port 8000
 
 ### API 문서
 - Swagger UI: http://localhost:8000/docs
-- ReDoc: http://localhost:8000/redoc
+- 상세 명세: `docs/API_SPEC.md`
 
 ---
 
-*최종 수정: 2025-01-20*
+## 파인튜닝 워크플로우
+
+1. **데이터 수집**: `python scripts/collect_data.py`
+2. **데이터 검증**: `python scripts/visualize_data.py`
+3. **파인튜닝**: `python scripts/finetune.py` (작성 예정)
+4. **ONNX 변환**: `python scripts/export_onnx.py`
+5. **성능 평가**: `python scripts/evaluate_baseline.py -m models/finetuned.onnx`
+
+---
+
+*최종 수정: 2025-01-22*

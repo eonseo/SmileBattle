@@ -291,7 +291,7 @@ def main():
     import argparse
 
     parser = argparse.ArgumentParser(description="Collect smile detection training data")
-    parser.add_argument("--output", "-o", type=str, default="ai\smile-detection-ai\data\collected",
+    parser.add_argument("--output", "-o", type=str, default="..\data\collected",
                        help="Output directory")
     parser.add_argument("--sessions", "-n", type=int, default=1,
                        help="Number of recording sessions")
