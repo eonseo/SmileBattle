@@ -26,13 +26,13 @@ import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import ssafy.E207.domain.auth.entity.User;
 import ssafy.E207.domain.auth.repository.UserRepository;
-import ssafy.E207.domain.match.dto.StompMessage;
+import ssafy.E207.domain.match.dto.response.StompResponse;
 import ssafy.E207.domain.match.dto.request.RoomCreateRequest;
 import ssafy.E207.domain.match.dto.response.RoomCreateResponse;
 import ssafy.E207.domain.match.dto.request.RoomJoinRequest;
 import ssafy.E207.domain.match.dto.response.RoomJoinResponse;
 import ssafy.E207.domain.match.dto.response.RoomListResponse;
-import ssafy.E207.global.common.enums.MessageType;
+import ssafy.E207.global.common.enums.StompMessageType;
 import ssafy.E207.global.common.enums.ParticipantRole;
 import ssafy.E207.domain.match.entity.Room;
 import ssafy.E207.domain.match.entity.RoomParticipant;
@@ -89,8 +89,8 @@ public class RoomService {
 
 				Room room = roomRepository.findById(sessionId).orElseThrow();
 				if (!room.getStatus().equals(RoomStatus.TERMINATED)) {
-					StompMessage leaveMessage = new StompMessage();
-					leaveMessage.setType(MessageType.PARTICIPANT_LEFT);
+					StompResponse leaveMessage = new StompResponse();
+					leaveMessage.setType(StompMessageType.PARTICIPANT_LEFT);
 					leaveMessage.setMessage("참여자가 나가 게임이 종료되었습니다.");
 					room.updateStatus(RoomStatus.TERMINATED);
 					messageTemplate.convertAndSend("/topic/" + sessionId, leaveMessage);

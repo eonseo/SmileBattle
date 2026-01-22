@@ -2,6 +2,8 @@ package ssafy.E207.domain.match.entity;
 
 
 
+import java.time.LocalDateTime;
+
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -51,5 +53,9 @@ public class RoomParticipant extends BaseEntity {
 	private int winCount = 0;
 
 	@Builder.Default
-	private int loseCount = 0;
+	private boolean isConnected = true;
+
+	private LocalDateTime lastDisconnectedAt;
+
+
 }
