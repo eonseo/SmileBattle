@@ -18,10 +18,10 @@
 
 **프론트와 협의 결과:**
 - 전송 방식: Binary (application/octet-stream)
-- 텐서 shape: (1, 10, 3, 224, 224)
+- 텐서 shape: (1, 5, 3, 224, 224)
 - 정규화: 0~1 (프론트에서 완료)
 - 채널 순서: RGB
-- 윈도우 설정: Window=10, Stride=8 (2프레임 오버랩)
+- 윈도우 설정: Window=5, Stride=4 (1프레임 오버랩)
 
 **수정된 파일:**
 - `api/schemas/analyze.py` - Binary 응답 스키마 추가
@@ -33,7 +33,10 @@
 
 ## 다음 할 일
 
-- [ ] 프론트와 연동 테스트
+- [ ] 파인튜닝 성능 비교 실험
+  - 평가 지표: Accuracy, Precision, Recall, F1, ROC/AUC, Optimal Threshold
+  - 학습/평가 데이터셋 직접 수집 예정
+- [ ] 프론트와 연동 테스트 (프레임 5, Stride 4로 변경)
 - [ ] GPU 환경에서 성능 테스트
 - [ ] 에러 핸들링 강화 (필요 시)
 
@@ -48,4 +51,4 @@ ai/smile-detection-ai/docs/TODO_ISSUES.md 확인해서 이어서 작업해
 
 ---
 
-*최종 수정: 2025-01-21*
+*최종 수정: 2025-01-22*
