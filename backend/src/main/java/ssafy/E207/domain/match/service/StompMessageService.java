@@ -107,7 +107,7 @@ public class StompMessageService {
 
 	public void handleTurnSwap(Long roomId, UUID senderId, StompRequest stompRequest) {
 		Room room = roomRepository.findById(roomId).orElseThrow();
-		if(!room.getStatus().equals("PLAYING")){
+		if(!room.getStatus().equals(RoomStatus.PLAYING)){
 			sendSystemMessage(roomId, StompMessageType.ERROR, "게임 중에만 턴을 넘길 수 있습니다.", null);
 			return;
 		}
@@ -148,7 +148,7 @@ public class StompMessageService {
 	public void handleLaughed(Long roomId, UUID senderId, StompRequest stompRequest) {
 		// 승리 횟수 갱신
 		Room room = roomRepository.findById(roomId).orElseThrow();
-		if(!room.getStatus().equals("PLAYING")){
+		if(!room.getStatus().equals(RoomStatus.PLAYING)){
 			sendSystemMessage(roomId, StompMessageType.ERROR, "게임 중에만 웃었다는 신호를 보낼 수 있습니다.", null);
 			return;
 		}
@@ -204,7 +204,7 @@ public class StompMessageService {
 
 	public void handleSurrender(Long roomId, UUID senderId, StompRequest stompRequest) {
 		Room room = roomRepository.findById(roomId).orElseThrow();
-		if(!room.getStatus().equals("PLAYING")){
+		if(!room.getStatus().equals(RoomStatus.PLAYING)){
 			sendSystemMessage(roomId, StompMessageType.ERROR, "게임 중에만 항복할 수 있습니다.", null);
 			return;
 		}
