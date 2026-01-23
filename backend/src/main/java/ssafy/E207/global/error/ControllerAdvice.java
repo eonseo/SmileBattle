@@ -2,6 +2,7 @@ package ssafy.E207.global.error;
 
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -10,8 +11,6 @@ import ssafy.E207.domain.auth.dto.response.NeedRegistrationResponse;
 import ssafy.E207.domain.auth.exception.NeedRegistrationException;
 import ssafy.E207.global.common.template.ResTemplate;
 import ssafy.E207.global.error.exception.*;
-
-import java.util.Objects;
 
 import static net.logstash.logback.argument.StructuredArguments.kv;
 
@@ -35,6 +34,7 @@ public class ControllerAdvice {
         return createErrorResponse(e, HttpStatus.UNAUTHORIZED);
     }
 
+
     // 403, AccessDeniedGroupException
     @ExceptionHandler({ AccessDeniedGroupException.class })
     @ResponseStatus(HttpStatus.FORBIDDEN)
@@ -54,6 +54,21 @@ public class ControllerAdvice {
 //        logError("NOT_FOUND", HttpStatus.NOT_FOUND, e, request);
         return createErrorResponse(e, HttpStatus.NOT_FOUND);
     }
+
+	// 404, NotFoundUserException
+	@ExceptionHandler({ NotFoundUserException.class })
+	@ResponseStatus(HttpStatus.NOT_FOUND)
+	public ResTemplate<?> handleNotFoundUser(RuntimeException e, HttpServletRequest request) {
+		return ResTemplate.error(HttpStatus.BAD_REQUEST, e.getMessage());
+	}
+
+	// 404, NotFoundRoomException
+	@ExceptionHandler({ NotFoundRoomException.class })
+	@ResponseStatus(HttpStatus.NOT_FOUND)
+	public ResTemplate<?> handleNotFoundRoom(RuntimeException e, HttpServletRequest request) {
+		return ResTemplate.error(HttpStatus.BAD_REQUEST, e.getMessage());
+	}
+
 
     // 408, REQUEST_TIMEOUT
     @ExceptionHandler({ TimeoutGroupException.class })
@@ -95,6 +110,9 @@ public class ControllerAdvice {
 //        logError("SYSTEM", HttpStatus.INTERNAL_SERVER_ERROR, e, request);
         return createErrorResponse(e, HttpStatus.INTERNAL_SERVER_ERROR);
     }
+
+	// TODO: OpenViduJavaClientException,
+	// 		OpenViduHttpException
 
     // JSON 파싱 에러 (Enum 값 불일치 등)
     @ExceptionHandler(org.springframework.http.converter.HttpMessageNotReadableException.class)

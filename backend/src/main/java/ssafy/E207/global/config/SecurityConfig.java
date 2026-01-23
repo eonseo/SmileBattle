@@ -58,8 +58,11 @@ public class SecurityConfig {
 								"/auth/refresh",
 								"/oauth2/**",
 								"/user/nickname",
-								"/error")
+								"/error",
+								"/connect/**",  // 웹소켓 프로토콜은 StompJwtInterceptor에서 jwt 토큰 검사
+								"/api/webhook") // openvidu 웹훅 이벤트(participant left, session destroyed) 들어오는 경로
 						.permitAll()
+
 						.anyRequest().authenticated())
 				.exceptionHandling(handler -> handler
 						.authenticationEntryPoint(jwtAuthenticationEntryPoint))
@@ -79,6 +82,7 @@ public class SecurityConfig {
 
 		// 1. 허용할 Origin 설정 (application.yml 참고)
 		configuration.setAllowedOrigins(corsProperties.getAllowedOrigins());
+		configuration.setAllowedOrigins(List.of("http://localhost:3000", "https://localhost:3000"));
 
 		// 2. 허용할 HTTP Method 명시
 		configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"));

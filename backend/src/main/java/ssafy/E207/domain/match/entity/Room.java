@@ -1,0 +1,83 @@
+package ssafy.E207.domain.match.entity;
+
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+
+import jakarta.persistence.CascadeType;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OneToMany;
+import jakarta.persistence.OrderBy;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import ssafy.E207.domain.auth.entity.User;
+import ssafy.E207.global.common.entity.BaseEntity;
+import ssafy.E207.global.common.enums.RoomStatus;
+import ssafy.E207.global.common.enums.RoomType;
+
+@Entity
+@NoArgsConstructor
+@AllArgsConstructor
+@Builder
+@Getter
+public class Room extends BaseEntity {
+	@Id
+	@GeneratedValue(strategy = GenerationType.IDENTITY)
+	private Long id;
+
+	// 방 제목
+	@Column(nullable = false)
+	private String name;
+
+	// 방장 닉네임
+	@Column(nullable = false)
+	private String hostNickname;
+
+	// 방 비번
+	@Column(nullable = true)
+	private String password;
+
+	// 참가자
+	@OneToMany(mappedBy = "room", cascade = CascadeType.REMOVE, orphanRemoval = true)
+	@OrderBy("id ASC")
+	@Builder.Default
+	private List<RoomParticipant> roomParticipants = new ArrayList<>();
+
+	// 방 상태
+	@Enumerated(EnumType.STRING)
+	@Builder.Default
+	private RoomStatus status = RoomStatus.WAITING;
+
+	public void updateStatus(RoomStatus status) {
+		this.status = status;
+	}
+
+	@Enumerated(EnumType.STRING)
+	private RoomType roomType;
+
+	// 현재 공격하는 유저 ID
+	@ManyToOne(fetch = FetchType.LAZY)
+	@JoinColumn(name = "current_attacker_id")
+	private User currentAttacker;
+
+	public void updateAttacker(User user) {
+		this.currentAttacker = user;
+	}
+
+	private LocalDateTime turnStartedAt;
+
+	public void updateTurnStartedAt(LocalDateTime time) {
+		this.turnStartedAt = time;
+	}
+}
