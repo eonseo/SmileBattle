@@ -31,14 +31,14 @@ public class StompWebSocketConfig implements WebSocketMessageBrokerConfigurer {
 	@Override
 	public void configureMessageBroker(MessageBrokerRegistry registry) {
 		// 서버로 보내는 발행 요청
-		// 예를 들어 /pub/**로 발행 요청이 오면, 컨트롤러 내 @MessageMapping 어노테이션이 붙은 메서드로 보내줌
+		// 예를 들어 /publish/**로 발행 요청이 오면, 컨트롤러 내 @MessageMapping 어노테이션이 붙은 메서드로 보내줌
 		registry.setApplicationDestinationPrefixes("/publish");
 
 		// 클라이언트가 서버에게서 받을 메세지 경로
-		// /topic/**
+		// /topic/**, /user/queue/**
 		registry.enableSimpleBroker("/topic", "/queue");
 
-		// 서버가 클라이언트에게 1:1로 보낼 경로 /user/queue/**
+		// 서버가 클라이언트에게 1:1로 보낼 경로 prefix 자동추가
 		registry.setUserDestinationPrefix("/user");
 	}
 

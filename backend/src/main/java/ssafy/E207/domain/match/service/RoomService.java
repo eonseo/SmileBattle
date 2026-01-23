@@ -90,7 +90,7 @@ public class RoomService {
 				Room room = roomRepository.findById(sessionId).orElseThrow();
 				if (!room.getStatus().equals(RoomStatus.TERMINATED)) {
 					StompResponse leaveMessage = new StompResponse();
-					leaveMessage.setType(StompMessageType.PARTICIPANT_LEFT);
+					leaveMessage.setType(StompMessageType.RESPONSE_PARTICIPANT_LEFT);
 					leaveMessage.setMessage("참여자가 나가 게임이 종료되었습니다.");
 					room.updateStatus(RoomStatus.TERMINATED);
 					messageTemplate.convertAndSend("/topic/" + sessionId, leaveMessage);

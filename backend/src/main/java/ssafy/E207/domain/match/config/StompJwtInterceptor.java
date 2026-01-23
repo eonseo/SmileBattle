@@ -41,7 +41,7 @@ public class StompJwtInterceptor implements ChannelInterceptor {
 				principal.getAuthorities());
 			//authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
 			accessor.setUser(authentication);
-			System.out.println("SEND user = "+accessor.getUser());
+			System.out.println("user = "+accessor.getUser().getName());
 
 			// Claims claims = Jwts.parserBuilder()
 			// 	.setSigningKey(secretKey)
@@ -59,8 +59,6 @@ public class StompJwtInterceptor implements ChannelInterceptor {
 			// accessor.setUser(authentication);
 			// System.out.println("SEND user = "+accessor.getUser());
 		}
-
-		// TODO: SEND, SUBSCRIBE
 
 		return message;
 	}

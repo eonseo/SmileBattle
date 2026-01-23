@@ -75,8 +75,6 @@ public class Room extends BaseEntity {
 		this.currentAttacker = user;
 	}
 
-	private String openViduToken;
-
 	private LocalDateTime turnStartedAt;
 
 	public void updateTurnStartedAt(LocalDateTime time) {
