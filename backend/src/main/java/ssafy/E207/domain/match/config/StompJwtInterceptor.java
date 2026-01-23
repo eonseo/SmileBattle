@@ -20,20 +20,23 @@ import ssafy.E207.global.jwt.UserPrincipal;
 @Slf4j
 @Component
 @RequiredArgsConstructor
+
+// WebSocket coonect시 토큰 유효성 검증
 public class StompJwtInterceptor implements ChannelInterceptor {
 	private final JwtTokenProvider jwtTokenProvider;
 
 	@Override
 	public Message<?> preSend(Message<?> message, MessageChannel channel) {
-		final StompHeaderAccessor accessor = MessageHeaderAccessor.getAccessor(message.getHeaders(), StompHeaderAccessor.class);
+		final StompHeaderAccessor accessor = MessageHeaderAccessor.getAccessor(message.getHeaders(),
+			StompHeaderAccessor.class);
 
 		if (accessor.getCommand() == StompCommand.CONNECT) {
-			log.info("connect요청시 토큰 유효성 검증");
+			log.info("connect요청시 토큰 유효성 검증 시작");
 			String bearerToken = accessor.getFirstNativeHeader("Authorization");
 			String token = bearerToken.substring(7); // Bearer 뺌
-
-
 			Claims claims = jwtTokenProvider.parseClaims(token);
+
+			// 웹소켓 세션에 유저 정보 저장
 			UserPrincipal principal = new UserPrincipal(UUID.fromString(claims.getSubject()));
 			UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(
 				principal,
@@ -41,26 +44,8 @@ public class StompJwtInterceptor implements ChannelInterceptor {
 				principal.getAuthorities());
 			//authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
 			accessor.setUser(authentication);
-			System.out.println("user = "+accessor.getUser().getName());
-
-			// Claims claims = Jwts.parserBuilder()
-			// 	.setSigningKey(secretKey)
-			// 	.build()
-			// 	.parseClaimsJws(token)
-			// 	.getBody();
-			// log.info("토큰 검증 완료");
-			//
-			// //Authentication객체 생성
-			// Long id = Long.valueOf(claims.getSubject());
-			// List<GrantedAuthority> authorities = new ArrayList<>();
-			// authorities.add(new SimpleGrantedAuthority("ROLE_"+claims.get("role")));
-			// UserPrincipal principal = new UserPrincipal(id);
-			// Authentication authentication = new UsernamePasswordAuthenticationToken(customUserDetails, "", customUserDetails.getAuthorities());
-			// accessor.setUser(authentication);
-			// System.out.println("SEND user = "+accessor.getUser());
+			log.info("user: {}", accessor.getUser().getName());
 		}
-
 		return message;
 	}
-
 }

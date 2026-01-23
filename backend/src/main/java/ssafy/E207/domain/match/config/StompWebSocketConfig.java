@@ -43,9 +43,8 @@ public class StompWebSocketConfig implements WebSocketMessageBrokerConfigurer {
 	}
 
 	// 웹소켓요청(connect, subscribe, disconnect) -> security filter -> interceptor 원래 이렇게 진행될 텐데,
-	// 웹소켓요청은 security filter를 거치지 않도록 했다. (securityconfigs에서 그렇게 설정함)
-	// 대신 interceptor가 웹소켓요청을 검증한다. stomp 헤더에 들어 있는 token 뺌.
-	// 그런데 비회원에게도 서비스를 해야 하기 때문에 어떻게 처리할지 생각해봐야.
+	// 웹소켓요청은 security filter를 거치지 않도록 했다.
+	// 대신 interceptor가 웹소켓 요청에 들어 있는 jwt 토큰을 검증한다.
 	@Override
 	public void configureClientInboundChannel(ChannelRegistration registration) {
 		registration.interceptors(stompJwtInterceptor);

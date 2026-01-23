@@ -34,11 +34,9 @@ public class RoomController {
 	// openVidu 웹훅
 	// 세션(방) 종료, 참가자 퇴장 처리
 	@PostMapping("/api/webhook")
-	@Transactional
 	public ResponseEntity<String> handleWebhook(@RequestBody JSONObject json) {
 		System.out.println("Webhook Received: " + json.toJSONString());
 		roomService.handleWebhook(json);
-
 		return new ResponseEntity<>(HttpStatus.OK);
 	}
 

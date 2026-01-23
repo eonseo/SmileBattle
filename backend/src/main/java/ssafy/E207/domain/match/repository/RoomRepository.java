@@ -12,11 +12,5 @@ import ssafy.E207.domain.match.entity.Room;
 
 @Repository
 public interface RoomRepository extends JpaRepository<Room, Long> {
-	// @Query("SELECT new ssafy.E207.domain.match.dto.RoomListResDto(r.id, r.name, COUNT(p)) " +
-	// 	"FROM Room r LEFT JOIN r.roomParticipants p " +
-	// 	"GROUP BY r.id, r.name")
-	// List<RoomListResDto> findAllWithParticipantCount();
-	// List<Room> findAllByOrderByCreatedTimeDesc();
-
 	Page<Room> findAll(Pageable pageable);
 }

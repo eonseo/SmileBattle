@@ -95,30 +95,10 @@ public class RoomService {
 					room.updateStatus(RoomStatus.TERMINATED);
 					messageTemplate.convertAndSend("/topic/" + sessionId, leaveMessage);
 				}
-
-				// // 해당 방에서 참여자 삭제
-				// if (participantOptional.isPresent()) {
-				// 	roomParticipantRepository.deleteByRoomIdAndUserId(sessionId, userId);
-				//
-				// 	// 퇴장하는 유저가 이 방의 방장인지 확인
-				// 	RoomParticipant participant = participantOptional.get();
-				// 	boolean isHost = (participant.getRole() == ParticipantRole.HOST);
-				//
-				// 	// 방장이 나갔다면 방 폭파
-				// 	if (isHost) {
-				// 		ChatMessageDto leaveMessage = new ChatMessageDto();
-				// 		leaveMessage.setType(ChatMessageDto.MessageType.HOST_LEFT);
-				// 		leaveMessage.setMessage("방장이 퇴장하여 방이 종료되었습니다.");
-				// 		messageTemplate.convertAndSend("/topic/" + sessionId, leaveMessage);
-				// 		roomRepository.deleteById(sessionId);
-				// 	}
-				// }
-
 			} catch (Exception e) {
 				System.err.println("Webhook participantLeft 처리 중 오류: " + e.getMessage());
 			}
 		}
-
 		if ("sessionDestroyed".equals(event)) {
 			try {
 				System.out.println("room [" + sessionId + "] destroyed");
