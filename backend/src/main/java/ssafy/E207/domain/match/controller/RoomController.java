@@ -64,9 +64,14 @@ public class RoomController {
 	public ResponseEntity<?> joinRoom(@AuthenticationPrincipal UserPrincipal principal, @RequestBody RoomJoinRequest roomJoinRequest) throws
 		OpenViduJavaClientException,
 		OpenViduHttpException {
-		RoomJoinResponse response = roomService.joinRoom(principal.getUserId(), roomJoinRequest);
-		return ResponseEntity.status(HttpStatus.OK)
-			.body(ResTemplate.success(HttpStatus.OK, "방 참여 성공", response));
+		try {
+			RoomJoinResponse response = roomService.joinRoom(principal.getUserId(), roomJoinRequest);
+			return ResponseEntity.status(HttpStatus.OK)
+				.body(ResTemplate.success(HttpStatus.OK, "방 참여 성공", response));
+		} catch (Exception e) {
+			return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+				.body(ResTemplate.error(HttpStatus.BAD_REQUEST, e.getMessage()));
+		}
 	}
 
 }

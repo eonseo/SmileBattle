@@ -46,6 +46,20 @@ public class StompJwtInterceptor implements ChannelInterceptor {
 			accessor.setUser(authentication);
 			log.info("user: {}", accessor.getUser().getName());
 		}
+
+		// 사용자가 구독을 시도할 때
+		if (StompCommand.SUBSCRIBE.equals(accessor.getCommand())) {
+			String destination = accessor.getDestination();
+
+			// 방 구독시
+			if (destination != null && destination.startsWith("/topic/")) {
+				String roomId = destination.replace("/topic/", "");
+
+				// 세션 속성에 roomId 저장
+				accessor.getSessionAttributes().put("SUBSCRIBED_ROOM_ID", roomId);
+				log.info("웹소켓 세션에 방 번호 저장: {}", roomId);
+			}
+		}
 		return message;
 	}
 }

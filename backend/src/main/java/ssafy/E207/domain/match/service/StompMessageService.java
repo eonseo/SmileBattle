@@ -18,6 +18,7 @@ import ssafy.E207.domain.match.dto.request.StompRequest;
 import ssafy.E207.domain.match.dto.response.StompResponse;
 import ssafy.E207.domain.match.entity.Room;
 import ssafy.E207.domain.match.entity.RoomParticipant;
+import ssafy.E207.global.common.enums.ParticipantRole;
 import ssafy.E207.global.common.enums.StompMessageType;
 import ssafy.E207.global.common.enums.RoomStatus;
 import ssafy.E207.global.common.enums.RoomType;
@@ -49,6 +50,8 @@ public class StompMessageService {
 			handleLaughed(roomId, senderId, stompRequest);
 		} else if (StompMessageType.REQUEST_SURRENDER == type) {
 			handleSurrender(roomId, senderId, stompRequest);
+		} else if (StompMessageType.REQUEST_BATTLE_START == type) {
+			handleBattleStart(roomId, senderId, stompRequest);
 		} else {
 			sendSystemMessageToUser(senderId, roomId, StompMessageType.RESPONSE_ERROR, "알 수 없는 타입입니다.", null);
 		}
@@ -57,9 +60,15 @@ public class StompMessageService {
 
 	public void handleReadyChange(Long roomId, UUID senderId, StompRequest stompRequest) {
 		// 참가자 준비상태 변경
-		boolean isReady = (boolean)stompRequest.getData().get("isReady");
 		RoomParticipant senderAsParticipant = roomParticipantRepository.findByRoomIdAndUserId(roomId, senderId)
 			.orElseThrow(() -> new NotFoundUserException("참가자 정보 없음"));
+		if (ParticipantRole.HOST.equals(senderAsParticipant.getRole())) {
+			sendSystemMessageToUser(senderId, roomId,
+				StompMessageType.RESPONSE_ERROR, "방장은 항상 준비 상태입니다.", null);
+			return;
+		}
+
+		boolean isReady = (boolean)stompRequest.getData().get("isReady");
 		senderAsParticipant.setReady(isReady);
 		roomParticipantRepository.save(senderAsParticipant);
 
@@ -102,9 +111,68 @@ public class StompMessageService {
 		}
 	}
 
+	public void handleBattleStart(Long roomId, UUID senderId, StompRequest stompRequest) {
+		Room room = roomRepository.findById(roomId).orElseThrow();
+		List<RoomParticipant> participants = room.getRoomParticipants();
+
+		if (RoomType.CASUAL == room.getRoomType()) {
+			RoomParticipant senderAsParticipant = roomParticipantRepository.findByRoomIdAndUserId(roomId, senderId)
+				.orElseThrow(() -> new NotFoundUserException("참가자 정보 없음"));
+
+			// 방장 체크
+			if (!ParticipantRole.HOST.equals(senderAsParticipant.getRole())) {
+				sendSystemMessageToUser(senderId, roomId,
+					StompMessageType.RESPONSE_ERROR, "방장만 시작할 수 있습니다.", null);
+				return;
+			}
+
+			// 참여자 인원수 체크
+			if (participants.size() != 2) {
+				sendSystemMessageToUser(senderId, roomId,
+					StompMessageType.RESPONSE_ERROR, "2명이 다 모이지 않았습니다.", null);
+				return;
+			}
+			// 이미 시작했거나 종료결과 보는 상태인지 체크
+			else if (RoomStatus.PLAYING.equals(room.getStatus()) || RoomStatus.TERMINATED.equals(room.getStatus())) {
+				sendSystemMessageToUser(senderId, roomId,
+					StompMessageType.RESPONSE_ERROR, "게임이 이미 시작되었거나 종료된 상태입니다.	", null);
+				return;
+			}
+			// 전부 준비되었는지 체크
+			else if (participants.stream().allMatch(RoomParticipant::isReady)) {
+				// 방 상태 변경(선공, 방 상태, 시작시간)
+				Collections.shuffle(participants);
+				User firstAttacker = participants.getFirst().getUser();
+				room.updateAttacker(firstAttacker);
+				room.updateStatus(RoomStatus.PLAYING);
+				room.updateTurnStartedAt(LocalDateTime.now());
+				roomRepository.save(room);
+
+				sendSystemMessageToRoom(roomId,
+					StompMessageType.RESPONSE_BATTLE_START,
+					"게임이 시작되었습니다.",
+					Map.of(
+						"attacker", firstAttacker.getId(),
+						"limitTime", 30,
+						"scores", Map.of(participants.get(0).getUser().getId(),
+							0,
+							participants.get(1).getUser().getId(),
+							0)
+					));
+			} else {
+				sendSystemMessageToUser(senderId, roomId,
+					StompMessageType.RESPONSE_ERROR, "준비되지 않은 사용자가 있습니다.", null);
+			}
+		} else if (room.getRoomType() == RoomType.RANKED) {
+			sendSystemMessageToUser(senderId, roomId,
+				StompMessageType.RESPONSE_ERROR, "현재 이 방에서는 두 사람 다 준비 버튼을 누르면 자동으로 시작됩니다.", null);
+		}
+
+	}
+
 	public void handleTurnSwap(Long roomId, UUID senderId, StompRequest stompRequest) {
 		Room room = roomRepository.findById(roomId).orElseThrow();
-		if(!room.getStatus().equals(RoomStatus.PLAYING)){
+		if (!room.getStatus().equals(RoomStatus.PLAYING)) {
 			sendSystemMessageToUser(senderId, roomId, StompMessageType.RESPONSE_ERROR, "게임 중에만 턴을 넘길 수 있습니다.", null);
 			return;
 		}
@@ -145,16 +213,16 @@ public class StompMessageService {
 	public void handleLaughed(Long roomId, UUID senderId, StompRequest stompRequest) {
 		// 승리 횟수 갱신
 		Room room = roomRepository.findById(roomId).orElseThrow();
-		if(!room.getStatus().equals(RoomStatus.PLAYING)){
-			sendSystemMessageToUser(senderId, roomId, StompMessageType.RESPONSE_ERROR, "게임 중에만 웃었다는 신호를 보낼 수 있습니다.", null);
+		if (!room.getStatus().equals(RoomStatus.PLAYING)) {
+			sendSystemMessageToUser(senderId, roomId, StompMessageType.RESPONSE_ERROR, "게임 중에만 웃었다는 신호를 보낼 수 있습니다.",
+				null);
 			return;
 		}
-
 
 		User attacker = room.getCurrentAttacker();
 		UUID attackerId = attacker.getId();
 
-		if(senderId.equals(attackerId)){
+		if (senderId.equals(attackerId)) {
 			sendSystemMessageToUser(senderId, roomId, StompMessageType.RESPONSE_ERROR, "공격자는 웃어도 됩니다.", null);
 			return;
 		}
@@ -201,7 +269,7 @@ public class StompMessageService {
 
 	public void handleSurrender(Long roomId, UUID senderId, StompRequest stompRequest) {
 		Room room = roomRepository.findById(roomId).orElseThrow();
-		if(!room.getStatus().equals(RoomStatus.PLAYING)){
+		if (!room.getStatus().equals(RoomStatus.PLAYING)) {
 			sendSystemMessageToUser(senderId, roomId, StompMessageType.RESPONSE_ERROR, "게임 중에만 항복할 수 있습니다.", null);
 			return;
 		}
@@ -227,7 +295,8 @@ public class StompMessageService {
 		);
 	}
 
-	public void sendSystemMessageToRoom(Long roomId, StompMessageType messageType, String message, Map<String, Object> data) {
+	public void sendSystemMessageToRoom(Long roomId, StompMessageType messageType, String message,
+		Map<String, Object> data) {
 		StompResponse response = StompResponse.builder()
 			.type(messageType)
 			.senderId(null)
@@ -238,7 +307,8 @@ public class StompMessageService {
 		messageTemplate.convertAndSend("/topic/" + roomId, response);
 	}
 
-	public void sendSystemMessageToUser(UUID userId, Long roomId, StompMessageType messageType, String message, Map<String, Object> data){
+	public void sendSystemMessageToUser(UUID userId, Long roomId, StompMessageType messageType, String message,
+		Map<String, Object> data) {
 		System.out.println(userId);
 		StompResponse response = StompResponse.builder()
 			.type(messageType)
