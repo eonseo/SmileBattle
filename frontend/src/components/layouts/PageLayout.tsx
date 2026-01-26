@@ -1,5 +1,5 @@
 import { Outlet } from "react-router-dom"
-import VideoPreview from "../components/VideoPreview"
+import VideoPreview from "../VideoPreview"
 
 function PageLayout() {
     return (

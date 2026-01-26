@@ -1,4 +1,4 @@
-import { userStore } from "../stores/userStore"
+import { userStore } from "../../stores/userStore"
 
 function Login({ onClose }: { onClose: () => void }) {
   const { accessToken, kakaoLogin } = userStore()

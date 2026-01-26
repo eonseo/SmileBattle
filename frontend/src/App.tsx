@@ -1,5 +1,5 @@
 import { Link, Outlet } from 'react-router-dom'
-import Login from './pages/Login'
+import Login from './components/auth/Login'
 import { useModalRouter } from './hooks/useModalRouter'
 
 function App() {
