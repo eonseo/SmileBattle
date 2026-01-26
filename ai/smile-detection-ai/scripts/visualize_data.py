@@ -183,8 +183,12 @@ def view_interactive(data_dir: str):
 
 
 def main():
+    # 스크립트 위치 기준 기본 경로
+    script_dir = Path(__file__).resolve().parent
+    default_data_dir = script_dir.parent / "data" / "collected"
+
     parser = argparse.ArgumentParser(description="Visualize collected data")
-    parser.add_argument("--data", "-d", type=str, default="ai\smile-detection-ai\data\collected",
+    parser.add_argument("--data", "-d", type=str, default=str(default_data_dir),
                        help="Data directory")
     parser.add_argument("--output", "-o", type=str, default=None,
                        help="Output directory for visualizations")
