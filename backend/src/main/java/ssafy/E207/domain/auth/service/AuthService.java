@@ -19,8 +19,6 @@ import ssafy.E207.global.jwt.JwtProperties;
 import ssafy.E207.global.jwt.JwtTokenProvider;
 
 import java.time.Instant;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 
@@ -28,8 +26,8 @@ import java.util.UUID;
  * [Auth][Service] AuthService
  *
  * OAuth 로그인, 회원가입, 로그아웃, 회원탈퇴 등 인증 흐름 담당.
- * <p>
- * [Auth Flow]
+ *
+ * <p>[Auth Flow]</p>
  *
  * <pre>
  * 1. Login/SignUp
@@ -39,7 +37,7 @@ import java.util.UUID;
  *    - Access Token: Short-lived (Header)
  *    - Refresh Token: Long-lived (HttpOnly Cookie, DB Saved)
  * </pre>
- * </p>
+ *
  * - 토큰 전략: Access + Refresh 발급 및 회수
  * - 검증 포인트: 닉네임 중복, 그룹 ID 유효성, 리프레시 토큰 존재 여부
  */
@@ -219,8 +217,8 @@ public class AuthService {
                 .oauthProvider(provider)
                 .oauthId(oauthId)
                 .nickname(request.nickname())
+                .profileImage(request.profileImage())
                 .isMarketing(request.isMarketing())
                 .build();
     }
 }
-

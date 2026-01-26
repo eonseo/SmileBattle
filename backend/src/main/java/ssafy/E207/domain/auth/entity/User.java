@@ -42,6 +42,9 @@ public class User extends BaseEntity {
 	@Column(nullable = false, unique = true, length = 50)
 	private String nickname;
 
+	@Column(length = 512)
+	private String profileImage;
+
 	@Column(nullable = false)
 	private boolean isMarketing;
 
