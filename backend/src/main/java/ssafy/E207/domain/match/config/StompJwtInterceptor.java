@@ -21,7 +21,7 @@ import ssafy.E207.global.jwt.UserPrincipal;
 @Component
 @RequiredArgsConstructor
 
-// WebSocket coonect시 토큰 유효성 검증
+// WebSocket connect시 토큰 유효성 검증
 public class StompJwtInterceptor implements ChannelInterceptor {
 	private final JwtTokenProvider jwtTokenProvider;
 

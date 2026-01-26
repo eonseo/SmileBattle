@@ -42,35 +42,31 @@ public class RoomController {
 
 	// 방 리스트
 	@GetMapping("/api/room/list")
-	public ResponseEntity<ResTemplate<?>> getRoomList(
+	public ResTemplate<Page<RoomListResponse>> getRoomList(
 		@PageableDefault(size = 9, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable) {
 		Page<RoomListResponse> roomList = roomService.getRoomList(pageable);
-		return ResponseEntity.status(HttpStatus.OK)
-			.body(ResTemplate.success(HttpStatus.OK, "방 목록 조회 성공", roomList));
+		return ResTemplate.success(HttpStatus.OK, "방 목록 조회 성공", roomList);
 	}
 
 	// 방 개설
 	@PostMapping("/api/room/create")
-	public ResponseEntity<ResTemplate<?>> createRoom(@AuthenticationPrincipal UserPrincipal principal, @RequestBody RoomCreateRequest roomCreateRequest) throws
+	public ResTemplate<RoomCreateResponse> createRoom(@AuthenticationPrincipal UserPrincipal principal, @RequestBody RoomCreateRequest roomCreateRequest) throws
 		OpenViduJavaClientException,
 		OpenViduHttpException {
 		RoomCreateResponse response = roomService.createRoom(principal.getUserId(), roomCreateRequest);
-		return ResponseEntity.status(HttpStatus.OK)
-			.body(ResTemplate.success(HttpStatus.OK, "방 개설 성공", response));
+		return ResTemplate.success(HttpStatus.OK, "방 개설 성공", response);
 	}
 
 
 	@PostMapping("/api/room/join")
-	public ResponseEntity<?> joinRoom(@AuthenticationPrincipal UserPrincipal principal, @RequestBody RoomJoinRequest roomJoinRequest) throws
+	public ResTemplate<?> joinRoom(@AuthenticationPrincipal UserPrincipal principal, @RequestBody RoomJoinRequest roomJoinRequest) throws
 		OpenViduJavaClientException,
 		OpenViduHttpException {
 		try {
 			RoomJoinResponse response = roomService.joinRoom(principal.getUserId(), roomJoinRequest);
-			return ResponseEntity.status(HttpStatus.OK)
-				.body(ResTemplate.success(HttpStatus.OK, "방 참여 성공", response));
+			return ResTemplate.success(HttpStatus.OK, "방 참여 성공", response);
 		} catch (Exception e) {
-			return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-				.body(ResTemplate.error(HttpStatus.BAD_REQUEST, e.getMessage()));
+			return ResTemplate.error(HttpStatus.BAD_REQUEST, e.getMessage());
 		}
 	}
 

@@ -9,8 +9,10 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
 
 import ssafy.E207.domain.match.entity.Room;
+import ssafy.E207.global.common.enums.RoomType;
 
 @Repository
 public interface RoomRepository extends JpaRepository<Room, Long> {
 	Page<Room> findAll(Pageable pageable);
+	Page<Room> findByRoomType(RoomType roomType, Pageable pageable);
 }

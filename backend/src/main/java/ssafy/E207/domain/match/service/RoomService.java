@@ -171,7 +171,7 @@ public class RoomService {
 	}
 
 	public Page<RoomListResponse> getRoomList(Pageable pageable) {
-		Page<Room> roomPage = roomRepository.findAll(pageable);
+		Page<Room> roomPage = roomRepository.findByRoomType(RoomType.CASUAL, pageable);
 
 
 		Page<RoomListResponse> roomList = roomPage.map(room -> {
