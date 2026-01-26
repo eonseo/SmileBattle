@@ -48,6 +48,50 @@ public class User extends BaseEntity {
 	@Column(nullable = false)
 	private boolean isMarketing;
 
+	// ==================== Stats ====================
+	@Column(nullable = false)
+	@Builder.Default
+	private int totalGames = 0;
+
+	@Column(nullable = false)
+	@Builder.Default
+	private int totalWins = 0;
+
+	@Column(nullable = false)
+	@Builder.Default
+	private int totalDraws = 0;
+
+	@Column(nullable = false)
+	@Builder.Default
+	private int totalLosses = 0;
+
+	@Column(nullable = false)
+	@Builder.Default
+	private int currentWinStreak = 0;
+
+	@Column(nullable = false)
+	@Builder.Default
+	private int maxWinStreak = 0;
 
 	// ==================== Methods ====================
+	public void applyWinResult() {
+		this.totalGames++;
+		this.totalWins++;
+		this.currentWinStreak++;
+		if (this.currentWinStreak > this.maxWinStreak) {
+			this.maxWinStreak = this.currentWinStreak;
+		}
+	}
+
+	public void applyLossResult() {
+		this.totalGames++;
+		this.totalLosses++;
+		this.currentWinStreak = 0;
+	}
+
+	public void applyDrawResult() {
+		this.totalGames++;
+		this.totalDraws++;
+		this.currentWinStreak = 0;
+	}
 }
