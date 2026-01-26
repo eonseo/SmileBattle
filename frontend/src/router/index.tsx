@@ -3,7 +3,7 @@ import App from '../App';
 import Random from '../pages/Random';
 import Room from '../pages/Room';
 import NotFound from '../pages/NotFound';
-import PageLayout from '../pages/PageLayout';
+import PageLayout from '../components/layouts/PageLayout';
 
 export const router = createBrowserRouter([
   {
