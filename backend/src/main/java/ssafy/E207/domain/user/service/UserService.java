@@ -1,11 +1,19 @@
 package ssafy.E207.domain.user.service;
 
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import ssafy.E207.domain.auth.entity.User;
+import ssafy.E207.domain.user.dto.response.MyInfoResponse;
 import ssafy.E207.domain.user.exception.InvalidNicknamePolicyException;
+import ssafy.E207.domain.user.repository.BattleRecordRepository;
 import ssafy.E207.domain.user.repository.UserRepository;
+import ssafy.E207.global.common.enums.BattleResult;
+import ssafy.E207.global.error.exception.NotFoundUserException;
 
+import java.util.List;
+import java.util.UUID;
 import java.util.regex.Pattern;
 
 @Service
@@ -14,6 +22,7 @@ import java.util.regex.Pattern;
 public class UserService {
 
     private final UserRepository userRepository;
+    private final BattleRecordRepository battleRecordRepository;
 
     /**
      * 닉네임 정책: 1~10자, 한글/영문/숫자만 허용
@@ -44,5 +53,29 @@ public class UserService {
         if (!NICKNAME_PATTERN.matcher(v).matches()) {
             throw InvalidNicknamePolicyException.invalidChars();
         }
+    }
+
+    /**
+     * [API] 내 정보 조회
+     */
+    public MyInfoResponse getMyInfo(UUID userId) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new NotFoundUserException("회원이 존재하지 않습니다."));
+
+        List<BattleResult> recent = battleRecordRepository.findRecentResults(userId, PageRequest.of(0, 5));
+        List<String> recentResults = recent.stream().map(Enum::name).toList();
+
+        return new MyInfoResponse(
+                user.getId(),
+                user.getNickname(),
+                user.getProfileImage(),
+                user.getTotalGames(),
+                user.getTotalWins(),
+                user.getTotalDraws(),
+                user.getTotalLosses(),
+                user.getCurrentWinStreak(),
+                user.getMaxWinStreak(),
+                recentResults
+        );
     }
 }
