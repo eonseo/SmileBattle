@@ -16,6 +16,7 @@ interface DeviceState {
   loadMics: () => Promise<void>
   startMic: (deviceId: string) => Promise<void>
   stopMic: () => void
+  setMicId: (deviceId: string) => void
 };
 
 export const mediaDeviceStore = create<DeviceState>((set, get) => ({
@@ -109,7 +110,6 @@ export const mediaDeviceStore = create<DeviceState>((set, get) => ({
       })
       set({
         micStream: stream,
-        currentMicId: deviceId,
       })
     } catch (error) {
       console.error('마이크 시작 실패', error)
@@ -126,6 +126,12 @@ export const mediaDeviceStore = create<DeviceState>((set, get) => ({
     set({
       micStream: null,
       currentMicId: null,
+    })
+  },
+
+  setMicId: async (deviceId: string) => {
+    set({
+      currentMicId: deviceId,
     })
   },
 }));
