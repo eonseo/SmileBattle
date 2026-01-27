@@ -18,17 +18,50 @@ import java.util.regex.Pattern;
 
 @Service
 @RequiredArgsConstructor
-@Transactional(readOnly = true)
 public class UserService {
 
     private final UserRepository userRepository;
     private final BattleRecordRepository battleRecordRepository;
 
-    /**
-     * 닉네임 정책: 1~10자, 한글/영문/숫자만 허용
-     */
+    //닉네임 정책: 1~10자, 한글/영문/숫자만 허용
     private static final Pattern NICKNAME_PATTERN = Pattern.compile("^[a-zA-Z0-9가-힣]+$");
 
+    /**
+     * [API] 내 정보 조회
+     */
+    @Transactional(readOnly = true)
+    public MyInfoResponse getMyInfo(UUID userId) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new NotFoundUserException("회원이 존재하지 않습니다."));
+
+        List<BattleResult> recent = battleRecordRepository.findRecentResults(userId, PageRequest.of(0, 5));
+        List<String> recentResults = recent.stream().map(Enum::name).toList();
+
+        return new MyInfoResponse(
+                user.getId(),
+                user.getNickname(),
+                user.getProfileImage(),
+                user.getTotalGames(),
+                user.getTotalWins(),
+                user.getTotalDraws(),
+                user.getTotalLosses(),
+                user.getCurrentWinStreak(),
+                user.getMaxWinStreak(),
+                recentResults
+        );
+    }
+
+    @Transactional
+    public void changeMarketing(UUID userId, boolean isMarketing) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new NotFoundUserException("회원이 존재하지 않습니다."));
+        user.updateMarketing(isMarketing);
+        userRepository.save(user);
+    }
+
+
+
+    /******* 메서드 ********/
     public boolean isValidNickname(String nickname) {
         if (nickname == null) return false;
         String v = nickname.trim();
@@ -53,29 +86,5 @@ public class UserService {
         if (!NICKNAME_PATTERN.matcher(v).matches()) {
             throw InvalidNicknamePolicyException.invalidChars();
         }
-    }
-
-    /**
-     * [API] 내 정보 조회
-     */
-    public MyInfoResponse getMyInfo(UUID userId) {
-        User user = userRepository.findById(userId)
-                .orElseThrow(() -> new NotFoundUserException("회원이 존재하지 않습니다."));
-
-        List<BattleResult> recent = battleRecordRepository.findRecentResults(userId, PageRequest.of(0, 5));
-        List<String> recentResults = recent.stream().map(Enum::name).toList();
-
-        return new MyInfoResponse(
-                user.getId(),
-                user.getNickname(),
-                user.getProfileImage(),
-                user.getTotalGames(),
-                user.getTotalWins(),
-                user.getTotalDraws(),
-                user.getTotalLosses(),
-                user.getCurrentWinStreak(),
-                user.getMaxWinStreak(),
-                recentResults
-        );
     }
 }

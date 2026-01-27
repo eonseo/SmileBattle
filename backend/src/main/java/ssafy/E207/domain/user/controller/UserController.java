@@ -1,12 +1,16 @@
 package ssafy.E207.domain.user.controller;
 
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import ssafy.E207.domain.user.dto.request.UpdateMarketingRequest;
 import ssafy.E207.domain.user.dto.response.MyInfoResponse;
 import ssafy.E207.domain.user.exception.DuplicateNicknameMessageException;
 import ssafy.E207.domain.user.service.UserService;
@@ -50,5 +54,19 @@ public class UserController {
     public ResTemplate<MyInfoResponse> getMyInfo(@AuthenticationPrincipal UserPrincipal principal) {
         MyInfoResponse data = userService.getMyInfo(principal.getUserId());
         return ResTemplate.success(HttpStatus.OK, "사용자 정보 조회 성공", data);
+    }
+
+    /**
+     * [API] 마케팅 수신동의 변경
+     *
+     * PATCH /user/change/marketing
+     */
+    @PatchMapping("/change/marketing")
+    public ResTemplate<Void> changeMarketing(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @Valid @RequestBody UpdateMarketingRequest request
+    ) {
+        userService.changeMarketing(principal.getUserId(), request.isMarketing());
+        return ResTemplate.success(HttpStatus.OK, "마케팅 수신 동의 변경 성공");
     }
 }

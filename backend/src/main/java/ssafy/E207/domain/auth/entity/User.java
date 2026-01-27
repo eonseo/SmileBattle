@@ -94,4 +94,8 @@ public class User extends BaseEntity {
 		this.totalDraws++;
 		this.currentWinStreak = 0;
 	}
+
+	public void updateMarketing(boolean isMarketing) {
+		this.isMarketing = isMarketing;
+	}
 }
