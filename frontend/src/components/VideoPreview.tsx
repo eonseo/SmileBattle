@@ -7,7 +7,7 @@ interface videoPreviewProps {
 }
 
 function VideoPreview({
-    className = 'w-[480px] h-[360px]',
+    className = 'w-[46vw] aspect-[4/3]',
     showControls = true
 }: videoPreviewProps) {
     const videoRef = useRef<HTMLVideoElement | null>(null)

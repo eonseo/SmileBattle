@@ -1,47 +1,66 @@
 import { userStore } from "../../stores/userStore"
+import { useModalRouter } from "../../hooks/useModalRouter"
 
-function Login({ onClose }: { onClose: () => void }) {
+function Login() {
   const { accessToken, kakaoLogin } = userStore()
+  const { openModal, closeModal } = useModalRouter()
 
   return (
     <div className="fixed inset-0 bg-black/60 flex items-center justify-center">
-      <div className="relative bg-zinc-800 w-96 p-6 rounded-lg">
+      <div className="relative bg-[#2b2b2b] w-[90vw] max-w-96 h-[600px] rounded-3xl flex flex-col p-8">
         
         <button
-          className="absolute top-3 right-3 text-white"
-          onClick={onClose}
+          className="absolute top-6 right-6 text-white text-2xl"
+          onClick={closeModal}
         >
           ✕
         </button>
 
-        <div className="text-center">
-          <p className="text-gray-400">
-            친구들과 즐기는 웃음 배틀
+        <div className="flex-1 flex flex-col items-center justify-center">
+          <p className="text-gray-300 text-sm mb-4">
+            친구들과 즐기는 웃음배틀
           </p>
-          <h2 className="text-xl font-bold text-white mb-6">
-            웃지마 게임
-          </h2>
+          
+          {/* 로고 - 임시 박스 */}
+          <div className="flex items-center gap-3 mb-12">
+            <div className="w-16 h-16 bg-white rounded-2xl"></div>
+            <div className="w-32 h-12 bg-[#00ff88] rounded-lg"></div>
+          </div>
         </div>
 
-        <div className="flex flex-col gap-3">
+        {/* 로그인 버튼들 */}
+        <div className="w-full px-4 space-y-3 mb-8">
           <button
             onClick={() => {
               kakaoLogin()
-              onClose()
-              console.log(accessToken)
+              closeModal()
             }}
-            className="bg-yellow-400 py-2 rounded">
-            카카오 로그인
+            className="w-full bg-[#fee500] hover:bg-[#fdd835] py-3 rounded-xl flex items-center justify-center gap-2 transition-colors"
+          >
+            <div className="w-5 h-5 bg-black/20 rounded"></div>
+            <span className="text-[#3c1e1e] font-medium text-sm">
+              카카오 로그인
+            </span>
           </button>
+
+          <button
+            onClick={() => openModal('signup-nickname')}
+            className="w-full bg-[#03c75a] hover:bg-[#02b350] py-3 rounded-xl flex items-center justify-center gap-2 transition-colors"
+          >
+            <div className="w-5 h-5 bg-white/20 rounded"></div>
+            <span className="text-white font-medium text-sm">
+              네이버 로그인
+            </span>
+          </button>
+
           <button
             onClick={() => {}}
-            className="bg-green-500 py-2 rounded text-white">
-            네이버 로그인
-          </button>
-          <button
-            onClick={() => {}}
-            className="bg-white py-2 rounded">
-            구글 로그인
+            className="w-full bg-white hover:bg-gray-100 py-3 rounded-xl flex items-center justify-center gap-2 transition-colors"
+          >
+            <div className="w-5 h-5 bg-gray-300 rounded-full"></div>
+            <span className="text-gray-700 font-medium text-sm">
+              구글 로그인
+            </span>
           </button>
         </div>
       </div>

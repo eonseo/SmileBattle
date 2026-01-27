@@ -16,6 +16,7 @@ import jakarta.validation.constraints.NotNull;
 public record SignUpRequest(
 		@NotBlank(message = "registerToken은 필수입니다.") String registerToken,
 		@NotBlank(message = "닉네임은 필수입니다.") String nickname,
+		String profileImage,
 		@NotNull(message = "마케팅 수신 동의 여부를 입력해주세요.") Boolean isMarketing
 ) {
 }

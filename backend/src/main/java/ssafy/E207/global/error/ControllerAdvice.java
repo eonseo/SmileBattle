@@ -103,7 +103,6 @@ public class ControllerAdvice {
     }
 
     // 500, InternalServerError (이메일 전송 과정에서 발생하는 오류를 위해 추가)
-    // 500, InternalServerError (이메일 전송 과정에서 발생하는 오류를 위해 추가)
     @ExceptionHandler({ InternalServerErrorGroupException.class })
     @ResponseStatus(HttpStatus.INTERNAL_SERVER_ERROR)
     public ResTemplate<?> handleInternalServerError(RuntimeException e, HttpServletRequest request) {

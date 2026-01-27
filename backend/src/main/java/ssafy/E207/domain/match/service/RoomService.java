@@ -27,7 +27,7 @@ import jakarta.annotation.PostConstruct;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import ssafy.E207.domain.auth.entity.User;
-import ssafy.E207.domain.auth.repository.UserRepository;
+import ssafy.E207.domain.user.repository.UserRepository;
 import ssafy.E207.domain.match.dto.response.MatchmakingResultDto;
 import ssafy.E207.domain.match.dto.response.ParticipantDetailDto;
 import ssafy.E207.domain.match.dto.response.StompResponse;

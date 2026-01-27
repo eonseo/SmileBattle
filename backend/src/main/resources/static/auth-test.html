@@ -75,6 +75,11 @@
           <span class="label">nickname</span>
           <input id="nickname" type="text" placeholder="닉네임 입력 (중복 불가)" />
         </div>
+        <div style="flex: 1 1 260px;">
+          <span class="label">profileImage (URL)</span>
+          <input id="profileImage" type="text" placeholder="https://... (선택)" />
+          <div class="small">S3 업로드 후 URL을 넣어주세요(선택).</div>
+        </div>
         <div style="flex: 1 1 160px;">
           <span class="label">isMarketing</span>
           <input id="isMarketing" type="text" value="false" />
@@ -243,13 +248,18 @@
       });
     }
 
-    function signUp() {
-      const registerToken = document.getElementById('registerToken').value.trim();
-      const nickname = document.getElementById('nickname').value.trim();
-      const isMarketing = document.getElementById('isMarketing').value.trim();
+    async function signUp() {
+      const registerToken = document.getElementById('registerToken')?.value?.trim();
+      const nickname = document.getElementById('nickname')?.value?.trim();
+      const profileImage = document.getElementById('profileImage')?.value?.trim();
+      const isMarketingRaw = document.getElementById('isMarketing')?.value?.trim();
 
       if (!registerToken) return alert('회원가입 토큰이 없습니다.');
       if (!nickname) return alert('닉네임을 입력해 주세요.');
+
+      const isMarketing = String(isMarketingRaw).toLowerCase() === 'true';
+
+      const body = { registerToken, nickname, profileImage: profileImage || null, isMarketing };
 
       fetch('/auth/regist', {
         method: 'POST',
@@ -258,11 +268,7 @@
           'Accept': 'application/json',
         },
         credentials: 'include',
-        body: JSON.stringify({
-          registerToken,
-          nickname,
-          isMarketing: (isMarketing === 'true'),
-        }),
+        body: JSON.stringify(body),
       })
       .then(response => response.json())
       .then(applyPayload)

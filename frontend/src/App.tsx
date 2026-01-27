@@ -1,63 +1,51 @@
-import { Link, Outlet } from 'react-router-dom'
+import { Outlet } from 'react-router-dom'
 import Login from './components/auth/Login'
+import Nickname from './components/auth/SignupNickname'
 import { useModalRouter } from './hooks/useModalRouter'
+import SignupProfile from './components/auth/SignupProfile'
+import SignupTerms from './components/auth/SignupTerms'
+import SignupSuccess from './components/auth/SignupSuccess'
 
 function App() {
-  const { modal, openModal, closeModal } = useModalRouter()
+  const { modal } = useModalRouter()
 
   return (
-    <div className="bg-black">
-      <nav className="text-emerald-400 border-b">
-        <div className="max-w-7xl mx-auto px-4">
-          <div className="flex h-16 items-center justify-between">
-            <div>
-              {/* Logo */}
-              <span className="text-xl font-bold">
-                웃지마 게임
-              </span>
+    <div className="bg-black min-h-screen flex flex-col">
 
-              {/* navigation */}
-              <span className="space-x-6">
-                <Link to='/'>Random</Link>
-                <Link to='/room'>Room</Link>
-                
-              </span>
-            </div>
-            <button
-                onClick={() => openModal('login')}
-            >
-                로그인
-            </button>
-          </div>
-        </div>
-      </nav>
-      
       <Outlet />
 
-      <footer className='flex flex-col justify-center items-center bg-zinc-800 text-white'>
-        <h3>SSAFY E207 - 휴면 굴림체</h3>
-        <div>
-          <a href="">footer에</a>|
-          <a href="">넣을</a>|
-          <a href="">링크</a>|
-          <a href="">추후</a>|
-          <a href="">추가</a>
-        </div>
-        <div>
-          <span>footer에</span>|
-          <span>넣을</span>|
-          <span>정보</span>|
-          <span>추후</span>|
-          <span>추가</span>
-        </div>
-        <div>
-          <p>저작권 정보</p>
-        </div>
-      </footer>
-
+      {/* 로그인 모달 */}
       {modal === 'login' && (
         <div className='fixed inset-0 bg-black/40 flex items-center justify-center'>
-          <Login onClose={closeModal} />
+          <Login />
+        </div>
+      )}
+
+      {/* 회원가입 닉네임 설정 모달 */}
+      {modal === 'signup-nickname' && (
+        <div className='fixed inset-0 bg-black/40 flex items-center justify-center'>
+          <Nickname />
+        </div>
+      )}
+
+      {/* 회원가입 프로필 이미지 설정 모달 */}
+      {modal === 'signup-profile' && (
+        <div className='fixed inset-0 bg-black/40 flex items-center justify-center'>
+          <SignupProfile />
+        </div>
+      )}
+
+      {/* 회원가입 약관 동의 모달 */}
+      {modal === 'signup-terms' && (
+        <div className='fixed inset-0 bg-black/40 flex items-center justify-center'>
+          <SignupTerms />
+        </div>
+      )}
+
+      {/* 회원가입 성공 모달 */}
+      {modal === 'signup-success' && (
+        <div className='fixed inset-0 bg-black/40 flex items-center justify-center'>
+          <SignupSuccess />
         </div>
       )}
     </div>

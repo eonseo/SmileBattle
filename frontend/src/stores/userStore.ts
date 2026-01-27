@@ -1,7 +1,8 @@
 import { create } from 'zustand';
 
 interface UserState {
-    accessToken: string | null
+    nickname: string,
+    accessToken: string | null,
     refreshToken: string | null
     winningRate: number | null,
     totalWin: number | null,
@@ -17,6 +18,7 @@ interface UserState {
 };
 
 export const userStore = create<UserState>((set, get) => ({
+    nickname: 'testuser',
     accessToken: null,
     refreshToken: null,
     winningRate: 40.4,
@@ -25,7 +27,7 @@ export const userStore = create<UserState>((set, get) => ({
     totalLose: 11, 
     maxWinningStreak: 5, 
     winningStreak: 3, 
-    fiveResult: [0, 1, 2, 2, 2], 
+    fiveResult: [0, 0, 0, 1, 2], 
 
     kakaoLogin: () => {
         const {accessToken} = get()

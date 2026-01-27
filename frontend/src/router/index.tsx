@@ -3,7 +3,7 @@ import App from '../App';
 import Random from '../pages/Random';
 import Room from '../pages/Room';
 import NotFound from '../pages/NotFound';
-import PageLayout from '../components/layouts/PageLayout';
+import MainLayout from '../components/layouts/MainLayout';
 
 export const router = createBrowserRouter([
   {
@@ -12,7 +12,7 @@ export const router = createBrowserRouter([
     errorElement: <NotFound />,
     children: [
       {
-        element: <PageLayout />,
+        element: <MainLayout />,
         children: [
           { index: true, element: <Random /> },
           { path: 'room', element: <Room /> },

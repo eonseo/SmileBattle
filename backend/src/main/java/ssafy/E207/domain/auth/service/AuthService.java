@@ -12,15 +12,14 @@ import ssafy.E207.domain.auth.dto.response.SocialUserInfo;
 import ssafy.E207.domain.auth.entity.User;
 import ssafy.E207.domain.auth.exception.*;
 import ssafy.E207.domain.auth.repository.RefreshTokenRepository;
-import ssafy.E207.domain.auth.repository.UserRepository;
+import ssafy.E207.domain.user.repository.UserRepository;
+import ssafy.E207.domain.user.service.UserService;
 import ssafy.E207.global.common.RefreshToken;
 import ssafy.E207.global.common.enums.OAuthProvider;
 import ssafy.E207.global.jwt.JwtProperties;
 import ssafy.E207.global.jwt.JwtTokenProvider;
 
 import java.time.Instant;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 
@@ -28,8 +27,8 @@ import java.util.UUID;
  * [Auth][Service] AuthService
  *
  * OAuth 로그인, 회원가입, 로그아웃, 회원탈퇴 등 인증 흐름 담당.
- * <p>
- * [Auth Flow]
+ *
+ * <p>[Auth Flow]</p>
  *
  * <pre>
  * 1. Login/SignUp
@@ -39,7 +38,7 @@ import java.util.UUID;
  *    - Access Token: Short-lived (Header)
  *    - Refresh Token: Long-lived (HttpOnly Cookie, DB Saved)
  * </pre>
- * </p>
+ *
  * - 토큰 전략: Access + Refresh 발급 및 회수
  * - 검증 포인트: 닉네임 중복, 그룹 ID 유효성, 리프레시 토큰 존재 여부
  */
@@ -53,6 +52,7 @@ public class AuthService {
     private final UserRepository userRepository;
     private final RefreshTokenRepository refreshTokenRepository;
     private final CompositeSocialAuthService compositeSocialAuthService;
+    private final UserService userService;
 
     /**
      * [Login] OAuth 로그인 성공 시 토큰 발급.
@@ -145,7 +145,11 @@ public class AuthService {
             throw DuplicateUserException.duplicateUser();
         }
 
-        validateNickname(request.nickname());
+        // 3. 닉네임 정책 검증(형식/중복)
+        userService.validateNicknameFormatOrThrow(request.nickname());
+        if (userRepository.existsByNickname(request.nickname().trim())) {
+            throw DuplicateNicknameException.duplicateNickname();
+        }
 
         User user = buildUser(request, oauthId, provider);
         User savedUser = userRepository.save(user);
@@ -208,19 +212,14 @@ public class AuthService {
         return AuthTokenResponse.of(accessToken, refreshToken);
     }
 
-    private void validateNickname(String nickname) {
-        if (userRepository.existsByNickname(nickname)) {
-            throw DuplicateNicknameException.duplicateNickname();
-        }
-    }
 
     private User buildUser(SignUpRequest request, String oauthId, OAuthProvider provider) {
         return User.builder()
                 .oauthProvider(provider)
                 .oauthId(oauthId)
                 .nickname(request.nickname())
+                .profileImage(request.profileImage())
                 .isMarketing(request.isMarketing())
                 .build();
     }
 }
-
