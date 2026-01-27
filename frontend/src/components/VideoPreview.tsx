@@ -19,17 +19,18 @@ function VideoPreview({
     const [showCameraList, setShowCameraList] = useState(false)
     const [showMicList, setShowMicList] = useState(false)
     const [showMicVisualizer, setShowMicVisualizer] = useState(false)
+    const [previewMicId, setPreviewMicId] = useState<string | null>(null) // 미리보기 중인 마이크 ID
 
     const {
         cameras,
         cameraStream,
-        currentCameraId,
         loadCameras,
         startCamera,
         mics,
-        currentMicId,
         loadMics,
         startMic,
+        stopMic,
+        setMicId,
         micStream,
     } = mediaDeviceStore()
 
@@ -120,6 +121,35 @@ function VideoPreview({
         draw()
     }
 
+    // 마이크 미리보기 시작
+    const handleMicPreview = (deviceId: string) => {
+        setPreviewMicId(deviceId)
+        setShowMicList(false)
+        startMic(deviceId)
+        setShowMicVisualizer(true)
+    }
+
+    // 마이크 선택 확정
+    const handleMicConfirm = () => {
+        // previewMicId가 이미 startMic으로 설정되어 있으므로
+        // 추가 작업이 필요하다면 여기서 처리
+        if (previewMicId) {
+          setMicId(previewMicId)
+        }
+        setPreviewMicId(null)
+        setShowMicVisualizer(false)
+    }
+
+    // 마이크 선택 취소
+    const handleMicCancel = () => {
+        // 마이크 스트림 중지
+        if (stopMic) {
+            stopMic()
+        }
+        setPreviewMicId(null)
+        setShowMicVisualizer(false)
+    }
+
     return (
         <div className={`relative bg-white rounded-lg flex items-center justify-center ${className}`}>
       {/* 비디오 화면 */}
@@ -145,12 +175,20 @@ function VideoPreview({
             <p className="text-white text-sm text-center mt-2">
               말을 해보세요. 파형이 움직이면 마이크가 정상 작동 중입니다.
             </p>
-            <button
-              className="mt-3 bg-[#00d9a3] text-white px-4 py-2 rounded w-full hover:bg-[#00c090]"
-              onClick={() => setShowMicVisualizer(false)}
-            >
-              닫기
-            </button>
+            <div className="flex gap-2 mt-3">
+              <button
+                className="flex-1 bg-gray-500 text-white px-4 py-2 rounded hover:bg-gray-600"
+                onClick={handleMicCancel}
+              >
+                취소
+              </button>
+              <button
+                className="flex-1 bg-[#00d9a3] text-white px-4 py-2 rounded hover:bg-[#00c090]"
+                onClick={handleMicConfirm}
+              >
+                선택
+              </button>
+            </div>
           </div>
         </div>
       )}
@@ -208,11 +246,7 @@ function VideoPreview({
             <button
               key={mic.deviceId}
               className='block bg-gray-200 text-black px-2 py-1 rounded mb-1 w-full text-left hover:bg-gray-300'
-              onClick={() => {
-                startMic(mic.deviceId)
-                setShowMicList(false)
-                setShowMicVisualizer(true)
-              }}
+              onClick={() => handleMicPreview(mic.deviceId)}
             >
               {mic.label || `마이크 ${index + 1}`}
             </button>
