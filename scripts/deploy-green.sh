@@ -37,7 +37,7 @@ RETRY_COUNT=0
 MAX_RETRIES=30
 
 while [ $RETRY_COUNT -lt $MAX_RETRIES ]; do
-    if docker exec prod-was-green curl -f http://localhost:8080/actuator/health > /dev/null 2>&1; then
+    if docker exec prod-was-green curl -f http://localhost:8082/actuator/health > /dev/null 2>&1; then
         echo "✓ Green is healthy!"
         break
     fi

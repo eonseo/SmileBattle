@@ -35,12 +35,12 @@ echo "[2/4] Updating upstream configuration..."
 
 if [ "$TARGET" == "blue" ]; then
     # Blue 활성화, Green 비활성화
-    sed -i 's/^[[:space:]]*# server prod-was-blue:8080;/    server prod-was-blue:8080;/' "$UPSTREAM_FILE"
-    sed -i 's/^[[:space:]]*server prod-was-green:8080;/    # server prod-was-green:8080;/' "$UPSTREAM_FILE"
+    sed -i 's/^[[:space:]]*# server prod-was-blue:8081;/    server prod-was-blue:8081;/' "$UPSTREAM_FILE"
+    sed -i 's/^[[:space:]]*server prod-was-green:8082;/    # server prod-was-green:8082;/' "$UPSTREAM_FILE"
 else
     # Green 활성화, Blue 비활성화
-    sed -i 's/^[[:space:]]*server prod-was-blue:8080;/    # server prod-was-blue:8080;/' "$UPSTREAM_FILE"
-    sed -i 's/^[[:space:]]*# server prod-was-green:8080;/    server prod-was-green:8080;/' "$UPSTREAM_FILE"
+    sed -i 's/^[[:space:]]*server prod-was-blue:8081;/    # server prod-was-blue:8081;/' "$UPSTREAM_FILE"
+    sed -i 's/^[[:space:]]*# server prod-was-green:8082;/    server prod-was-green:8082;/' "$UPSTREAM_FILE"
 fi
 
 # 3. Nginx 설정 검증
