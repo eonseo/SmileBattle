@@ -32,7 +32,7 @@ public class UserService {
     @Transactional(readOnly = true)
     public MyInfoResponse getMyInfo(UUID userId) {
         User user = userRepository.findById(userId)
-                .orElseThrow(() -> new NotFoundUserException("회원이 존재하지 않습니다."));
+                .orElseThrow(NotFoundUserException::notFound);
 
         List<BattleResult> recent = battleRecordRepository.findRecentResults(userId, PageRequest.of(0, 5));
         List<String> recentResults = recent.stream().map(Enum::name).toList();
@@ -54,11 +54,18 @@ public class UserService {
     @Transactional
     public void changeMarketing(UUID userId, boolean isMarketing) {
         User user = userRepository.findById(userId)
-                .orElseThrow(() -> new NotFoundUserException("회원이 존재하지 않습니다."));
+                .orElseThrow(NotFoundUserException::notFound);
         user.updateMarketing(isMarketing);
         userRepository.save(user);
     }
 
+    @Transactional
+    public void changeProfileImage(UUID userId, String profileImageUrl) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(NotFoundUserException::notFound);
+        user.updateProfileImage(profileImageUrl);
+        userRepository.save(user);
+    }
 
 
     /******* 메서드 ********/

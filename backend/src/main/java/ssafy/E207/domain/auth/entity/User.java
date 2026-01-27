@@ -98,4 +98,8 @@ public class User extends BaseEntity {
 	public void updateMarketing(boolean isMarketing) {
 		this.isMarketing = isMarketing;
 	}
+
+	public void updateProfileImage(String profileImageUrl) {
+		this.profileImage = profileImageUrl;
+	}
 }

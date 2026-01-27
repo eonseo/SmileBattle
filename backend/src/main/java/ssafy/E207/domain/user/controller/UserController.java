@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import ssafy.E207.domain.user.dto.request.UpdateMarketingRequest;
+import ssafy.E207.domain.user.dto.request.UpdateProfileImageRequest;
 import ssafy.E207.domain.user.dto.response.MyInfoResponse;
 import ssafy.E207.domain.user.exception.DuplicateNicknameMessageException;
 import ssafy.E207.domain.user.service.UserService;
@@ -68,5 +69,19 @@ public class UserController {
     ) {
         userService.changeMarketing(principal.getUserId(), request.isMarketing());
         return ResTemplate.success(HttpStatus.OK, "마케팅 수신 동의 변경 성공");
+    }
+
+    /**
+     * [API] 유저 프로필 이미지 변경
+     *
+     * PATCH /user/change/profileImage
+     */
+    @PatchMapping("/change/profileImage")
+    public ResTemplate<Void> changeProfileImage(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @Valid @RequestBody UpdateProfileImageRequest request
+    ) {
+        userService.changeProfileImage(principal.getUserId(), request.profileImageUrl());
+        return ResTemplate.success(HttpStatus.OK, "유저 프로필 이미지 변경 성공");
     }
 }
