@@ -19,4 +19,5 @@ public interface RoomParticipantRepository extends JpaRepository<RoomParticipant
 	Optional<RoomParticipant> findFirstByRoomIdOrderByCreatedAtAsc(Long roomId);
 	void deleteByRoomIdAndUserId(Long roomId, UUID userId);
 	List<RoomParticipant> findAllByRoomId(Long roomId);
+	Long countByRoomId(Long roomId);
 }

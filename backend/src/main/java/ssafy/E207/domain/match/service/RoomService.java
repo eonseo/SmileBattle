@@ -125,7 +125,17 @@ public class RoomService {
 			roomParticipantRepository.delete(leavingParticiapnt);
 			roomParticipantRepository.flush();
 
+			// 남은 참여자 수 확인
+			long remainingParticipants = roomParticipantRepository.countByRoomId(roomId);
 			Room room = roomRepository.findById(roomId).orElseThrow();
+			if (remainingParticipants == 0) {
+				System.out.println("방에 남은 인원이 없어 방을 폭파합니다: " + roomId);
+				roomRepository.delete(room);
+				return;
+			}
+
+
+
 			// 비밀방
 			if (RoomType.CASUAL.equals(room.getRoomType())) {
 				// 비밀방 플레이중
