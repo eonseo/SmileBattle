@@ -1,0 +1,35 @@
+version: '3.8'
+
+# 로컬 개발 환경 설정
+# 사용법: docker-compose -f docker-compose.yml -f docker-compose.local.yml up -d
+
+services:
+  mysql:
+    ports:
+      - "3306:3306"  # 로컬에서 직접 접근 가능
+
+  redis:
+    ports:
+      - "6379:6379"  # 로컬에서 직접 접근 가능
+
+  minio:
+    ports:
+      - "9000:9000"  # MinIO API
+      - "9001:9001"  # MinIO Console
+
+  # 로컬에서는 블루 하나만 사용
+  was-blue:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: was-local:latest
+    environment:
+      - SPRING_PROFILES_ACTIVE=local
+      - JAVA_OPTS=-Xms256m -Xmx512m
+    volumes:
+      - ./logs:/app/logs  # 로그 확인용
+
+  # 로컬에서는 그린 비활성화
+  was-green:
+    profiles:
+      - donotstart  # 로컬에서는 시작하지 않음

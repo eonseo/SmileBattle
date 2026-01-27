@@ -1,62 +1,90 @@
 #!/bin/bash
 # =============================================================================
-# MySQL 백업 스크립트
+# Database Backup Script
 # =============================================================================
-# 사용법: ./backup-db.sh [prod|dev]
-# =============================================================================
-
 set -e
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-PROJECT_ROOT="$(dirname "$SCRIPT_DIR")"
-BACKUP_DIR="$PROJECT_ROOT/backup/mysql"
+ENV=$1
 
-ENV=${1:-prod}
+if [ -z "$ENV" ]; then
+    echo "Usage: $0 [prod|dev]"
+    exit 1
+fi
+
+if [ "$ENV" != "prod" ] && [ "$ENV" != "dev" ]; then
+    echo "Error: Environment must be 'prod' or 'dev'"
+    exit 1
+fi
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PROJECT_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+BACKUP_DIR="$PROJECT_ROOT/backups/db"
 TIMESTAMP=$(date +%Y%m%d_%H%M%S)
 BACKUP_FILE="$BACKUP_DIR/${ENV}_backup_${TIMESTAMP}.sql"
-
-# 색상 정의
-RED='\033[0;31m'
-GREEN='\033[0;32m'
-YELLOW='\033[1;33m'
-NC='\033[0m'
 
 # 백업 디렉토리 생성
 mkdir -p "$BACKUP_DIR"
 
-# 컨테이너 이름 설정
-if [ "$ENV" == "prod" ]; then
-    CONTAINER="prod-mysql"
-    DB_NAME="${PROD_DB_NAME:-smile_battle}"
-else
-    CONTAINER="dev-mysql"
-    DB_NAME="${DEV_DB_NAME:-smile_battle_dev}"
+echo "============================================"
+echo "  Database Backup - $ENV"
+echo "============================================"
+
+# MySQL 컨테이너 이름 확인
+MYSQL_CONTAINER="mysql"
+
+if ! docker ps | grep -q "$MYSQL_CONTAINER"; then
+    echo "✗ MySQL container not running!"
+    exit 1
 fi
 
-echo -e "${YELLOW}========================================${NC}"
-echo -e "${YELLOW}    MySQL Backup: ${ENV}               ${NC}"
-echo -e "${YELLOW}========================================${NC}"
+# 환경 변수 파일 로드
+if [ "$ENV" == "prod" ]; then
+    ENV_FILE="$PROJECT_ROOT/backend/.env.prod"
+else
+    ENV_FILE="$PROJECT_ROOT/backend/.env.dev"
+fi
 
-echo -e "${YELLOW}Container: ${CONTAINER}${NC}"
-echo -e "${YELLOW}Database: ${DB_NAME}${NC}"
-echo -e "${YELLOW}Backup file: ${BACKUP_FILE}${NC}"
+if [ ! -f "$ENV_FILE" ]; then
+    echo "✗ Environment file not found: $ENV_FILE"
+    exit 1
+fi
 
-# 백업 실행
-echo -e "${YELLOW}Starting backup...${NC}"
-docker exec "$CONTAINER" mysqldump -u root -p"${MYSQL_ROOT_PASSWORD:-root}" \
+# .env 파일에서 DB 정보 읽기
+source "$ENV_FILE"
+
+echo ""
+echo "[1/2] Creating backup..."
+docker exec "$MYSQL_CONTAINER" mysqldump \
+    -u"$MYSQL_USER" \
+    -p"$MYSQL_PASSWORD" \
     --single-transaction \
     --routines \
     --triggers \
-    "$DB_NAME" > "$BACKUP_FILE"
+    --events \
+    "$MYSQL_DATABASE" > "$BACKUP_FILE"
 
-# 압축
-echo -e "${YELLOW}Compressing backup...${NC}"
+# 백업 파일 압축
+echo ""
+echo "[2/2] Compressing backup..."
 gzip "$BACKUP_FILE"
+BACKUP_FILE="${BACKUP_FILE}.gz"
 
-# 오래된 백업 삭제 (7일 이상)
-echo -e "${YELLOW}Cleaning old backups (older than 7 days)...${NC}"
-find "$BACKUP_DIR" -name "${ENV}_backup_*.sql.gz" -mtime +7 -delete
+# 백업 완료
+BACKUP_SIZE=$(du -h "$BACKUP_FILE" | cut -f1)
 
-echo -e "${GREEN}Backup completed: ${BACKUP_FILE}.gz${NC}"
-echo -e "${GREEN}========================================${NC}"
+echo ""
+echo "============================================"
+echo "  ✓ Backup completed"
+echo "============================================"
+echo "File: $BACKUP_FILE"
+echo "Size: $BACKUP_SIZE"
+echo ""
+echo "To restore this backup, run:"
+echo "  ./scripts/restore-db.sh $ENV $BACKUP_FILE"
+echo "============================================"
 
+# 30일 이상 된 백업 파일 삭제
+echo ""
+echo "Cleaning up old backups (older than 30 days)..."
+find "$BACKUP_DIR" -name "${ENV}_backup_*.sql.gz" -mtime +30 -delete
+echo "Done."

@@ -81,13 +81,13 @@ jenkins-restart:
 
 prod-up:
 	@echo "Starting production environment..."
-	cd backend && docker compose -f docker-compose.prod.yml up -d
-	cd frontend && docker compose -f docker-compose.prod.yml up -d
+	cd backend && docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+	cd frontend && docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
 
 prod-down:
 	@echo "Stopping production environment..."
-	cd backend && docker compose -f docker-compose.prod.yml down
-	cd frontend && docker compose -f docker-compose.prod.yml down
+	cd backend && docker compose -f docker-compose.yml -f docker-compose.prod.yml down
+	cd frontend && docker compose -f docker-compose.yml -f docker-compose.prod.yml down
 
 deploy-blue:
 	@echo "Deploying to Blue environment..."
@@ -111,13 +111,13 @@ switch-green:
 
 dev-up:
 	@echo "Starting development environment..."
-	cd backend && docker compose -f docker-compose.dev.yml up -d
-	cd frontend && docker compose -f docker-compose.dev.yml up -d
+	cd backend && docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d
+	cd frontend && docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d
 
 dev-down:
 	@echo "Stopping development environment..."
-	cd backend && docker compose -f docker-compose.dev.yml down
-	cd frontend && docker compose -f docker-compose.dev.yml down
+	cd backend && docker compose -f docker-compose.yml -f docker-compose.dev.yml down
+	cd frontend && docker compose -f docker-compose.yml -f docker-compose.dev.yml down
 
 # =============================================================================
 # Backup & Restore
@@ -148,10 +148,10 @@ logs-nginx:
 	cd infra && docker compose logs -f nginx-proxy
 
 logs-was-blue:
-	cd backend && docker compose -f docker-compose.prod.yml logs -f was-blue
+	cd backend && docker compose -f docker-compose.yml -f docker-compose.prod.yml logs -f was-blue
 
 logs-was-green:
-	cd backend && docker compose -f docker-compose.prod.yml logs -f was-green
+	cd backend && docker compose -f docker-compose.yml -f docker-compose.prod.yml logs -f was-green
 
 # =============================================================================
 # Cleanup
