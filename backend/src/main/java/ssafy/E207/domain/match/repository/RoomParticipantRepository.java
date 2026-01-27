@@ -16,6 +16,8 @@ public interface RoomParticipantRepository extends JpaRepository<RoomParticipant
 	List<RoomParticipant> findByRoom(Room room);
 	Optional<RoomParticipant> findByRoomAndUser(Room Room, User user);
 	Optional<RoomParticipant> findByRoomIdAndUserId(Long roomId, UUID userId);
+	Optional<RoomParticipant> findFirstByRoomIdOrderByCreatedAtAsc(Long roomId);
 	void deleteByRoomIdAndUserId(Long roomId, UUID userId);
 	List<RoomParticipant> findAllByRoomId(Long roomId);
+	Long countByRoomId(Long roomId);
 }

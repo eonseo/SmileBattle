@@ -3,6 +3,7 @@ package ssafy.E207.domain.match.entity;
 
 
 import java.time.LocalDateTime;
+import java.util.UUID;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -44,10 +45,17 @@ public class RoomParticipant extends BaseEntity {
 
 	@Enumerated(EnumType.STRING)
 	private ParticipantRole role;
+	public void updateRole(ParticipantRole participantRole) {
+		this.role = participantRole;
+	}
 
 	@Column(nullable = false)
 	@Builder.Default
 	private boolean isReady = false;
+	public void updateIsReady(boolean isReady) {
+		this.isReady = isReady;
+	}
+
 
 	@Builder.Default
 	private int winCount = 0;

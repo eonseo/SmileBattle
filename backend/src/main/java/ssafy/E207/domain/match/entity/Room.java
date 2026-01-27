@@ -3,6 +3,7 @@ package ssafy.E207.domain.match.entity;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
@@ -40,13 +41,19 @@ public class Room extends BaseEntity {
 	@Column(nullable = false)
 	private String name;
 
-	// 방장 닉네임
-	@Column(nullable = false)
-	private String hostNickname;
+	// 방장 아이디
+	@Column
+	private UUID hostId;
+	public void updateHostId(UUID userId) {
+		this.hostId = userId;
+	}
 
 	// 방 비번
 	@Column(nullable = true)
 	private String password;
+
+	@Builder.Default
+	private Integer maxParticipants = 2;
 
 	// 참가자
 	@OneToMany(mappedBy = "room", cascade = CascadeType.REMOVE, orphanRemoval = true)
@@ -79,5 +86,9 @@ public class Room extends BaseEntity {
 
 	public void updateTurnStartedAt(LocalDateTime time) {
 		this.turnStartedAt = time;
+	}
+
+	public boolean isPrivate() {
+		return this.password != null && !this.password.isEmpty();
 	}
 }
