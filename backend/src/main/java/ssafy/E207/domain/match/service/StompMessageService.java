@@ -186,6 +186,62 @@ public class StompMessageService {
 			return;
 		}
 
+		// 턴 카운트 증가
+		room.incrementTurnCount();
+		// 무승부 처리 로직
+		if (room.getTurnCount() >= 3) {
+			List<RoomParticipant> participants = room.getRoomParticipants();
+			Collections.shuffle(participants);
+			User firstAttacker = participants.getFirst().getUser();
+
+			room.resetTurnCount();
+			room.updateAttacker(firstAttacker);
+			room.updateTurnStartedAt(LocalDateTime.now());
+			room.incrementRoundCount();
+			roomRepository.save(room);
+			// 3라운드 했으면 종료
+			if (room.getRoundCount() >= 4) {
+				room.updateStatus(RoomStatus.TERMINATED);
+				RoomParticipant p1 = participants.get(0);
+				RoomParticipant p2 = participants.get(1);
+
+				String winnerId = "";
+				if (p1.getWinCount() > p2.getWinCount()) {
+					winnerId = p1.getUser().getId().toString();
+				} else if (p2.getWinCount() > p1.getWinCount()) {
+					winnerId = p2.getUser().getId().toString();
+				}
+				if (!winnerId.isEmpty()) {
+					// 승자가 결정된 경우 (UUID로 변환하여 전달)
+					userBattleService.recordBattleResult(room, UUID.fromString(winnerId));
+				} else {
+					// 무승부인 경우 처리 (필요 시)
+					// userBattleService.recordDraw(room);
+				}
+				roomRepository.save(room);
+
+				sendSystemMessageToRoom(roomId,
+					StompMessageType.RESPONSE_BATTLE_END,
+					winnerId.isEmpty() ? "경기 종료! 무승부입니다." : "경기 종료! 승자가 결정되었습니다.",
+					Map.of(
+						"winnerId", winnerId,
+						"finalScores", Map.of(participants.get(0).getUser().getId(), participants.get(0).getWinCount(),
+							participants.get(1).getUser().getId(), participants.get(1).getWinCount())
+					)
+				);
+				return;
+			} else {
+				sendSystemMessageToRoom(roomId,
+					StompMessageType.RESPONSE_ROUND_END,
+					"무승부입니다. 새로운 공격자는 " + firstAttacker.getNickname() + "님입니다!",
+					Map.of(
+						"attacker", firstAttacker.getId()
+					)
+				);
+				return;
+			}
+		}
+
 		// 방 상태 변경
 		List<RoomParticipant> participants = room.getRoomParticipants();
 
@@ -213,7 +269,6 @@ public class StompMessageService {
 	}
 
 	public void handleLaughed(Long roomId, UUID senderId, StompRequest stompRequest) {
-		// 승리 횟수 갱신
 		Room room = roomRepository.findById(roomId).orElseThrow();
 		if (!room.getStatus().equals(RoomStatus.PLAYING)) {
 			sendSystemMessageToUser(senderId, roomId, StompMessageType.RESPONSE_ERROR, "게임 중에만 웃었다는 신호를 보낼 수 있습니다.",
@@ -228,6 +283,8 @@ public class StompMessageService {
 			sendSystemMessageToUser(senderId, roomId, StompMessageType.RESPONSE_ERROR, "공격자는 웃어도 됩니다.", null);
 			return;
 		}
+
+		room.incrementRoundCount();
 
 		List<RoomParticipant> participants = room.getRoomParticipants();
 		participants.stream()
@@ -254,12 +311,48 @@ public class StompMessageService {
 						participants.get(1).getUser().getId(), participants.get(1).getWinCount())
 				)
 			);
+			//3라운드 다했으면 경기 종료
+		} else if (room.getRoundCount() >= 4) {
+			room.updateStatus(RoomStatus.TERMINATED);
+			RoomParticipant p1 = participants.get(0);
+			RoomParticipant p2 = participants.get(1);
+
+			String winnerId = "";
+			if (p1.getWinCount() > p2.getWinCount()) {
+				winnerId = p1.getUser().getId().toString();
+			} else if (p2.getWinCount() > p1.getWinCount()) {
+				winnerId = p2.getUser().getId().toString();
+			}
+			if (!winnerId.isEmpty()) {
+				// 승자가 결정된 경우 (UUID로 변환하여 전달)
+				userBattleService.recordBattleResult(room, UUID.fromString(winnerId));
+			} else {
+				// 무승부인 경우 처리 (필요 시)
+				// userBattleService.recordDraw(room);
+			}
+
+
+			roomRepository.save(room);
+
+			// 전적 기록/집계 업데이트
+			//userBattleService.recordBattleResult(room, attackerId);
+
+			sendSystemMessageToRoom(roomId,
+				StompMessageType.RESPONSE_BATTLE_END,
+				winnerId.isEmpty() ? "경기 종료! 무승부입니다." : "경기 종료! 승자가 결정되었습니다.",
+				Map.of(
+					"winnerId", "",
+					"finalScores", Map.of(participants.get(0).getUser().getId(), participants.get(0).getWinCount(),
+						participants.get(1).getUser().getId(), participants.get(1).getWinCount())
+				)
+			);
 		} else {
 			Collections.shuffle(participants);
 			User firstAttacker = participants.getFirst().getUser();
 
 			room.updateAttacker(firstAttacker);
 			room.updateTurnStartedAt(LocalDateTime.now());
+			room.resetTurnCount();
 			roomRepository.save(room);
 
 			sendSystemMessageToRoom(roomId,

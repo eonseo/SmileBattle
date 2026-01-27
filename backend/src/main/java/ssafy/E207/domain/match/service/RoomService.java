@@ -36,6 +36,7 @@ import ssafy.E207.domain.match.dto.response.RoomCreateResponse;
 import ssafy.E207.domain.match.dto.request.RoomJoinRequest;
 import ssafy.E207.domain.match.dto.response.RoomJoinResponse;
 import ssafy.E207.domain.match.dto.response.RoomListResponse;
+import ssafy.E207.global.common.enums.OAuthProvider;
 import ssafy.E207.global.common.enums.StompMessageType;
 import ssafy.E207.global.common.enums.ParticipantRole;
 import ssafy.E207.domain.match.entity.Room;
@@ -115,29 +116,32 @@ public class RoomService {
 		try {
 			Optional<RoomParticipant> participantOptional = roomParticipantRepository.findByRoomIdAndUserId(
 				roomId, userId);
-
 			if (participantOptional.isEmpty()) {
 				return;
 			}
 			// 나간 사람 삭제
-			RoomParticipant leavingParticiapnt = participantOptional.get();
-			System.out.println("participant left:" + leavingParticiapnt);
-			roomParticipantRepository.delete(leavingParticiapnt);
+			RoomParticipant leavingParticipant = participantOptional.get();
+			System.out.println("participant left:" + leavingParticipant);
+			roomParticipantRepository.delete(leavingParticipant);
 			roomParticipantRepository.flush();
 
-			// 남은 참여자 수 확인
+			// // 나간 사람이 게스트 유저였으면 유저 탈퇴 처리
+			// User user = userRepository.findById(userId).orElse(null);
+			// if (user != null && user.getOauthId().startsWith("GUEST")) {
+			// 	userRepository.delete(user);
+			// 	System.out.println("게스트 유저 삭제 완료: " + userId);
+			// }
+
+			// 남은 참가자 수 0명이면 방 폭파
 			long remainingParticipants = roomParticipantRepository.countByRoomId(roomId);
 			Room room = roomRepository.findById(roomId).orElseThrow();
 			if (remainingParticipants == 0) {
 				System.out.println("방에 남은 인원이 없어 방을 폭파합니다: " + roomId);
 				roomRepository.delete(room);
-				return;
 			}
-
-
-
+			// 다른 참가자 남아 있을 때
 			// 비밀방
-			if (RoomType.CASUAL.equals(room.getRoomType())) {
+			else if (RoomType.CASUAL.equals(room.getRoomType())) {
 				// 비밀방 플레이중
 				if (RoomStatus.PLAYING.equals(room.getStatus())) {
 					StompResponse leaveMessage = new StompResponse();
@@ -145,27 +149,30 @@ public class RoomService {
 					leaveMessage.setMessage("참여자가 나가 게임이 종료되었습니다.");
 					room.updateStatus(RoomStatus.TERMINATED);
 					messageTemplate.convertAndSend("/topic/" + roomId, leaveMessage);
-					// 비밀방 대기중 새 방장 선정
+				// 비밀방 대기중
 				} else {
-					if(!leavingParticiapnt.getRole().equals(ParticipantRole.HOST)){
-						return;
-					}
-					Optional<RoomParticipant> nextHost = roomParticipantRepository.findFirstByRoomIdOrderByCreatedAtAsc(
-						roomId);
-					if (nextHost.isPresent()) {
-						// 새 방장 선정
-						UUID nextHostId = nextHost.get().getUser().getId();
-						room.updateHostId(nextHostId);
-						roomRepository.save(room);
-						nextHost.get().updateIsReady(true);
-						nextHost.get().updateRole(ParticipantRole.HOST);
+					// 나간 사람이 방장이면 새 방장 선정
+					if (leavingParticipant.getRole().equals(ParticipantRole.HOST)) {
+						Optional<RoomParticipant> nextHost = roomParticipantRepository.findFirstByRoomIdOrderByCreatedAtAsc(
+							roomId);
+						if (nextHost.isPresent()) {
+							// 새 방장 선정
+							UUID nextHostId = nextHost.get().getUser().getId();
+							room.updateHostId(nextHostId);
+							roomRepository.save(room);
+							nextHost.get().updateIsReady(true);
+							nextHost.get().updateRole(ParticipantRole.HOST);
 
-						// 웹소켓으로 방장 변경 알림
-						StompResponse hostChangeMessage = new StompResponse();
-						hostChangeMessage.setType(StompMessageType.RESPONSE_HOST_CHANGED);
-						hostChangeMessage.setMessage("방장이 " + nextHost.get().getUser().getNickname() + " 님으로 변경되었습니다.");
-						hostChangeMessage.setData(Map.of("nextHostId", nextHostId)); // 새 방장 닉네임 전달
-						messageTemplate.convertAndSend("/topic/" + roomId, hostChangeMessage);
+							// 웹소켓으로 방장 변경 알림
+							StompResponse hostChangeMessage = new StompResponse();
+							hostChangeMessage.setType(StompMessageType.RESPONSE_HOST_CHANGED);
+							hostChangeMessage.setMessage(
+								"방장이 " + nextHost.get().getUser().getNickname() + " 님으로 변경되었습니다.");
+							hostChangeMessage.setData(Map.of("nextHostId", nextHostId)); // 새 방장 닉네임 전달
+							messageTemplate.convertAndSend("/topic/" + roomId, hostChangeMessage);
+						}
+					}else{
+
 					}
 				}
 				// 매칭전
@@ -187,11 +194,10 @@ public class RoomService {
 	public Page<RoomListResponse> getRoomList(Pageable pageable) {
 		Page<Room> roomPage = roomRepository.findByRoomType(RoomType.CASUAL, pageable);
 
-
 		Page<RoomListResponse> roomList = roomPage.map(room -> {
 			UUID hostId = room.getHostId();
 			String hostNickname = null;
-			if(hostId != null){
+			if (hostId != null) {
 				hostNickname = userRepository.findById(room.getHostId()).get().getNickname();
 			}
 			return RoomListResponse.builder()
