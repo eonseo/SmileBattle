@@ -52,6 +52,10 @@ public class RoomParticipant extends BaseEntity {
 	@Column(nullable = false)
 	@Builder.Default
 	private boolean isReady = false;
+	public void updateIsReady(boolean isReady) {
+		this.isReady = isReady;
+	}
+
 
 	@Builder.Default
 	private int winCount = 0;

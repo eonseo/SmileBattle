@@ -147,6 +147,9 @@ public class RoomService {
 					messageTemplate.convertAndSend("/topic/" + roomId, leaveMessage);
 					// 비밀방 대기중 새 방장 선정
 				} else {
+					if(!leavingParticiapnt.getRole().equals(ParticipantRole.HOST)){
+						return;
+					}
 					Optional<RoomParticipant> nextHost = roomParticipantRepository.findFirstByRoomIdOrderByCreatedAtAsc(
 						roomId);
 					if (nextHost.isPresent()) {
@@ -154,6 +157,7 @@ public class RoomService {
 						UUID nextHostId = nextHost.get().getUser().getId();
 						room.updateHostId(nextHostId);
 						roomRepository.save(room);
+						nextHost.get().updateIsReady(true);
 						nextHost.get().updateRole(ParticipantRole.HOST);
 
 						// 웹소켓으로 방장 변경 알림
