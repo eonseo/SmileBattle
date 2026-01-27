@@ -13,7 +13,7 @@ import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import ssafy.E207.domain.auth.entity.User;
-import ssafy.E207.domain.auth.repository.UserRepository;
+import ssafy.E207.domain.user.repository.UserRepository;
 import ssafy.E207.domain.match.dto.request.StompRequest;
 import ssafy.E207.domain.match.dto.response.StompResponse;
 import ssafy.E207.domain.match.entity.Room;
@@ -24,6 +24,7 @@ import ssafy.E207.global.common.enums.RoomType;
 import ssafy.E207.domain.match.repository.RoomParticipantRepository;
 import ssafy.E207.domain.match.repository.RoomRepository;
 import ssafy.E207.global.error.exception.NotFoundUserException;
+import ssafy.E207.domain.user.service.UserBattleService;
 
 @Slf4j
 @RequiredArgsConstructor
@@ -34,6 +35,7 @@ public class StompMessageService {
 	private final RoomParticipantRepository roomParticipantRepository;
 	private final RoomRepository roomRepository;
 	private final UserRepository userRepository;
+	private final UserBattleService userBattleService;
 
 	public void handleMessage(Long roomId, UUID senderId, StompRequest stompRequest) {
 		StompMessageType type = stompRequest.getType();
@@ -172,6 +174,9 @@ public class StompMessageService {
 			room.updateStatus(RoomStatus.TERMINATED);
 			roomRepository.save(room);
 
+			// 전적 기록/집계 업데이트 (winner: attackerId)
+			userBattleService.recordBattleResult(room, attackerId);
+
 			sendSystemMessageToRoom(roomId,
 				StompMessageType.RESPONSE_BATTLE_END,
 				"경기 종료! " + attacker.getNickname() + "님이 최종 승리하였습니다.",
@@ -215,6 +220,9 @@ public class StompMessageService {
 			.filter(user -> !user.getId().equals(senderId))
 			.findFirst()
 			.orElseThrow(() -> new IllegalStateException("승리자를 결정할 수 없습니다."));
+
+		// 전적 기록/집계 업데이트
+		userBattleService.recordBattleResult(room, winner.getId());
 
 		sendSystemMessageToRoom(roomId,
 			StompMessageType.RESPONSE_BATTLE_END,
