@@ -41,6 +41,10 @@ public class Room extends BaseEntity {
 	@Column(nullable = false)
 	private String name;
 
+	// 방 입장 코드
+	@Column(unique = true, nullable = false)
+	private String roomCode;
+
 	// 방장 아이디
 	@Column
 	private UUID hostId;

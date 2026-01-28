@@ -27,6 +27,7 @@ import jakarta.annotation.PostConstruct;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import ssafy.E207.domain.auth.entity.User;
+import ssafy.E207.domain.match.dto.request.RoomJoinByCodeRequest;
 import ssafy.E207.domain.user.repository.UserRepository;
 import ssafy.E207.domain.match.dto.response.MatchmakingResultDto;
 import ssafy.E207.domain.match.dto.response.ParticipantDetailDto;
@@ -44,6 +45,7 @@ import ssafy.E207.global.common.enums.RoomStatus;
 import ssafy.E207.global.common.enums.RoomType;
 import ssafy.E207.domain.match.repository.RoomParticipantRepository;
 import ssafy.E207.domain.match.repository.RoomRepository;
+import ssafy.E207.global.error.exception.InvalidRoomException;
 import ssafy.E207.global.error.exception.NotFoundRoomException;
 import ssafy.E207.global.error.exception.NotFoundUserException;
 
@@ -220,6 +222,7 @@ public class RoomService {
 		// 1. DB에 방 정보 저장
 		Room savedRoom = Room.builder()
 			.name(roomCreateRequest.getName())
+			.roomCode(generateUniqueRoomCode())
 			.password(roomCreateRequest.getPassword())
 			.hostId(userId)
 			.roomType(RoomType.CASUAL)
@@ -283,6 +286,7 @@ public class RoomService {
 		// 1. DB에 방 정보 저장
 		Room savedRoom = Room.builder()
 			.name(user1.getNickname() + " vs " + user2.getNickname())
+			.roomCode(generateUniqueRoomCode())
 			//.password(UUID.randomUUID().toString())
 			.hostId(user1.getId())
 			.roomType(RoomType.RANKED)
@@ -470,4 +474,119 @@ public class RoomService {
 
 	}
 
+	public RoomJoinResponse joinRoomByCode(UUID userId, RoomJoinByCodeRequest request) throws
+		OpenViduJavaClientException,
+		OpenViduHttpException {
+		User user = userRepository.findById(userId)
+			.orElseThrow(() -> new NotFoundUserException("사용자를 찾을 수 없습니다."));
+		Room room = roomRepository.findByRoomCode(request.roomCode())
+			.orElseThrow(() -> new NotFoundRoomException("존재하지 않는 방입니다."));
+		List<RoomParticipant> participants = roomParticipantRepository.findAllByRoomId(room.getId());
+
+		// 인원수 제한 검사
+		if (participants.size() >= room.getMaxParticipants()) {
+			throw new IllegalStateException("방이 꽉 찼습니다.");
+		}
+
+		// 비번 검사 안함
+
+		// 1. OpenVidu 세션 가져오기
+		String sessionId = String.valueOf(room.getId());
+		Session session = this.mapSessions.get(sessionId);
+		if (session == null) {
+			throw new NotFoundRoomException("존재하지 않는 방입니다.");
+		}
+
+		// 2. 참가자 커넥션/토큰 생성
+		OpenViduRole role = OpenViduRole.PUBLISHER;
+		String data = String.format("{\"userId\":\"%s\", \"nickname\":\"%s\"}",
+			user.getId(),
+			user.getNickname());
+
+		ConnectionProperties connectionProperties = new ConnectionProperties.Builder()
+			.type(ConnectionType.WEBRTC)
+			.data(data)
+			.role(role)
+			.build();
+
+		String token = session.createConnection(connectionProperties).getToken();
+
+		// 3. 서버 메모리에 토큰 저장
+		this.mapSessionNamesTokens.get(sessionId).put(token, role);
+
+		// 4. 방 참가자 DB에 저장 (이미 참여 중인지 체크함)
+		// 및 반환용 정보 생성
+		List<ParticipantDetailDto> participantInfos = new ArrayList<>();
+		boolean hasJoined = false;
+		for (RoomParticipant p : participants) {
+			if (p.getUser().getId().equals(userId)) {
+				hasJoined = true;
+			}
+			ParticipantDetailDto participantInfo = ParticipantDetailDto.builder()
+				.isReady(p.isReady())
+				.isHost(p.getRole().equals(ParticipantRole.HOST) ? true : false)
+				.nickname(p.getUser().getNickname())
+				.userId(p.getUser().getId())
+				.build();
+			participantInfos.add(participantInfo);
+		}
+
+		if (!hasJoined) {
+			RoomParticipant chatParticipant = RoomParticipant.builder()
+				.room(room)
+				.user(user)
+				// .role(ParticipantRole.GUEST)
+				.role(ParticipantRole.PARTICIPANT)
+				.build();
+			roomParticipantRepository.save(chatParticipant);
+			// 자신도 들어가게
+			ParticipantDetailDto participantInfo = ParticipantDetailDto.builder()
+				.isReady(chatParticipant.isReady())
+				.nickname(chatParticipant.getUser().getNickname())
+				.userId(chatParticipant.getUser().getId())
+				.build();
+			participantInfos.add(participantInfo);
+
+			StompResponse joinedMessage = new StompResponse();
+			joinedMessage.setType(StompMessageType.RESPONSE_PARTICIPANT_JOINED);
+			joinedMessage.setMessage("새로운 참가자가 참여했습니다.");
+			joinedMessage.setData(Map.of("userId", chatParticipant.getUser().getId()));
+			messageTemplate.convertAndSend("/topic/" + sessionId, joinedMessage);
+		}
+
+		// 5. 응답
+		RoomJoinResponse response = RoomJoinResponse.builder()
+			.id(room.getId())
+			.name(room.getName())
+			.token(token)
+			.participants(participantInfos)
+			.build();
+
+		return response;
+
+	}
+
+	public String verifyAndRetrieveRoomCode(UUID userId, Long roomId) {
+		Room room = roomRepository.findById(roomId)
+			.orElseThrow(() -> new NotFoundRoomException("해당 방을 찾을 수 없습니다."));
+
+		if(RoomType.RANKED.equals(room.getRoomType())){
+			throw new InvalidRoomException("매칭으로 만들어진 방은 초대 링크를 생성할 수 없습니다.");
+		}
+
+		RoomParticipant participant = roomParticipantRepository.findByRoomIdAndUserId(roomId, userId)
+			.orElseThrow(() -> new NotFoundUserException("해당 방에 해당 유저가 없습니다."));
+
+		return room.getRoomCode();
+	}
+
+	private String generateUniqueRoomCode() {
+		String code;
+		do {
+			// 6자리 랜덤 코드 생성
+			code = UUID.randomUUID().toString().substring(0, 6).toUpperCase();
+		} while (roomRepository.existsByRoomCode(code)); // DB에 이미 있는지 체크
+
+		return code;
+	}
 }

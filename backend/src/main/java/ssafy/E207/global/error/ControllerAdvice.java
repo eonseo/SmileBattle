@@ -26,6 +26,13 @@ public class ControllerAdvice {
         return createErrorResponse(e, HttpStatus.BAD_REQUEST);
     }
 
+	// 400, InvalidRoomException
+	@ExceptionHandler({ InvalidRoomException.class })
+	@ResponseStatus(HttpStatus.BAD_REQUEST)
+	public ResTemplate<?> handleInvalidRoom(RuntimeException e, HttpServletRequest request) {
+		return createErrorResponse(e, HttpStatus.BAD_REQUEST);
+	}
+
     // 401, AuthGroupException
     @ExceptionHandler({ AuthGroupException.class })
     @ResponseStatus(HttpStatus.UNAUTHORIZED)
