@@ -5,6 +5,7 @@ import { useModalRouter } from './hooks/useModalRouter'
 import SignupProfile from './components/auth/SignupProfile'
 import SignupTerms from './components/auth/SignupTerms'
 import SignupSuccess from './components/auth/SignupSuccess'
+import ProfilePage from './components/ProfilePage'
 
 function App() {
   const { modal } = useModalRouter()
@@ -14,38 +15,36 @@ function App() {
 
       <Outlet />
 
-      {/* 로그인 모달 */}
-      {modal === 'login' && (
+      {modal && (
         <div className='fixed inset-0 bg-black/40 flex items-center justify-center'>
-          <Login />
-        </div>
-      )}
+          {/* 로그인 모달 */}
+          {modal === 'login' && (
+            <Login />
+          )}
+          {/* 회원가입 닉네임 설정 모달 */}
+          {modal === 'signup-nickname' && (
+            <Nickname />
+          )}
 
-      {/* 회원가입 닉네임 설정 모달 */}
-      {modal === 'signup-nickname' && (
-        <div className='fixed inset-0 bg-black/40 flex items-center justify-center'>
-          <Nickname />
-        </div>
-      )}
+          {/* 회원가입 프로필 이미지 설정 모달 */}
+          {modal === 'signup-profile' && (
+            <SignupProfile />
+          )}
 
-      {/* 회원가입 프로필 이미지 설정 모달 */}
-      {modal === 'signup-profile' && (
-        <div className='fixed inset-0 bg-black/40 flex items-center justify-center'>
-          <SignupProfile />
-        </div>
-      )}
+          {/* 회원가입 약관 동의 모달 */}
+          {modal === 'signup-terms' && (
+            <SignupTerms />
+          )}
 
-      {/* 회원가입 약관 동의 모달 */}
-      {modal === 'signup-terms' && (
-        <div className='fixed inset-0 bg-black/40 flex items-center justify-center'>
-          <SignupTerms />
-        </div>
-      )}
+          {/* 회원가입 성공 모달 */}
+          {modal === 'signup-success' && (
+            <SignupSuccess />
+          )}
 
-      {/* 회원가입 성공 모달 */}
-      {modal === 'signup-success' && (
-        <div className='fixed inset-0 bg-black/40 flex items-center justify-center'>
-          <SignupSuccess />
+          {/* 프로필 페이지 모달 */}
+          {modal === 'profile-page' && (
+            <ProfilePage />
+          )}
         </div>
       )}
     </div>

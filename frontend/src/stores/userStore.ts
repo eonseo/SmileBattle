@@ -2,6 +2,9 @@ import { create } from 'zustand';
 
 interface UserState {
     nickname: string,
+    profileImage: string | null,
+    agree: boolean,
+
     accessToken: string | null,
     refreshToken: string | null
     winningRate: number | null,
@@ -13,12 +16,14 @@ interface UserState {
     fiveResult: number[] | null, 
 
 
-
-    kakaoLogin: () => void
+    logout: () => void,
+    login: () => void,
 };
 
 export const userStore = create<UserState>((set, get) => ({
     nickname: 'testuser',
+    profileImage: null,
+    agree: false,
     accessToken: null,
     refreshToken: null,
     winningRate: 40.4,
@@ -29,7 +34,9 @@ export const userStore = create<UserState>((set, get) => ({
     winningStreak: 3, 
     fiveResult: [0, 0, 0, 1, 2], 
 
-    kakaoLogin: () => {
+    logout: () => {},
+
+    login: () => {
         const {accessToken} = get()
         if (!accessToken) {
             set({accessToken: '1234'})
