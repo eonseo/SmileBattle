@@ -21,7 +21,6 @@ function MicVisualizerOverlay({
   useEffect(() => {
     if (!micStream || !canvasRef.current) return
 
-    // AudioContext 초기화
     if (!audioContextRef.current) {
       audioContextRef.current = new AudioContext()
     }
@@ -36,7 +35,53 @@ function MicVisualizerOverlay({
     sourceRef.current = source
     analyserRef.current = analyser
 
-    visualize()
+    const visualize = () => {
+      if (!analyserRef.current || !canvasRef.current) return
+
+      const canvas = canvasRef.current
+      const canvasCtx = canvas.getContext('2d')
+      if (!canvasCtx) return
+
+      const analyser = analyserRef.current
+      const bufferLength = analyser.frequencyBinCount
+      const dataArray = new Uint8Array(bufferLength)
+
+      const draw = () => {
+        animationIdRef.current = requestAnimationFrame(draw)
+
+        analyser.getByteTimeDomainData(dataArray)
+
+        canvasCtx.fillStyle = 'rgb(0, 0, 0)'
+        canvasCtx.fillRect(0, 0, canvas.width, canvas.height)
+
+        canvasCtx.lineWidth = 2
+        canvasCtx.strokeStyle = 'rgb(16, 185, 129)'
+        canvasCtx.beginPath()
+
+        const sliceWidth = canvas.width / bufferLength
+        let x = 0
+
+        for (let i = 0; i < bufferLength; i++) {
+          const v = dataArray[i] / 128.0
+          const y = (v * canvas.height) / 2
+
+          if (i === 0) {
+            canvasCtx.moveTo(x, y)
+          } else {
+            canvasCtx.lineTo(x, y)
+          }
+
+          x += sliceWidth
+        }
+
+        canvasCtx.lineTo(canvas.width, canvas.height / 2)
+        canvasCtx.stroke()
+      }
+
+      draw()
+    }
+
+    visualize()  // 바로 호출
 
     // Cleanup
     return () => {
@@ -58,52 +103,6 @@ function MicVisualizerOverlay({
       analyserRef.current = null
     }
   }, [micStream])
-
-  const visualize = () => {
-    if (!analyserRef.current || !canvasRef.current) return
-
-    const canvas = canvasRef.current
-    const canvasCtx = canvas.getContext('2d')
-    if (!canvasCtx) return
-
-    const analyser = analyserRef.current
-    const bufferLength = analyser.frequencyBinCount
-    const dataArray = new Uint8Array(bufferLength)
-
-    const draw = () => {
-      animationIdRef.current = requestAnimationFrame(draw)
-
-      analyser.getByteTimeDomainData(dataArray)
-
-      canvasCtx.fillStyle = 'rgb(0, 0, 0)'
-      canvasCtx.fillRect(0, 0, canvas.width, canvas.height)
-
-      canvasCtx.lineWidth = 2
-      canvasCtx.strokeStyle = 'rgb(16, 185, 129)'
-      canvasCtx.beginPath()
-
-      const sliceWidth = canvas.width / bufferLength
-      let x = 0
-
-      for (let i = 0; i < bufferLength; i++) {
-        const v = dataArray[i] / 128.0
-        const y = (v * canvas.height) / 2
-
-        if (i === 0) {
-          canvasCtx.moveTo(x, y)
-        } else {
-          canvasCtx.lineTo(x, y)
-        }
-
-        x += sliceWidth
-      }
-
-      canvasCtx.lineTo(canvas.width, canvas.height / 2)
-      canvasCtx.stroke()
-    }
-
-    draw()
-  }
 
   return (
     <div className="absolute inset-0 bg-black/50 rounded-lg flex flex-col items-center justify-center p-4">
