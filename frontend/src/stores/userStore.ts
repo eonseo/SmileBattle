@@ -17,7 +17,7 @@ interface UserState {
 
 
     logout: () => void,
-    kakaoLogin: () => void,
+    login: () => void,
 };
 
 export const userStore = create<UserState>((set, get) => ({
@@ -36,7 +36,7 @@ export const userStore = create<UserState>((set, get) => ({
 
     logout: () => {},
 
-    kakaoLogin: () => {
+    login: () => {
         const {accessToken} = get()
         if (!accessToken) {
             set({accessToken: '1234'})
