@@ -51,7 +51,7 @@ services:
       - REDIS_PORT=6379
       # JWT
       - JWT_SECRET_KEY=${JWT_SECRET_KEY}
-      # OpenVidu (로컬 개발용 - 옵션, .env.local에서 설정)
+      # OpenVidu (로컬 개발용 - 옵션, .env 파일에서 설정)
       - OPENVIDU_URL=${OPENVIDU_URL:-}
       - OPENVIDU_SECRET=${OPENVIDU_SECRET:-}
     volumes:
