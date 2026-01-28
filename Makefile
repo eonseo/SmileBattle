@@ -5,6 +5,7 @@
 # =============================================================================
 
 .PHONY: help infra-up infra-down jenkins-up jenkins-logs jenkins-password \
+        openvidu-up openvidu-down openvidu-status openvidu-logs \
         prod-up prod-down dev-up dev-down \
         deploy-blue deploy-green switch-blue switch-green \
         backup-prod backup-dev restore-prod restore-dev \
@@ -23,8 +24,14 @@ help:
 	@echo "    make jenkins-logs    - Jenkins 로그 확인"
 	@echo "    make jenkins-password - Jenkins 초기 비밀번호 확인"
 	@echo ""
+	@echo "  OpenVidu:"
+	@echo "    make openvidu-up     - OpenVidu 서버 시작"
+	@echo "    make openvidu-down   - OpenVidu 서버 중지"
+	@echo "    make openvidu-status - OpenVidu 상태 확인"
+	@echo "    make openvidu-logs   - OpenVidu 로그 확인"
+	@echo ""
 	@echo "  Production:"
-	@echo "    make prod-up         - Production 환경 실행"
+	@echo "    make prod-up         - OpenVidu + Production 환경 실행"
 	@echo "    make prod-down       - Production 환경 중지"
 	@echo "    make deploy-blue     - Blue 환경 배포"
 	@echo "    make deploy-green    - Green 환경 배포"
@@ -76,11 +83,49 @@ jenkins-restart:
 	cd infra && docker compose restart jenkins
 
 # =============================================================================
+# OpenVidu (Video Conference)
+# =============================================================================
+
+openvidu-up:
+	@echo "Starting OpenVidu server..."
+	@if [ -d /opt/openvidu ]; then \
+		cd /opt/openvidu && sudo ./openvidu start; \
+	else \
+		echo "OpenVidu not found at /opt/openvidu. Skipping..."; \
+	fi
+
+openvidu-down:
+	@echo "Stopping OpenVidu server..."
+	@if [ -d /opt/openvidu ]; then \
+		cd /opt/openvidu && sudo ./openvidu stop; \
+	else \
+		echo "OpenVidu not found at /opt/openvidu. Skipping..."; \
+	fi
+
+openvidu-status:
+	@echo "Checking OpenVidu status..."
+	@if [ -d /opt/openvidu ]; then \
+		cd /opt/openvidu && sudo docker compose ps; \
+	else \
+		echo "OpenVidu not found at /opt/openvidu"; \
+	fi
+
+openvidu-logs:
+	@echo "OpenVidu logs..."
+	@if [ -d /opt/openvidu ]; then \
+		cd /opt/openvidu && sudo docker compose logs -f; \
+	else \
+		echo "OpenVidu not found at /opt/openvidu"; \
+	fi
+
+# =============================================================================
 # Production Environment
 # =============================================================================
 
 prod-up:
-	@echo "Starting production environment..."
+	@echo "Starting production environment (OpenVidu + Backend + Frontend)..."
+	@$(MAKE) openvidu-up
+	@sleep 5
 	cd backend && docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
 	cd frontend && docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
 

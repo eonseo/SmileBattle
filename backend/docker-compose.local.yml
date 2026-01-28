@@ -51,6 +51,9 @@ services:
       - REDIS_PORT=6379
       # JWT
       - JWT_SECRET_KEY=${JWT_SECRET_KEY}
+      # OpenVidu (로컬 개발용 - 옵션)
+      - OPENVIDU_URL=${OPENVIDU_URL:-https://i14e207.p.ssafy.io:8443}
+      - OPENVIDU_SECRET=${OPENVIDU_SECRET:-2JLNjcTXOyP0sclDapNpwsVD0p+qT522+2/otm/I2Is=}
     volumes:
       - ./logs:/app/logs
 
