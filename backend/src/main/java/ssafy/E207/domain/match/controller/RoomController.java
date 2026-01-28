@@ -54,16 +54,17 @@ public class RoomController {
 
 	// 방 개설
 	@PostMapping("/api/room/create")
-	public ResTemplate<RoomCreateResponse> createRoom(@AuthenticationPrincipal UserPrincipal principal, @RequestBody RoomCreateRequest roomCreateRequest) throws
+	public ResTemplate<RoomCreateResponse> createRoom(@AuthenticationPrincipal UserPrincipal principal,
+		@RequestBody RoomCreateRequest roomCreateRequest) throws
 		OpenViduJavaClientException,
 		OpenViduHttpException {
 		RoomCreateResponse response = roomService.createRoom(principal.getUserId(), roomCreateRequest);
 		return ResTemplate.success(HttpStatus.OK, "방 개설 성공", response);
 	}
 
-
 	@PostMapping("/api/room/join")
-	public ResTemplate<?> joinRoom(@AuthenticationPrincipal UserPrincipal principal, @RequestBody RoomJoinRequest roomJoinRequest) throws
+	public ResTemplate<?> joinRoom(@AuthenticationPrincipal UserPrincipal principal,
+		@RequestBody RoomJoinRequest roomJoinRequest) throws
 		OpenViduJavaClientException,
 		OpenViduHttpException {
 		try {

@@ -82,13 +82,26 @@ public class Room extends BaseEntity {
 	@ManyToOne(fetch = FetchType.LAZY)
 	@JoinColumn(name = "current_attacker_id")
 	private User currentAttacker;
-
 	public void updateAttacker(User user) {
 		this.currentAttacker = user;
 	}
 
-	private LocalDateTime turnStartedAt;
+	@Builder.Default
+	private int turnCount = 1; // 초기값 1
+	public void incrementTurnCount() {
+		this.turnCount++;
+	}
+	public void resetTurnCount() {
+		this.turnCount = 1;
+	}
 
+	@Builder.Default
+	private int roundCount = 1; // 초기값 1
+	public void incrementRoundCount() {
+		this.roundCount++;
+	}
+
+	private LocalDateTime turnStartedAt;
 	public void updateTurnStartedAt(LocalDateTime time) {
 		this.turnStartedAt = time;
 	}
