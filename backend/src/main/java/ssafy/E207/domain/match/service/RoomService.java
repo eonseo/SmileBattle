@@ -166,7 +166,11 @@ public class RoomService {
 						}
 					// 나간 사람이 방장이 아닐 때
 					}else{
-
+						// StompResponse participantLeftMessage = new StompResponse();
+						// participantLeftMessage.setType(StompMessageType.RESPONSE_PARTICIPANT_LEFT);
+						// participantLeftMessage.setMessage(leavingParticipant.getUser().getNickname()+"님이 나가셨습니다.");
+						// participantLeftMessage.setData(Map.of("leftUserId", leavingParticipant.getUser().getId()));
+						// messageTemplate.convertAndSend("/topic/" + roomId, participantLeftMessage);
 					}
 				}
 				// 매칭전
@@ -451,7 +455,7 @@ public class RoomService {
 			StompResponse joinedMessage = new StompResponse();
 			joinedMessage.setType(StompMessageType.RESPONSE_PARTICIPANT_JOINED);
 			joinedMessage.setMessage("새로운 참가자가 참여했습니다.");
-			joinedMessage.setData(Map.of("userId", chatParticipant.getUser().getId()));
+			joinedMessage.setData(Map.of("userId", chatParticipant.getUser().getId(), "nickname", chatParticipant.getUser().getNickname()));
 			messageTemplate.convertAndSend("/topic/" + sessionId, joinedMessage);
 		}
 
