@@ -42,7 +42,7 @@ public class StompEventHandler {
 		Principal principal = accessor.getUser();
 
 		if (principal != null) {
-			// UserPrincipal에서 userId 추출 (사용자님의 설정에 따라 다름)
+			// UserPrincipal에서 userId 추출
 			Authentication auth = (Authentication) principal;
 			UserPrincipal userPrincipal = (UserPrincipal) auth.getPrincipal();
 			UUID userId = userPrincipal.getUserId();
