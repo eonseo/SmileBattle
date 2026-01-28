@@ -156,13 +156,13 @@ public class RoomService {
 							roomRepository.save(room);
 							nextHost.get().updateIsReady(true);
 							nextHost.get().updateRole(ParticipantRole.HOST);
-							
+
 							// 웹소켓으로 방장 변경 알림
 							StompResponse hostChangeMessage = new StompResponse();
 							hostChangeMessage.setType(StompMessageType.RESPONSE_HOST_CHANGED);
 							hostChangeMessage.setMessage(
-								"방장이 " + nextHost.get().getUser().getNickname() + " 님으로 변경되었습니다.");
-							hostChangeMessage.setData(Map.of("nextHostId", nextHostId)); // 새 방장 닉네임 전달
+								"기존 방장이 나가 방장이 " + nextHost.get().getUser().getNickname() + " 님으로 변경되었습니다.");
+							hostChangeMessage.setData(Map.of("prevHostId", leavingParticipant.getUser().getId(), "nextHostId", nextHostId));
 							messageTemplate.convertAndSend("/topic/" + roomId, hostChangeMessage);
 						}
 					// 나간 사람이 방장이 아닐 때
