@@ -376,7 +376,6 @@ public class RoomService {
 
 	}
 
-	// TODO: 비번검증
 	public RoomJoinResponse joinRoom(UUID userId, RoomJoinRequest roomJoinRequest) throws
 		OpenViduJavaClientException,
 		OpenViduHttpException {
