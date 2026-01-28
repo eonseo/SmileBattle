@@ -4,6 +4,9 @@
 # 사용법: make [명령어]
 # =============================================================================
 
+# OpenVidu 설치 경로 (환경변수로 오버라이드 가능)
+OPENVIDU_PATH ?= /opt/openvidu
+
 .PHONY: help infra-up infra-down jenkins-up jenkins-logs jenkins-password \
         openvidu-up openvidu-down openvidu-status openvidu-logs \
         prod-up prod-down dev-up dev-down \
@@ -88,34 +91,34 @@ jenkins-restart:
 
 openvidu-up:
 	@echo "Starting OpenVidu server..."
-	@if [ -d /opt/openvidu ]; then \
-		cd /opt/openvidu && sudo ./openvidu start; \
+	@if [ -d $(OPENVIDU_PATH) ]; then \
+		cd $(OPENVIDU_PATH) && sudo ./openvidu start; \
 	else \
-		echo "OpenVidu not found at /opt/openvidu. Skipping..."; \
+		echo "OpenVidu not found at $(OPENVIDU_PATH). Skipping..."; \
 	fi
 
 openvidu-down:
 	@echo "Stopping OpenVidu server..."
-	@if [ -d /opt/openvidu ]; then \
-		cd /opt/openvidu && sudo ./openvidu stop; \
+	@if [ -d $(OPENVIDU_PATH) ]; then \
+		cd $(OPENVIDU_PATH) && sudo ./openvidu stop; \
 	else \
-		echo "OpenVidu not found at /opt/openvidu. Skipping..."; \
+		echo "OpenVidu not found at $(OPENVIDU_PATH). Skipping..."; \
 	fi
 
 openvidu-status:
 	@echo "Checking OpenVidu status..."
-	@if [ -d /opt/openvidu ]; then \
-		cd /opt/openvidu && sudo docker compose ps; \
+	@if [ -d $(OPENVIDU_PATH) ]; then \
+		cd $(OPENVIDU_PATH) && sudo docker compose ps; \
 	else \
-		echo "OpenVidu not found at /opt/openvidu"; \
+		echo "OpenVidu not found at $(OPENVIDU_PATH)"; \
 	fi
 
 openvidu-logs:
 	@echo "OpenVidu logs..."
-	@if [ -d /opt/openvidu ]; then \
-		cd /opt/openvidu && sudo docker compose logs -f; \
+	@if [ -d $(OPENVIDU_PATH) ]; then \
+		cd $(OPENVIDU_PATH) && sudo docker compose logs -f; \
 	else \
-		echo "OpenVidu not found at /opt/openvidu"; \
+		echo "OpenVidu not found at $(OPENVIDU_PATH)"; \
 	fi
 
 # =============================================================================
@@ -125,7 +128,10 @@ openvidu-logs:
 prod-up:
 	@echo "Starting production environment (OpenVidu + Backend + Frontend)..."
 	@$(MAKE) openvidu-up
-	@sleep 5
+	@if [ -d $(OPENVIDU_PATH) ]; then \
+		echo "Waiting for OpenVidu to be ready..."; \
+		./scripts/health-check-openvidu.sh || echo "Warning: OpenVidu health check failed, continuing anyway..."; \
+	fi
 	cd backend && docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
 	cd frontend && docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
 
