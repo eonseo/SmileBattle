@@ -38,14 +38,35 @@ services:
       - SERVER_PORT=${WAS_LOCAL_PORT:-8081}
       - SERVER_SSL_ENABLED=false
       - JWT_SECRET_KEY=${JWT_SECRET_KEY}
+
+      # DB (Docker MySQL 컨테이너로 접속: 서비스명 mysql, 컨테이너 포트 3306)
+      - MYSQL_HOST=mysql
+      - MYSQL_PORT=3306
+      - MYSQL_DATABASE=${MYSQL_DATABASE}
+      - MYSQL_USER=${MYSQL_USER}
+      - MYSQL_PASSWORD=${MYSQL_PASSWORD}
+
+      # Redis (Docker Redis 컨테이너로 접속)
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+
+      # MinIO (Docker MinIO 컨테이너로 접속)
+      - MINIO_ENDPOINT=http://minio:9000
+      - MINIO_ACCESS_KEY=${MINIO_ROOT_USER}
+      - MINIO_SECRET_KEY=${MINIO_ROOT_PASSWORD}
+
       # OpenVidu (로컬 개발용 - 옵션, .env 파일에서 설정)
       - OPENVIDU_URL=${OPENVIDU_URL:-}
       - OPENVIDU_SECRET=${OPENVIDU_SECRET:-}
     volumes:
       - ./logs:/app/logs
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
 
   # 로컬에서는 그린 비활성화
   was-green:
     profiles:
       - donotstart
-
