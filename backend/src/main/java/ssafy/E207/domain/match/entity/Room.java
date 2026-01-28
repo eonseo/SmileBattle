@@ -42,9 +42,8 @@ public class Room extends BaseEntity {
 	private String name;
 
 	// 방 입장 코드
-	@Builder.Default
 	@Column(unique = true, nullable = false)
-	private String roomCode = UUID.randomUUID().toString().substring(0, 6).toUpperCase();
+	private String roomCode;
 
 	// 방장 아이디
 	@Column

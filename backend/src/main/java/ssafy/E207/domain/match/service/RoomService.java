@@ -219,6 +219,7 @@ public class RoomService {
 		// 1. DB에 방 정보 저장
 		Room savedRoom = Room.builder()
 			.name(roomCreateRequest.getName())
+			.roomCode(generateUniqueRoomCode())
 			.password(roomCreateRequest.getPassword())
 			.hostId(userId)
 			.roomType(RoomType.CASUAL)
@@ -282,6 +283,7 @@ public class RoomService {
 		// 1. DB에 방 정보 저장
 		Room savedRoom = Room.builder()
 			.name(user1.getNickname() + " vs " + user2.getNickname())
+			.roomCode(generateUniqueRoomCode())
 			//.password(UUID.randomUUID().toString())
 			.hostId(user1.getId())
 			.roomType(RoomType.RANKED)
@@ -575,4 +577,13 @@ public class RoomService {
 		return room.getRoomCode();
 	}
 
+	private String generateUniqueRoomCode() {
+		String code;
+		do {
+			// 6자리 랜덤 코드 생성
+			code = UUID.randomUUID().toString().substring(0, 6).toUpperCase();
+		} while (roomRepository.existsByRoomCode(code)); // DB에 이미 있는지 체크
+
+		return code;
+	}
 }

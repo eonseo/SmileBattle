@@ -17,4 +17,5 @@ public interface RoomRepository extends JpaRepository<Room, Long> {
 	Page<Room> findAll(Pageable pageable);
 	Page<Room> findByRoomType(RoomType roomType, Pageable pageable);
 	Optional<Room> findByRoomCode(String roomCode);
+	boolean existsByRoomCode(String roomCode);
 }
