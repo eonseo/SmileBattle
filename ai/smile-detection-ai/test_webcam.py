@@ -17,7 +17,7 @@ EMA_ALPHA = 0.3           # 지수이동평균 계수 (낮을수록 부드러움
 INFERENCE_FPS = 6         # 추론 빈도 제한
 
 # 웃음 판별 설정 (기본값, 트랙바로 조절 가능)
-SMILE_THRESHOLD = 70      # 웃음 확률 임계값 (0-100)
+SMILE_THRESHOLD = 28      # 웃음 확률 임계값 (0-100) - 10 Epochs 최적값
 SMILE_DURATION = 2        # 최소 웃음 지속시간 (0.1초 단위, 2 = 0.2초)
 
 # 얼굴 탐지 설정
@@ -78,8 +78,8 @@ class FaceTracker:
 
 
 def main():
-    # ONNX 모델 로드
-    model_path = Path(__file__).parent / "models" / "smile_detector.onnx"
+    # ONNX 모델 로드 (파인튜닝 모델 사용)
+    model_path = Path(__file__).parent / "models" / "smile_detector_finetuned.onnx"
     model = load_model(str(model_path))
 
     # MediaPipe 얼굴 탐지 초기화

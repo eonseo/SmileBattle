@@ -5,7 +5,21 @@
       "Bash(pip install:*)",
       "Bash(python scripts/finetune.py:*)",
       "Bash(ls:*)",
-      "Bash(grep:*)"
+      "Bash(grep:*)",
+      "Bash(python docs/img/generate_charts.py:*)",
+      "Bash(python3:*)",
+      "Bash(pip3 install:*)",
+      "Bash(source .venv/bin/activate)",
+      "Bash(pip3 list:*)",
+      "Bash(/mnt/c/Users/SSAFY/AppData/Local/Programs/Python/Python*/python.exe)",
+      "Bash(powershell.exe -Command \"python --version\")",
+      "Bash(powershell.exe -Command \"pip install matplotlib numpy\")",
+      "Bash(powershell.exe -Command \"python docs/img/generate_charts.py\")",
+      "Bash(xargs basename:*)",
+      "Bash(for:*)",
+      "Bash(done)",
+      "Bash(python scripts/evaluate_baseline.py:*)",
+      "Bash(powershell.exe -Command \"cd ''C:\\\\Users\\\\SSAFY\\\\Desktop\\\\S14P11E207\\\\ai\\\\smile-detection-ai''; python scripts/evaluate_baseline.py --save --title ''Finetuned Model \\(10 Epochs\\) - ROC Curve''\")"
     ]
   }
 }
