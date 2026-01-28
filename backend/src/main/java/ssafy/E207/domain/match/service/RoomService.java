@@ -156,14 +156,7 @@ public class RoomService {
 							roomRepository.save(room);
 							nextHost.get().updateIsReady(true);
 							nextHost.get().updateRole(ParticipantRole.HOST);
-
-							// 사람 나갔다고 알림
-							StompResponse participantLeftMessage = new StompResponse();
-							participantLeftMessage.setType(StompMessageType.RESPONSE_PARTICIPANT_LEFT);
-							participantLeftMessage.setMessage(leavingParticipant.getUser().getNickname()+"님이 나가셨습니다.");
-							participantLeftMessage.setData(Map.of("leftUserId", leavingParticipant.getUser().getId()));
-							messageTemplate.convertAndSend("/topic/" + roomId, participantLeftMessage);
-
+							
 							// 웹소켓으로 방장 변경 알림
 							StompResponse hostChangeMessage = new StompResponse();
 							hostChangeMessage.setType(StompMessageType.RESPONSE_HOST_CHANGED);
