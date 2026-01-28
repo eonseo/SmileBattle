@@ -1,24 +1,27 @@
-version: '3.8'
-
+# ============================================
 # 로컬 개발 환경 설정
-# 사용법
-
-# mysql 3306 고정 포트로 사용하기
-# : docker-compose -f docker-compose.yml -f docker-compose.local.yml up -d
-
-# 스크립트로 실행하기(3306 포트 사용 시 3307 포트로 자동 변경)
-# .\start-local.ps1
+# ============================================
+# 사용법: docker-compose -f docker-compose.yml -f docker-compose.local.yml up -d --build
+#
+# 특징:
+# - 모든 서비스가 Docker에서 실행
+# - WAS 1개만 실행 (Blue-Green 불필요)
+# - 포트 직접 노출로 빠른 테스트 가능
+# - .env에서 포트 변경 가능 (MYSQL_LOCAL_PORT, REDIS_LOCAL_PORT, WAS_LOCAL_PORT)
 
 services:
   mysql:
+    container_name: mysql-local
     ports:
-      - "${MYSQL_PORT:-3306}:3306"  # 로컬에서 직접 접근 가능 (기본 3306, .env에서 변경 가능)
+      - "${MYSQL_LOCAL_PORT:-3307}:3306"  # 기본값 3307, .env에서 변경 가능
 
   redis:
+    container_name: redis-local
     ports:
-      - "6379:6379"  # 로컬에서 직접 접근 가능
+      - "${REDIS_LOCAL_PORT:-6380}:6379"  # 기본값 6380, .env에서 변경 가능
 
   minio:
+    container_name: minio-local
     ports:
       - "9000:9000"  # MinIO API
       - "9001:9001"  # MinIO Console
@@ -29,13 +32,30 @@ services:
       context: .
       dockerfile: Dockerfile
     image: was-local:latest
+    container_name: was-local
+    ports:
+      - "${WAS_LOCAL_PORT:-8081}:${WAS_LOCAL_PORT:-8081}"  # 기본값 8081, .env에서 변경 가능
     environment:
       - SPRING_PROFILES_ACTIVE=local
       - JAVA_OPTS=-Xms256m -Xmx512m
+      - SERVER_PORT=${WAS_LOCAL_PORT:-8081}
+      - SERVER_SSL_ENABLED=false  # 로컬에서는 SSL 비활성화
+      # DB 연결 (Docker 네트워크 내부)
+      - DB_HOST=mysql
+      - DB_PORT=3306
+      - DB_NAME=${MYSQL_DATABASE}
+      - DB_USER=${MYSQL_USER}
+      - DB_PASSWORD=${MYSQL_PASSWORD}
+      # Redis 연결
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      # JWT
+      - JWT_SECRET_KEY=${JWT_SECRET_KEY}
     volumes:
-      - ./logs:/app/logs  # 로그 확인용
+      - ./logs:/app/logs
 
   # 로컬에서는 그린 비활성화
   was-green:
     profiles:
-      - donotstart  # 로컬에서는 시작하지 않음
+      - donotstart
+

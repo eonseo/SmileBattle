@@ -1,7 +1,14 @@
-version: '3.8'
-
+# ============================================
 # 운영 환경 설정
+# ============================================
 # 사용법: docker-compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+#
+# 특징:
+# - 실제 서비스 운영용
+# - SSL/HTTPS 지원
+# - 리소스 제한 (안정성)
+# - Grafana/Loki 모니터링
+# - 무중단 배포 (Blue-Green)
 
 services:
   mysql:
@@ -63,6 +70,7 @@ services:
       - SPRING_PROFILES_ACTIVE=prod
       - JAVA_OPTS=-Xms1024m -Xmx2048m -XX:+UseG1GC -XX:MaxGCPauseMillis=200
       - LOG_LEVEL=INFO
+      - JWT_SECRET_KEY=${JWT_SECRET_KEY}
     deploy:
       resources:
         limits:
@@ -82,6 +90,7 @@ services:
       - SPRING_PROFILES_ACTIVE=prod
       - JAVA_OPTS=-Xms1024m -Xmx2048m -XX:+UseG1GC -XX:MaxGCPauseMillis=200
       - LOG_LEVEL=INFO
+      - JWT_SECRET_KEY=${JWT_SECRET_KEY}
     deploy:
       resources:
         limits:

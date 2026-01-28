@@ -1,5 +1,13 @@
-# 개발 환경 설정
+# ============================================
+# 개발 서버 환경 설정
+# ============================================
 # 사용법: docker-compose -f docker-compose.yml -f docker-compose.dev.yml up -d
+#
+# 특징:
+# - 모든 서비스가 Docker 안에서 실행
+# - 팀 공유 개발 서버용 (QA, 통합 테스트)
+# - Blue/Green 둘 다 실행 (배포 테스트 가능)
+# - Nginx 리버스 프록시 사용
 
 services:
   mysql:
@@ -25,6 +33,7 @@ services:
       - SPRING_PROFILES_ACTIVE=${SPRING_PROFILES_ACTIVE}
       - JAVA_OPTS=-Xms512m -Xmx1024m
       - LOG_LEVEL=DEBUG
+      - JWT_SECRET_KEY=${JWT_SECRET_KEY}
     deploy:
       resources:
         limits:
@@ -39,6 +48,7 @@ services:
       - SPRING_PROFILES_ACTIVE=${SPRING_PROFILES_ACTIVE}
       - JAVA_OPTS=-Xms512m -Xmx1024m
       - LOG_LEVEL=DEBUG
+      - JWT_SECRET_KEY=${JWT_SECRET_KEY}
     deploy:
       resources:
         limits:
