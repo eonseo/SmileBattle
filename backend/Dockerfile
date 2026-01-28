@@ -43,8 +43,7 @@ ENV SPRING_PROFILES_ACTIVE=local \
     JAVA_OPTS="-Xms512m -Xmx1024m" \
     SERVER_PORT=8080
 
-# 포트 노출
-EXPOSE ${SERVER_PORT}
+# 포트 노출은 docker-compose의 expose에서 개별 관리
 
 # 헬스체크 설정
 HEALTHCHECK --interval=30s --timeout=3s --start-period=40s --retries=3 \

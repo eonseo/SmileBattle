@@ -1,12 +1,18 @@
 version: '3.8'
 
 # 로컬 개발 환경 설정
-# 사용법: docker-compose -f docker-compose.yml -f docker-compose.local.yml up -d
+# 사용법
+
+# mysql 3306 고정 포트로 사용하기
+# : docker-compose -f docker-compose.yml -f docker-compose.local.yml up -d
+
+# 스크립트로 실행하기(3306 포트 사용 시 3307 포트로 자동 변경)
+# .\start-local.ps1
 
 services:
   mysql:
     ports:
-      - "3306:3306"  # 로컬에서 직접 접근 가능
+      - "${MYSQL_PORT:-3306}:3306"  # 로컬에서 직접 접근 가능 (기본 3306, .env에서 변경 가능)
 
   redis:
     ports:
