@@ -125,13 +125,6 @@ public class RoomService {
 			roomParticipantRepository.delete(leavingParticipant);
 			roomParticipantRepository.flush();
 
-			// // 나간 사람이 게스트 유저였으면 유저 탈퇴 처리
-			// User user = userRepository.findById(userId).orElse(null);
-			// if (user != null && user.getOauthId().startsWith("GUEST")) {
-			// 	userRepository.delete(user);
-			// 	System.out.println("게스트 유저 삭제 완료: " + userId);
-			// }
-
 			// 남은 참가자 수 0명이면 방 폭파
 			long remainingParticipants = roomParticipantRepository.countByRoomId(roomId);
 			Room room = roomRepository.findById(roomId).orElseThrow();
@@ -171,6 +164,7 @@ public class RoomService {
 							hostChangeMessage.setData(Map.of("nextHostId", nextHostId)); // 새 방장 닉네임 전달
 							messageTemplate.convertAndSend("/topic/" + roomId, hostChangeMessage);
 						}
+					// 나간 사람이 방장이 아닐 때
 					}else{
 
 					}
