@@ -1,56 +1,38 @@
 #!/bin/bash
 # =============================================================================
-# MySQL 복원 스크립트
+# Database Restore Script
 # =============================================================================
-# 사용법: ./restore-db.sh [prod|dev] [백업파일경로]
-# =============================================================================
-
 set -e
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-PROJECT_ROOT="$(dirname "$SCRIPT_DIR")"
-BACKUP_DIR="$PROJECT_ROOT/backup/mysql"
-
-ENV=${1:-prod}
+ENV=$1
 BACKUP_FILE=$2
 
-# 색상 정의
-RED='\033[0;31m'
-GREEN='\033[0;32m'
-YELLOW='\033[1;33m'
-NC='\033[0m'
-
-# 백업 파일 확인
-if [ -z "$BACKUP_FILE" ]; then
-    echo -e "${YELLOW}Available backups:${NC}"
-    ls -la "$BACKUP_DIR"/${ENV}_backup_*.sql.gz 2>/dev/null || echo "No backups found"
+if [ -z "$ENV" ] || [ -z "$BACKUP_FILE" ]; then
+    echo "Usage: $0 [prod|dev] [backup_file]"
     echo ""
-    echo "Usage: $0 [prod|dev] [backup_file.sql.gz]"
+    echo "Example:"
+    echo "  $0 prod backups/db/prod_backup_20260127_120000.sql.gz"
+    exit 1
+fi
+
+if [ "$ENV" != "prod" ] && [ "$ENV" != "dev" ]; then
+    echo "Error: Environment must be 'prod' or 'dev'"
     exit 1
 fi
 
 if [ ! -f "$BACKUP_FILE" ]; then
-    echo -e "${RED}Backup file not found: ${BACKUP_FILE}${NC}"
+    echo "✗ Backup file not found: $BACKUP_FILE"
     exit 1
 fi
 
-# 컨테이너 이름 설정
-if [ "$ENV" == "prod" ]; then
-    CONTAINER="prod-mysql"
-    DB_NAME="${PROD_DB_NAME:-smile_battle}"
-else
-    CONTAINER="dev-mysql"
-    DB_NAME="${DEV_DB_NAME:-smile_battle_dev}"
-fi
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PROJECT_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 
-echo -e "${YELLOW}========================================${NC}"
-echo -e "${YELLOW}    MySQL Restore: ${ENV}              ${NC}"
-echo -e "${YELLOW}========================================${NC}"
-
-echo -e "${RED}WARNING: This will overwrite the current database!${NC}"
-echo -e "${YELLOW}Container: ${CONTAINER}${NC}"
-echo -e "${YELLOW}Database: ${DB_NAME}${NC}"
-echo -e "${YELLOW}Backup file: ${BACKUP_FILE}${NC}"
+echo "============================================"
+echo "  Database Restore - $ENV"
+echo "============================================"
+echo ""
+echo "⚠️  WARNING: This will OVERWRITE the current database!"
 echo ""
 read -p "Are you sure you want to continue? (yes/no): " CONFIRM
 
@@ -59,15 +41,54 @@ if [ "$CONFIRM" != "yes" ]; then
     exit 0
 fi
 
-# 압축 해제 및 복원
-echo -e "${YELLOW}Restoring database...${NC}"
+# MySQL 컨테이너 이름 확인
+MYSQL_CONTAINER="mysql"
 
-if [[ "$BACKUP_FILE" == *.gz ]]; then
-    gunzip -c "$BACKUP_FILE" | docker exec -i "$CONTAINER" mysql -u root -p"${MYSQL_ROOT_PASSWORD:-root}" "$DB_NAME"
-else
-    docker exec -i "$CONTAINER" mysql -u root -p"${MYSQL_ROOT_PASSWORD:-root}" "$DB_NAME" < "$BACKUP_FILE"
+if ! docker ps | grep -q "$MYSQL_CONTAINER"; then
+    echo "✗ MySQL container not running!"
+    exit 1
 fi
 
-echo -e "${GREEN}Restore completed successfully!${NC}"
-echo -e "${GREEN}========================================${NC}"
+# 환경 변수 파일 로드
+if [ "$ENV" == "prod" ]; then
+    ENV_FILE="$PROJECT_ROOT/backend/.env.prod"
+else
+    ENV_FILE="$PROJECT_ROOT/backend/.env.dev"
+fi
 
+if [ ! -f "$ENV_FILE" ]; then
+    echo "✗ Environment file not found: $ENV_FILE"
+    exit 1
+fi
+
+# .env 파일에서 DB 정보 읽기
+source "$ENV_FILE"
+
+# 백업 파일 압축 해제 (필요한 경우)
+TEMP_FILE="/tmp/restore_$(date +%s).sql"
+
+if [[ "$BACKUP_FILE" == *.gz ]]; then
+    echo ""
+    echo "[1/3] Decompressing backup..."
+    gunzip -c "$BACKUP_FILE" > "$TEMP_FILE"
+else
+    cp "$BACKUP_FILE" "$TEMP_FILE"
+fi
+
+# 데이터베이스 복원
+echo ""
+echo "[2/3] Restoring database..."
+docker exec -i "$MYSQL_CONTAINER" mysql \
+    -u"$MYSQL_USER" \
+    -p"$MYSQL_PASSWORD" \
+    "$MYSQL_DATABASE" < "$TEMP_FILE"
+
+# 임시 파일 삭제
+echo ""
+echo "[3/3] Cleaning up..."
+rm -f "$TEMP_FILE"
+
+echo ""
+echo "============================================"
+echo "  ✓ Restore completed"
+echo "============================================"
