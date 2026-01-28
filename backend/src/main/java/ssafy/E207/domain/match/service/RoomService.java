@@ -550,7 +550,7 @@ public class RoomService {
 			StompResponse joinedMessage = new StompResponse();
 			joinedMessage.setType(StompMessageType.RESPONSE_PARTICIPANT_JOINED);
 			joinedMessage.setMessage("새로운 참가자가 참여했습니다.");
-			joinedMessage.setData(Map.of("userId", chatParticipant.getUser().getId()));
+			joinedMessage.setData(Map.of("userId", chatParticipant.getUser().getId(), "nickname", chatParticipant.getUser().getNickname()));
 			messageTemplate.convertAndSend("/topic/" + sessionId, joinedMessage);
 		}
 
