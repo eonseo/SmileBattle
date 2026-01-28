@@ -38,6 +38,9 @@ services:
       - SERVER_PORT=${WAS_LOCAL_PORT:-8081}
       - SERVER_SSL_ENABLED=false
       - JWT_SECRET_KEY=${JWT_SECRET_KEY}
+      # OpenVidu (로컬 개발용 - 옵션, .env 파일에서 설정)
+      - OPENVIDU_URL=${OPENVIDU_URL:-}
+      - OPENVIDU_SECRET=${OPENVIDU_SECRET:-}
     volumes:
       - ./logs:/app/logs
 
