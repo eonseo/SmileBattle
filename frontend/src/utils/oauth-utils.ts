@@ -1,4 +1,4 @@
-import axios from 'axios'
+import { api } from '../lib/axios'
 
 // OAuth 설정
 const OAUTH_CONFIG = {
@@ -19,15 +19,10 @@ const OAUTH_CONFIG = {
   },
 }
 
-// 랜덤 state 생성 (CSRF 방지)
-const generateRandomState = () => {
-  return Math.random().toString(36).substring(2, 15)
-}
-
 // OAuth 로그인 시작
 export const initiateOAuthLogin = (provider: 'KAKAO' | 'NAVER' | 'GOOGLE') => {
   const config = OAUTH_CONFIG[provider]
-  
+
   const params = new URLSearchParams({
     client_id: config.clientId,
     redirect_uri: config.redirectUri,
@@ -36,7 +31,7 @@ export const initiateOAuthLogin = (provider: 'KAKAO' | 'NAVER' | 'GOOGLE') => {
 
   // 각 플랫폼별 추가 파라미터
   if (provider === 'NAVER') {
-    params.append('state', generateRandomState())
+    params.append('state', 'E207')
   } else if (provider === 'GOOGLE') {
     params.append('scope', 'email profile')
   }
@@ -44,42 +39,18 @@ export const initiateOAuthLogin = (provider: 'KAKAO' | 'NAVER' | 'GOOGLE') => {
   window.location.href = `${config.authUrl}?${params.toString()}`
 }
 
-// OAuth 콜백 처리 타입
-export interface OAuthLoginRequest {
-  oauthProvider: 'KAKAO' | 'NAVER' | 'GOOGLE'
-  authorizationCode: string
-  redirectUri: string
-}
-
-export interface OAuthLoginResponse {
-  code: number
-  message: string
-  data?: {
-    accessToken: string
-    refreshToken: string
-    user: {
-      id: string
-      nickname: string
-      profileImageUrl: string
-    }
-  } | {
-    registerToken: string
-  }
-}
-
-// 백엔드 OAuth 로그인 API 호출
+// 백엔드 OAuth 로그인 API 호출 (POST /auth/login)
 export const oauthLogin = async (
-  request: OAuthLoginRequest
-): Promise<OAuthLoginResponse> => {
-  const response = await axios.post<OAuthLoginResponse>(
-    'http://localhost:8080/api/oauth/login',
-    request,
-    {
-      headers: {
-        'Content-Type': 'application/json',
-      },
-    }
-  )
+  oauthProvider: 'KAKAO' | 'NAVER' | 'GOOGLE',
+  authorizationCode: string,
+) => {
+  const redirectUri = OAUTH_CONFIG[oauthProvider].redirectUri
+
+  const response = await api.post('/auth/login', {
+    oauthProvider,
+    authorizationCode,
+    redirectUri,
+  })
 
   return response.data
 }
