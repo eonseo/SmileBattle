@@ -90,7 +90,7 @@ public class StompMessageService {
 		} else if (room.getRoomType() == RoomType.RANKED) {
 			List<RoomParticipant> participants = room.getRoomParticipants();
 			if (participants.size() == 2 && participants.stream().allMatch(RoomParticipant::isReady)) {
-				System.out.println("자동 시작");
+				log.info("{}번 방 자동 시작", roomId);
 
 				// 방 상태 변경(선공, 방 상태, 시작시간)
 				Collections.shuffle(participants);
@@ -425,7 +425,7 @@ public class StompMessageService {
 
 	public void sendSystemMessageToUser(UUID userId, Long roomId, StompMessageType messageType, String message,
 		Map<String, Object> data) {
-		System.out.println(userId);
+		log.info("send message to user: {}, message: {}", userId, message);
 		StompResponse response = StompResponse.builder()
 			.type(messageType)
 			.senderId(null)
