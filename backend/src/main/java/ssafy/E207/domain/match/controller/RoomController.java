@@ -1,5 +1,7 @@
 package ssafy.E207.domain.match.controller;
 
+import java.util.Map;
+
 import org.json.simple.JSONObject;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -9,6 +11,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
@@ -18,6 +21,7 @@ import io.openvidu.java.client.OpenViduJavaClientException;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import ssafy.E207.domain.match.dto.request.RoomCreateRequest;
+import ssafy.E207.domain.match.dto.request.RoomJoinByCodeRequest;
 import ssafy.E207.domain.match.dto.response.RoomCreateResponse;
 import ssafy.E207.domain.match.dto.request.RoomJoinRequest;
 import ssafy.E207.domain.match.dto.response.RoomJoinResponse;
@@ -42,31 +46,49 @@ public class RoomController {
 
 	// 방 리스트
 	@GetMapping("/api/room/list")
-	public ResponseEntity<ResTemplate<?>> getRoomList(
+	public ResTemplate<Page<RoomListResponse>> getRoomList(
 		@PageableDefault(size = 9, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable) {
 		Page<RoomListResponse> roomList = roomService.getRoomList(pageable);
-		return ResponseEntity.status(HttpStatus.OK)
-			.body(ResTemplate.success(HttpStatus.OK, "방 목록 조회 성공", roomList));
+		return ResTemplate.success(HttpStatus.OK, "방 목록 조회 성공", roomList);
 	}
 
 	// 방 개설
 	@PostMapping("/api/room/create")
-	public ResponseEntity<ResTemplate<?>> createRoom(@AuthenticationPrincipal UserPrincipal principal, @RequestBody RoomCreateRequest roomCreateRequest) throws
+	public ResTemplate<RoomCreateResponse> createRoom(@AuthenticationPrincipal UserPrincipal principal,
+		@RequestBody RoomCreateRequest roomCreateRequest) throws
 		OpenViduJavaClientException,
 		OpenViduHttpException {
 		RoomCreateResponse response = roomService.createRoom(principal.getUserId(), roomCreateRequest);
-		return ResponseEntity.status(HttpStatus.OK)
-			.body(ResTemplate.success(HttpStatus.OK, "방 개설 성공", response));
+		return ResTemplate.success(HttpStatus.OK, "방 개설 성공", response);
 	}
-
 
 	@PostMapping("/api/room/join")
-	public ResponseEntity<?> joinRoom(@AuthenticationPrincipal UserPrincipal principal, @RequestBody RoomJoinRequest roomJoinRequest) throws
+	public ResTemplate<?> joinRoom(@AuthenticationPrincipal UserPrincipal principal,
+		@RequestBody RoomJoinRequest roomJoinRequest) throws
 		OpenViduJavaClientException,
 		OpenViduHttpException {
-		RoomJoinResponse response = roomService.joinRoom(principal.getUserId(), roomJoinRequest);
-		return ResponseEntity.status(HttpStatus.OK)
-			.body(ResTemplate.success(HttpStatus.OK, "방 참여 성공", response));
+		try {
+			RoomJoinResponse response = roomService.joinRoom(principal.getUserId(), roomJoinRequest);
+			return ResTemplate.success(HttpStatus.OK, "방 참여 성공", response);
+		} catch (Exception e) {
+			return ResTemplate.error(HttpStatus.BAD_REQUEST, e.getMessage());
+		}
 	}
 
+	@PostMapping("/api/room/join-by-code")
+	public ResTemplate<?> joinRoom(@AuthenticationPrincipal UserPrincipal principal,
+		@RequestBody RoomJoinByCodeRequest request) {
+		try {
+			RoomJoinResponse response = roomService.joinRoomByCode(principal.getUserId(), request);
+			return ResTemplate.success(HttpStatus.OK, "초대코드로 방 참여 성공", response);
+		} catch (Exception e) {
+			return ResTemplate.error(HttpStatus.BAD_REQUEST, e.getMessage());
+		}
+	}
+
+	@GetMapping("/api/room/{roomId}/code")
+	public ResTemplate<?> getRoomCode(@AuthenticationPrincipal UserPrincipal principal, @PathVariable Long roomId) {
+		String roomCode = roomService.verifyAndRetrieveRoomCode(principal.getUserId(), roomId);
+		return ResTemplate.success(HttpStatus.OK, "방 코드 조회 성공", Map.of("roomCode", roomCode));
+	}
 }

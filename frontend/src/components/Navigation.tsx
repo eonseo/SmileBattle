@@ -2,10 +2,47 @@
 import { Link } from "react-router-dom"
 import { useModalRouter } from "../hooks/useModalRouter"
 import { userStore } from "../stores/userStore"
+import { useEffect, useRef, useState } from "react"
+import { api } from "../lib/axios"
 
 function Navigation() {
     const { openModal } = useModalRouter()
-    const { accessToken } = userStore()
+    const { nickname, accessToken, logout } = userStore()
+    const [showProfileMenu, setShowProfileMenu] = useState(false)
+    const menuRef = useRef<HTMLDivElement>(null)
+
+    // 외부 클릭 감지
+    useEffect(() => {
+        const handleClickOutside = (event: MouseEvent) => {
+            if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
+                setShowProfileMenu(false)
+            }
+        }
+
+        if (showProfileMenu) {
+            document.addEventListener('mousedown', handleClickOutside)
+        }
+
+        return () => {
+            document.removeEventListener('mousedown', handleClickOutside)
+        }
+    }, [showProfileMenu])
+
+    const handleProfileEdit = () => {
+        setShowProfileMenu(false)
+        openModal('profile-page')
+    }
+
+    const handleLogout = async () => {
+        setShowProfileMenu(false)
+        try {
+            await api.post('/auth/logout')
+        } catch (error) {
+            console.error('로그아웃 API 실패:', error)
+        }
+        // API 성공/실패 관계없이 프론트엔드 로그아웃 처리
+        logout()
+    }
 
     return (
         <nav className="bg-black border-b border-gray-800">
@@ -25,13 +62,21 @@ function Navigation() {
                         <div className="flex gap-6">
                             <Link 
                                 to='/' 
-                                className="text-white font-medium hover:text-[#ff6b6b] transition-colors"
+                                className={` font-medium transition-colors ${
+                                    location.pathname === '/' 
+                                        ? 'text-white'  // active 상태 - 빨간색
+                                        : 'text-gray-400 hover:text-white'  // 비활성 상태
+                                }`}
                             >
                                 Random
                             </Link>
                             <Link 
                                 to='/room' 
-                                className="text-gray-400 font-medium hover:text-white transition-colors"
+                                className={` font-medium transition-colors ${
+                                    location.pathname === '/room' 
+                                        ? 'text-white'  // active 상태 - 빨간색
+                                        : 'text-gray-400 hover:text-white'  // 비활성 상태
+                                }`}
                             >
                                 Room
                             </Link>
@@ -40,11 +85,60 @@ function Navigation() {
 
                     {/* 오른쪽 - 로그인/프로필 */}
                     {accessToken ? (
-                        <button className="w-10 h-10 bg-gray-700 rounded-full flex items-center justify-center">
-                            <svg className="w-6 h-6 text-white" fill="currentColor" viewBox="0 0 20 20">
-                                <path fillRule="evenodd" d="M10 9a3 3 0 100-6 3 3 0 000 6zm-7 9a7 7 0 1114 0H3z" clipRule="evenodd" />
-                            </svg>
-                        </button>
+                        <div className="relative" ref={menuRef}>
+                            <button
+                                className="w-10 h-10 bg-gray-700 rounded-full flex items-center justify-center hover:bg-gray-600 transition-colors"
+                                onClick={() => setShowProfileMenu(!showProfileMenu)}
+                            >
+                                <svg className="w-6 h-6 text-white" fill="currentColor" viewBox="0 0 20 20">
+                                    <path fillRule="evenodd" d="M10 9a3 3 0 100-6 3 3 0 000 6zm-7 9a7 7 0 1114 0H3z" clipRule="evenodd" />
+                                </svg>
+                            </button>
+
+                            {/* 드롭다운 메뉴 */}
+                            {showProfileMenu && (
+                                <div className="absolute right-0 mt-2 w-48 bg-black border border-white rounded-xl shadow-lg overflow-hidden z-50">
+                                    {/* 프로필 이미지 */}
+                                    <div className="flex justify-center pt-5 pb-3">
+                                        <div className="w-16 h-16 bg-gray-700 rounded-full flex items-center justify-center">
+                                            <svg className="w-9 h-9 text-white" fill="currentColor" viewBox="0 0 20 20">
+                                                <path fillRule="evenodd" d="M10 9a3 3 0 100-6 3 3 0 000 6zm-7 9a7 7 0 1114 0H3z" clipRule="evenodd" />
+                                            </svg>
+                                        </div>
+                                    </div>
+
+                                    {/* 닉네임 */}
+                                    <div className="text-center pb-4">
+                                        <p className="text-white text-sm font-medium">{nickname}</p>
+                                    </div>
+
+                                    {/* 구분선 */}
+                                    <div className="border-t border-white"></div>
+
+                                    {/* 메뉴 버튼들 */}
+                                    <div className="py-2">
+                                        <button
+                                            onClick={handleProfileEdit}
+                                            className="w-full px-4 py-2.5 text-center text-white text-sm hover:bg-white/5 transition-colors flex items-center justify-center gap-2"
+                                        >
+                                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+                                            </svg>
+                                            프로필 수정
+                                        </button>
+                                        <button
+                                            onClick={handleLogout}
+                                            className="w-full px-4 py-2.5 text-center text-white text-sm hover:bg-white/5 transition-colors flex items-center justify-center gap-2"
+                                        >
+                                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
+                                            </svg>
+                                            로그아웃
+                                        </button>
+                                    </div>
+                                </div>
+                            )}
+                        </div>
                     ) : (
                         <button
                             onClick={() => openModal('login')}

@@ -1,9 +1,25 @@
 import { userStore } from "../../stores/userStore"
 import { useModalRouter } from "../../hooks/useModalRouter"
+import { initiateOAuthLogin } from "../../utils/oauth-utils" 
 
 function Login() {
-  const { accessToken, kakaoLogin } = userStore()
-  const { openModal, closeModal } = useModalRouter()
+  const { accessToken } = userStore()
+  const { closeModal } = useModalRouter()
+
+  const handleKakaoLogin = () => {
+    closeModal()
+    initiateOAuthLogin('KAKAO')
+  }
+
+  const handleNaverLogin = () => {
+    closeModal()
+    initiateOAuthLogin('NAVER')
+  }
+
+  const handleGoogleLogin = () => {
+    closeModal()
+    initiateOAuthLogin('GOOGLE')
+  }
 
   return (
     <div className="fixed inset-0 bg-black/60 flex items-center justify-center">
@@ -31,10 +47,7 @@ function Login() {
         {/* 로그인 버튼들 */}
         <div className="w-full px-4 space-y-3 mb-8">
           <button
-            onClick={() => {
-              kakaoLogin()
-              closeModal()
-            }}
+            onClick={handleKakaoLogin}
             className="w-full bg-[#fee500] hover:bg-[#fdd835] py-3 rounded-xl flex items-center justify-center gap-2 transition-colors"
           >
             <div className="w-5 h-5 bg-black/20 rounded"></div>
@@ -44,7 +57,7 @@ function Login() {
           </button>
 
           <button
-            onClick={() => openModal('signup-nickname')}
+            onClick={handleNaverLogin}
             className="w-full bg-[#03c75a] hover:bg-[#02b350] py-3 rounded-xl flex items-center justify-center gap-2 transition-colors"
           >
             <div className="w-5 h-5 bg-white/20 rounded"></div>
@@ -54,7 +67,7 @@ function Login() {
           </button>
 
           <button
-            onClick={() => {}}
+            onClick={handleGoogleLogin}
             className="w-full bg-white hover:bg-gray-100 py-3 rounded-xl flex items-center justify-center gap-2 transition-colors"
           >
             <div className="w-5 h-5 bg-gray-300 rounded-full"></div>

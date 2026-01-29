@@ -1,0 +1,83 @@
+# ============================================
+# 로컬 개발 환경 설정
+# ============================================
+# 사용법: docker-compose -f docker-compose.yml -f docker-compose.local.yml up -d --build
+#
+# 특징:
+# - 모든 서비스가 Docker에서 실행
+# - WAS 1개만 실행 (Blue-Green 불필요)
+# - 포트 직접 노출로 빠른 테스트 가능
+# - .env에서 포트 변경 가능 (MYSQL_LOCAL_PORT, REDIS_LOCAL_PORT, WAS_LOCAL_PORT)
+
+services:
+  mysql:
+    container_name: mysql-local
+    ports:
+      - "${MYSQL_LOCAL_PORT:-3307}:3306"  # 기본값 3307, .env에서 변경 가능
+
+  redis:
+    container_name: redis-local
+    ports:
+      - "${REDIS_LOCAL_PORT:-6380}:6379"  # 기본값 6380, .env에서 변경 가능
+
+  minio:
+    container_name: minio-local
+    ports:
+      - "9000:9000"  # MinIO API
+      - "9001:9001"  # MinIO Console
+
+  # 로컬에서는 블루 하나만 사용 (필요한 부분만 오버라이드)
+  was-blue:
+    image: was-local:latest
+    container_name: was-local
+    ports:
+      - "${WAS_LOCAL_PORT:-8081}:${WAS_LOCAL_PORT:-8081}"  # 기본값 8081, .env에서 변경 가능
+    environment:
+      - SPRING_PROFILES_ACTIVE=local
+      - JAVA_OPTS=-Xms256m -Xmx512m
+      - SERVER_PORT=${WAS_LOCAL_PORT:-8081}
+      - SERVER_SSL_ENABLED=false
+      - JWT_SECRET_KEY=${JWT_SECRET_KEY}
+
+      # DB (Docker MySQL 컨테이너로 접속: 서비스명 mysql, 컨테이너 포트 3306)
+      - MYSQL_HOST=mysql
+      - MYSQL_PORT=3306
+      - MYSQL_DATABASE=${MYSQL_DATABASE}
+      - MYSQL_USER=${MYSQL_USER}
+      - MYSQL_PASSWORD=${MYSQL_PASSWORD}
+
+      # Redis (Docker Redis 컨테이너로 접속)
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+
+      # MinIO (Docker MinIO 컨테이너로 접속)
+      - MINIO_ENDPOINT=http://minio:9000
+      - MINIO_ACCESS_KEY=${MINIO_ROOT_USER}
+      - MINIO_SECRET_KEY=${MINIO_ROOT_PASSWORD}
+
+      # OAuth
+      - KAKAO_REST_API_KEY=${KAKAO_REST_API_KEY}
+      - KAKAO_REDIRECT_URL=${KAKAO_REDIRECT_URL}
+      - KAKAO_CLIENT_SECRET=${KAKAO_CLIENT_SECRET}
+      - NAVER_REST_API_KEY=${NAVER_REST_API_KEY}
+      - NAVER_REDIRECT_URL=${NAVER_REDIRECT_URL}
+      - NAVER_CLIENT_SECRET=${NAVER_CLIENT_SECRET}
+      - GOOGLE_REST_API_KEY=${GOOGLE_REST_API_KEY}
+      - GOOGLE_REDIRECT_URL=${GOOGLE_REDIRECT_URL}
+      - GOOGLE_CLIENT_SECRET=${GOOGLE_CLIENT_SECRET}
+
+      # OpenVidu (로컬 개발용 - 옵션, .env 파일에서 설정)
+      - OPENVIDU_URL=${OPENVIDU_URL:-}
+      - OPENVIDU_SECRET=${OPENVIDU_SECRET:-}
+    volumes:
+      - ./logs:/app/logs
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  # 로컬에서는 그린 비활성화
+  was-green:
+    profiles:
+      - donotstart

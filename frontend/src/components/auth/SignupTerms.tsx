@@ -1,5 +1,8 @@
 import { useEffect, useState } from 'react'
+import axios from 'axios'
+import { api } from '../../lib/axios'
 import { signupStore } from '../../stores/signupStore'
+import { userStore } from '../../stores/userStore'
 import { useModalRouter } from '../../hooks/useModalRouter'
 
 function SignupTerms() {
@@ -7,9 +10,10 @@ function SignupTerms() {
         isNicknameComplete,
         isProfileComplete,
         nickname,
-        profileImage,
+        profileImageObjectKey,
         reset
     } = signupStore()
+    const { setLoginData } = userStore()
     const { openModal, closeModal } = useModalRouter()
 
     const [allAgreed, setAllAgreed] = useState(false)
@@ -42,34 +46,120 @@ function SignupTerms() {
         setAllAgreed(termsAgreed && privacyAgreed && marketingAgreed)
     }, [termsAgreed, privacyAgreed, marketingAgreed])
 
+    // MinIO에 업로드된 이미지 삭제
+    const deleteUploadedImage = async () => {
+        if (!profileImageObjectKey) return
+
+        const registerToken = sessionStorage.getItem('registerToken')
+        if (!registerToken) return
+
+        try {
+            await api.post('/user/delete/profileImage', {
+                objectKey: profileImageObjectKey,
+                registerToken
+            })
+            console.log('업로드된 이미지 삭제 완료')
+        } catch (error) {
+            console.error('이미지 삭제 실패:', error)
+        }
+    }
+
+    const handleClose = async () => {
+        // MinIO에 업로드된 이미지가 있으면 삭제
+        await deleteUploadedImage()
+
+        // 회원가입 상태 초기화
+        reset()
+        sessionStorage.removeItem('registerToken')
+        closeModal()
+    }
+
     const handleSubmit = async () => {
         if (!allRequiredAgreed) return
 
         setIsSubmitting(true)
 
-        const formData = new FormData()
-        formData.append('nickname', nickname)
-        if (profileImage) {
-            formData.append('profileImage', profileImage)
+        const registerToken = sessionStorage.getItem('registerToken')
+        if (!registerToken) {
+            alert('회원가입 정보가 만료되었습니다. 다시 로그인해주세요.')
+            closeModal()
+            return
         }
-        formData.append('termsAgreed', 'true')
-        formData.append('privacyAgreed', 'true')
-        formData.append('marketingAgreed', marketingAgreed.toString())
 
         try {
-            // const response = await fetch('/api/signup/complete', {
-            //     method: 'POST',
-            //     body: formData,
-            // })
+            let confirmedProfileImageUrl: string | null = null
 
-            // if (response.ok) {
-            //     openModal('signup-success')
-            //     setTimeout(() => {
-            //         reset()
-            //     }, 100)
-            // }
+            // 이미지가 있으면 먼저 confirm API 호출
+            if (profileImageObjectKey) {
+                try {
+                    const confirmResponse = await api.post('/user/confirm/profileImage', {
+                        objectKey: profileImageObjectKey,
+                        registerToken
+                    })
+                    confirmedProfileImageUrl = confirmResponse.data.data.profileImageUrl
+                    console.log('이미지 confirm 성공:', confirmedProfileImageUrl)
+                } catch (error) {
+                    console.error('이미지 confirm 실패:', error)
+                    alert('이미지 저장에 실패했습니다. 다시 시도해주세요.')
+                    setIsSubmitting(false)
+                    return
+                }
+            }
+
+            console.log('회원가입 요청 데이터:', {
+                registerToken,
+                nickname,
+                profileImage: confirmedProfileImageUrl,
+                isMarketing: marketingAgreed
+            })
+
+            const response = await api.post('/auth/regist', {
+                registerToken,
+                nickname,
+                profileImage: confirmedProfileImageUrl,
+                isMarketing: marketingAgreed
+            })
+
+            console.log('회원가입 응답:', response.data)
+
+            // 응답 구조에 따라 데이터 추출
+            const data = response.data.data || response.data
+            const accessToken = data.accessToken
+            const refreshToken = data.refreshToken
+            const user = data.user
+
+            // 로그인 데이터 저장 (회원가입 시에는 fetchUserData 호출하지 않음 - 마케팅 동의 값 덮어쓰기 방지)
+            setLoginData({
+                accessToken,
+                refreshToken,
+                nickname: user?.nickname || nickname,
+                profileImageUrl: user?.profileImageUrl || '',
+                isMarketing: marketingAgreed
+            })
+
+            // registerToken 제거
+            sessionStorage.removeItem('registerToken')
+
+            // 성공 모달 표시 후 store 초기화
             openModal('signup-success')
+            setTimeout(() => {
+                reset()
+            }, 100)
         } catch (error) {
+            if (axios.isAxiosError(error)) {
+                const status = error.response?.status
+                if (status === 401) {
+                    alert('인증이 만료되었습니다. 다시 로그인해주세요.')
+                    sessionStorage.removeItem('registerToken')
+                    closeModal()
+                } else if (status === 400) {
+                    alert('잘못된 요청입니다.')
+                } else {
+                    alert('회원가입에 실패했습니다. 다시 시도해주세요.')
+                }
+            } else {
+                alert('회원가입에 실패했습니다.')
+            }
             console.error('회원가입 실패:', error)
         } finally {
             setIsSubmitting(false)
@@ -84,7 +174,7 @@ function SignupTerms() {
 
                 <button
                     className="absolute top-6 right-6 text-white text-2xl"
-                    onClick={closeModal}
+                    onClick={handleClose}
                 >
                     ✕
                 </button>

@@ -115,7 +115,10 @@ instance/
 ######################
 node_modules/
 bower_components/
-logs/
+# logs/ 폴더 내 로그 파일만 무시 (.gitkeep 제외)
+logs/**/*.log
+logs/**/*.log.*
+!logs/**/.gitkeep
 **/*.backup.*
 **/*.back.*
 .DS_*

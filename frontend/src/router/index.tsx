@@ -4,6 +4,7 @@ import Random from '../pages/Random';
 import Room from '../pages/Room';
 import NotFound from '../pages/NotFound';
 import MainLayout from '../components/layouts/MainLayout';
+import OAuthCallback from '../pages/oauth/OAuthCallback';
 
 export const router = createBrowserRouter([
   {
@@ -20,9 +21,17 @@ export const router = createBrowserRouter([
       },
     ],
   },
+  // OAuth 콜백 라우트 (Layout 없이)
+  {
+    path: '/oauth2/callback/kakao',
+    element: <OAuthCallback provider="KAKAO" />,
+  },
+  {
+    path: '/oauth2/callback/naver',
+    element: <OAuthCallback provider="NAVER" />,
+  },
+  {
+    path: '/oauth2/callback/google',
+    element: <OAuthCallback provider="GOOGLE" />,
+  },
 ]);
-
-export const pageRoutes = [
-  { path: '/', element: <Random /> },
-  { path: '/room', element: <Room /> },
-]

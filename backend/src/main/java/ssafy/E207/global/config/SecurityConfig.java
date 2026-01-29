@@ -58,6 +58,9 @@ public class SecurityConfig {
 								"/auth/refresh",
 								"/oauth2/**",
 								"/user/check/nickname",
+								"/user/upload/profileImage",  // 회원가입 시 registerToken으로 접근
+								"/user/confirm/profileImage", // 회원가입 시 registerToken으로 접근
+								"/user/delete/profileImage",  // 회원가입 시 registerToken으로 접근
 								"/user",
 								"/error",
 								"/connect/**",  // 웹소켓 프로토콜은 StompJwtInterceptor에서 jwt 토큰 검사

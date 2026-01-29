@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.util.UriComponentsBuilder;
 import ssafy.E207.domain.auth.dto.request.OAuthLoginRequest;
 import ssafy.E207.domain.auth.dto.response.AuthTokenResponse;
+import ssafy.E207.domain.auth.dto.response.LoginResponse;
 import ssafy.E207.domain.auth.exception.NeedRegistrationException;
 import ssafy.E207.domain.auth.exception.SocialAuthException;
 import ssafy.E207.domain.auth.service.AuthService;
@@ -113,13 +114,13 @@ public class OAuth2Controller {
         String target = (redirect == null || redirect.isBlank()) ? "/auth-test.html" : redirect;
 
         try {
-            AuthTokenResponse tokens = authService.login(request);
+            LoginResponse data = authService.login(request);
 
-            ResponseCookie refreshCookie = jwtCookieProvider.createRefreshTokenCookie(tokens.refreshToken());
+            ResponseCookie refreshCookie = jwtCookieProvider.createRefreshTokenCookie(data.refreshToken());
             response.addHeader(SET_COOKIE, jwtCookieProvider.asHeader(refreshCookie));
 
             String targetUrl = UriComponentsBuilder.fromUriString(target)
-                    .queryParam("accessToken", tokens.accessToken())
+                    .queryParam("accessToken", data.accessToken())
                     .build(true)
                     .toUriString();
 
