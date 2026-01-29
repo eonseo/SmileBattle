@@ -81,7 +81,7 @@ public class StompMessageService {
 		sendSystemMessageToRoom(roomId,
 			StompMessageType.RESPONSE_READY_CHANGE,
 			sender.getNickname() + "님이 " + (isReady ? "준비되었습니다." : "준비를 취소했습니다."),
-			Map.of("isReady", isReady));
+			Map.of("userId", sender.getId(), "isReady", isReady));
 
 		// 방 종류에 따라 자동시작 처리
 		Room room = roomRepository.findById(roomId).orElseThrow();
@@ -104,9 +104,11 @@ public class StompMessageService {
 					StompMessageType.RESPONSE_BATTLE_START,
 					"게임이 시작되었습니다.",
 					Map.of(
-						"attacker", firstAttacker.getId(),
-						"limitTime", 30,
-						"scores", Map.of(participants.get(0).getUser().getId(),
+						"attackerId", firstAttacker.getId(),
+						// "limitTime", 30
+						"currentTurn", room.getTurnCount(),
+						"currentRound", room.getRoundCount(),
+						"currentScores", Map.of(participants.get(0).getUser().getId(),
 							0,
 							participants.get(1).getUser().getId(),
 							0)
@@ -158,9 +160,11 @@ public class StompMessageService {
 					StompMessageType.RESPONSE_BATTLE_START,
 					"게임이 시작되었습니다.",
 					Map.of(
-						"attacker", firstAttacker.getId(),
-						"limitTime", 30,
-						"scores", Map.of(participants.get(0).getUser().getId(),
+						"attackerId", firstAttacker.getId(),
+						//"limitTime", 30,
+						"currentTurn", room.getTurnCount(),
+						"currentRound", room.getRoundCount(),
+						"currentScores", Map.of(participants.get(0).getUser().getId(),
 							0,
 							participants.get(1).getUser().getId(),
 							0)
@@ -217,7 +221,11 @@ public class StompMessageService {
 				StompMessageType.RESPONSE_TURN_SWAP,
 				"공격자는 " + nextAttacker.getNickname() + "님입니다!",
 				Map.of(
-					"attacker", nextAttacker.getId()
+					"attackerId", nextAttacker.getId(),
+					"currentTurn", room.getTurnCount(),
+					"currentRound", room.getRoundCount(),
+					"currentScores", Map.of(participants.get(0).getUser().getId(), participants.get(0).getWinCount(),
+						participants.get(1).getUser().getId(), participants.get(1).getWinCount())
 				)
 			);
 		}
@@ -241,7 +249,10 @@ public class StompMessageService {
 						"경기 종료! 무승부입니다.",
 						Map.of(
 							"winnerId", "",
-							"finalScores", Map.of(participants.get(0).getUser().getId(), participants.get(0).getWinCount(),
+							"finalTurn", room.getTurnCount(),
+							"finalRound", room.getRoundCount(),
+							"finalScores",
+							Map.of(participants.get(0).getUser().getId(), participants.get(0).getWinCount(),
 								participants.get(1).getUser().getId(), participants.get(1).getWinCount())
 						)
 					);
@@ -252,7 +263,10 @@ public class StompMessageService {
 						"경기 종료! 승자가 결정되었습니다.",
 						Map.of(
 							"winnerId", winnerId.toString(),
-							"finalScores", Map.of(participants.get(0).getUser().getId(), participants.get(0).getWinCount(),
+							"finalTurn", room.getTurnCount(),
+							"finalRound", room.getRoundCount(),
+							"finalScores",
+							Map.of(participants.get(0).getUser().getId(), participants.get(0).getWinCount(),
 								participants.get(1).getUser().getId(), participants.get(1).getWinCount())
 						)
 					);
@@ -272,7 +286,12 @@ public class StompMessageService {
 					StompMessageType.RESPONSE_ROUND_END,
 					"무승부입니다. 새로운 공격자는 " + firstAttacker.getNickname() + "님입니다!",
 					Map.of(
-						"attacker", firstAttacker.getId()
+						"attackerId", firstAttacker.getId(),
+						"currentTurn", room.getTurnCount(),
+						"currentRound", room.getRoundCount(),
+						"currentScores",
+						Map.of(participants.get(0).getUser().getId(), participants.get(0).getWinCount(),
+							participants.get(1).getUser().getId(), participants.get(1).getWinCount())
 					)
 				);
 				return;
@@ -320,6 +339,8 @@ public class StompMessageService {
 				StompMessageType.RESPONSE_BATTLE_END,
 				"경기 종료! " + attacker.getNickname() + "님이 최종 승리하였습니다.",
 				Map.of(
+					"finalTurn", room.getTurnCount(),
+					"finalRound", room.getRoundCount(),
 					"winnerId", attackerId,
 					"finalScores", Map.of(participants.get(0).getUser().getId(), participants.get(0).getWinCount(),
 						participants.get(1).getUser().getId(), participants.get(1).getWinCount())
@@ -334,23 +355,27 @@ public class StompMessageService {
 			RoomParticipant p2 = participants.get(1);
 
 			UUID winnerId = getWinnerId(p1, p2);
-			if(winnerId != null){
+			if (winnerId != null) {
 				userBattleService.recordBattleResult(room, winnerId);
 				sendSystemMessageToRoom(roomId,
 					StompMessageType.RESPONSE_BATTLE_END,
 					"경기 종료! 승자가 결정되었습니다.",
 					Map.of(
+						"finalTurn", room.getTurnCount(),
+						"finalRound", room.getRoundCount(),
 						"winnerId", winnerId.toString(),
 						"finalScores", Map.of(participants.get(0).getUser().getId(), participants.get(0).getWinCount(),
 							participants.get(1).getUser().getId(), participants.get(1).getWinCount())
 					)
 				);
 				// 3라운드가 끝났는데 무승부인 경우
-			}else{
+			} else {
 				sendSystemMessageToRoom(roomId,
 					StompMessageType.RESPONSE_BATTLE_END,
 					"경기 종료! 무승부입니다.",
 					Map.of(
+						"finalTurn", room.getTurnCount(),
+						"finalRound", room.getRoundCount(),
 						"winnerId", "",
 						"finalScores", Map.of(participants.get(0).getUser().getId(), participants.get(0).getWinCount(),
 							participants.get(1).getUser().getId(), participants.get(1).getWinCount())
@@ -373,7 +398,11 @@ public class StompMessageService {
 				StompMessageType.RESPONSE_ROUND_END,
 				"수비자가 웃었습니다. 라운드가 새로 시작됩니다. 새로운 공격자는 " + firstAttacker.getNickname() + "님입니다!",
 				Map.of(
-					"attacker", firstAttacker.getId()
+					"attackerId", firstAttacker.getId(),
+					"currentTurn", room.getTurnCount(),
+					"currentRound", room.getRoundCount(),
+					"currentScores", Map.of(participants.get(0).getUser().getId(), participants.get(0).getWinCount(),
+						participants.get(1).getUser().getId(), participants.get(1).getWinCount())
 				)
 			);
 		}
@@ -404,6 +433,8 @@ public class StompMessageService {
 			StompMessageType.RESPONSE_BATTLE_END,
 			"경기 종료! " + sender.getNickname() + "님이 기권하셨습니다.",
 			Map.of(
+				"finalTurn", room.getTurnCount(),
+				"finalRound", room.getRoundCount(),
 				"winnerId", winner.getId(),
 				"finalScores", Map.of(participants.get(0).getUser().getId(), participants.get(0).getWinCount(),
 					participants.get(1).getUser().getId(), participants.get(1).getWinCount())
