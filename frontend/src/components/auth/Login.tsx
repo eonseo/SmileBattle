@@ -1,6 +1,6 @@
 import { userStore } from "../../stores/userStore"
 import { useModalRouter } from "../../hooks/useModalRouter"
-import { initiateOAuthLogin } from "../../utils/oauth-utils"
+import { initiateOAuthLogin } from "../../utils/oauth-utils" 
 
 function Login() {
   const { accessToken } = userStore()
@@ -57,7 +57,8 @@ function Login() {
           </button>
 
           <button
-            onClick={() => openModal('signup-nickname')}
+            // onClick={() => openModal('signup-nickname')}
+            onClick={handleNaverLogin}
             className="w-full bg-[#03c75a] hover:bg-[#02b350] py-3 rounded-xl flex items-center justify-center gap-2 transition-colors"
           >
             <div className="w-5 h-5 bg-white/20 rounded"></div>
