@@ -1,39 +1,75 @@
 # ============================================
-# 개발 서버 환경 설정
+# 개발 서버 환경 설정 (ADR #003 적용)
 # ============================================
-# 사용법: docker-compose -f docker-compose.yml -f docker-compose.dev.yml up -d
+# 사용법: docker-compose -f docker-compose.dev.yml up -d --build
+#
+# ⚠️ 주의: 인프라(MySQL, Redis, MinIO)는 infra 스택에서 별도 관리
+#         이 파일은 WAS(Blue/Green)만 포함합니다.
+#
+# 사전 조건:
+#   1. infra/docker-compose.db.yml 실행 완료
+#   2. infra-net 네트워크가 존재해야 함
 #
 # 특징:
-# - 모든 서비스가 Docker 안에서 실행
 # - 팀 공유 개발 서버용 (QA, 통합 테스트)
 # - Blue/Green 둘 다 실행 (배포 테스트 가능)
 # - Nginx 리버스 프록시 사용
 
 services:
-  mysql:
-    environment:
-      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
-      MYSQL_DATABASE: ${MYSQL_DATABASE}
-      MYSQL_USER: ${MYSQL_USER}
-      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
-    # 개발 서버 내부에서만 접근 (포트 노출 안함)
-
-  redis:
-    command: redis-server --appendonly yes --maxmemory 256mb --maxmemory-policy allkeys-lru
-
-  minio:
-    environment:
-      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
-      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
-    ports:
-      - "9001:9001"  # Console만 노출 (디버깅용)
-
+  # ===========================================================================
+  # WAS Blue (배포 대상)
+  # ===========================================================================
   was-blue:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: dev-was-app:blue
+    container_name: dev-was-blue
+    restart: always
+    expose:
+      - "8081"
     environment:
-      - SPRING_PROFILES_ACTIVE=${SPRING_PROFILES_ACTIVE}
+      - SPRING_PROFILES_ACTIVE=${SPRING_PROFILES_ACTIVE:-dev}
       - JAVA_OPTS=-Xms512m -Xmx1024m
       - LOG_LEVEL=DEBUG
       - JWT_SECRET_KEY=${JWT_SECRET_KEY}
+      - SERVER_PORT=8081
+
+      # DB (infra 스택의 MySQL 참조)
+      - MYSQL_HOST=mysql
+      - MYSQL_PORT=3306
+      - MYSQL_DATABASE=${MYSQL_DATABASE}
+      - MYSQL_USER=${MYSQL_USER}
+      - MYSQL_PASSWORD=${MYSQL_PASSWORD}
+
+      # Redis (infra 스택의 Redis 참조)
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+
+      # MinIO (infra 스택의 MinIO 참조)
+      - MINIO_ENDPOINT=http://minio:9000
+      - MINIO_ACCESS_KEY=${MINIO_ROOT_USER}
+      - MINIO_SECRET_KEY=${MINIO_ROOT_PASSWORD}
+
+      # OAuth
+      - KAKAO_REST_API_KEY=${KAKAO_REST_API_KEY}
+      - KAKAO_REDIRECT_URL=${KAKAO_REDIRECT_URL}
+      - KAKAO_CLIENT_SECRET=${KAKAO_CLIENT_SECRET}
+      - NAVER_REST_API_KEY=${NAVER_REST_API_KEY}
+      - NAVER_REDIRECT_URL=${NAVER_REDIRECT_URL}
+      - NAVER_CLIENT_SECRET=${NAVER_CLIENT_SECRET}
+      - GOOGLE_REST_API_KEY=${GOOGLE_REST_API_KEY}
+      - GOOGLE_REDIRECT_URL=${GOOGLE_REDIRECT_URL}
+      - GOOGLE_CLIENT_SECRET=${GOOGLE_CLIENT_SECRET}
+
+      # OpenVidu
+      - OPENVIDU_URL=${OPENVIDU_URL:-}
+      - OPENVIDU_SECRET=${OPENVIDU_SECRET:-}
+    networks:
+      - infra-net
+      - app-network
+    volumes:
+      - ./logs:/app/logs
     deploy:
       resources:
         limits:
@@ -42,13 +78,67 @@ services:
         reservations:
           cpus: '0.5'
           memory: 512M
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8081/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 40s
 
+  # ===========================================================================
+  # WAS Green (배포 대상)
+  # ===========================================================================
   was-green:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: dev-was-app:green
+    container_name: dev-was-green
+    restart: always
+    expose:
+      - "8082"
     environment:
-      - SPRING_PROFILES_ACTIVE=${SPRING_PROFILES_ACTIVE}
+      - SPRING_PROFILES_ACTIVE=${SPRING_PROFILES_ACTIVE:-dev}
       - JAVA_OPTS=-Xms512m -Xmx1024m
       - LOG_LEVEL=DEBUG
       - JWT_SECRET_KEY=${JWT_SECRET_KEY}
+      - SERVER_PORT=8082
+
+      # DB (infra 스택의 MySQL 참조)
+      - MYSQL_HOST=mysql
+      - MYSQL_PORT=3306
+      - MYSQL_DATABASE=${MYSQL_DATABASE}
+      - MYSQL_USER=${MYSQL_USER}
+      - MYSQL_PASSWORD=${MYSQL_PASSWORD}
+
+      # Redis (infra 스택의 Redis 참조)
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+
+      # MinIO (infra 스택의 MinIO 참조)
+      - MINIO_ENDPOINT=http://minio:9000
+      - MINIO_ACCESS_KEY=${MINIO_ROOT_USER}
+      - MINIO_SECRET_KEY=${MINIO_ROOT_PASSWORD}
+
+      # OAuth
+      - KAKAO_REST_API_KEY=${KAKAO_REST_API_KEY}
+      - KAKAO_REDIRECT_URL=${KAKAO_REDIRECT_URL}
+      - KAKAO_CLIENT_SECRET=${KAKAO_CLIENT_SECRET}
+      - NAVER_REST_API_KEY=${NAVER_REST_API_KEY}
+      - NAVER_REDIRECT_URL=${NAVER_REDIRECT_URL}
+      - NAVER_CLIENT_SECRET=${NAVER_CLIENT_SECRET}
+      - GOOGLE_REST_API_KEY=${GOOGLE_REST_API_KEY}
+      - GOOGLE_REDIRECT_URL=${GOOGLE_REDIRECT_URL}
+      - GOOGLE_CLIENT_SECRET=${GOOGLE_CLIENT_SECRET}
+
+      # OpenVidu
+      - OPENVIDU_URL=${OPENVIDU_URL:-}
+      - OPENVIDU_SECRET=${OPENVIDU_SECRET:-}
+    networks:
+      - infra-net
+      - app-network
+    volumes:
+      - ./logs:/app/logs
     deploy:
       resources:
         limits:
@@ -57,8 +147,16 @@ services:
         reservations:
           cpus: '0.5'
           memory: 512M
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8082/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 40s
 
-  # 개발 환경 전용: Nginx 리버스 프록시
+  # ===========================================================================
+  # Nginx 리버스 프록시
+  # ===========================================================================
   nginx:
     image: nginx:alpine
     container_name: nginx-dev
@@ -74,3 +172,15 @@ services:
     depends_on:
       - was-blue
       - was-green
+
+# =============================================================================
+# Networks
+# =============================================================================
+networks:
+  # infra 스택에서 생성된 네트워크 (MySQL, Redis, MinIO 접근용)
+  infra-net:
+    external: true
+
+  # 애플리케이션 전용 네트워크
+  app-network:
+    driver: bridge
