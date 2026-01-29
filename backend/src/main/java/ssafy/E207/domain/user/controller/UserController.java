@@ -12,7 +12,9 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import ssafy.E207.domain.user.dto.request.UpdateMarketingRequest;
 import ssafy.E207.domain.user.dto.request.UpdateProfileImageRequest;
+import ssafy.E207.domain.user.dto.request.UpdateUserInfoRequest;
 import ssafy.E207.domain.user.dto.response.MyInfoResponse;
+import ssafy.E207.domain.user.dto.response.UserChangeResponse;
 import ssafy.E207.domain.user.exception.DuplicateNicknameMessageException;
 import ssafy.E207.domain.user.service.UserService;
 import ssafy.E207.global.common.template.ResTemplate;
@@ -83,5 +85,22 @@ public class UserController {
     ) {
         userService.changeProfileImage(principal.getUserId(), request.profileImageUrl());
         return ResTemplate.success(HttpStatus.OK, "유저 프로필 이미지 변경 성공");
+    }
+
+    /**
+     * [API] 개인정보 수정
+     *
+     * PATCH /user/change
+     *
+     * - nickname (optional)
+     * - isMarketing (optional)
+     */
+    @PatchMapping("/change")
+    public ResTemplate<UserChangeResponse> changeUserInfo(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @RequestBody(required = false) UpdateUserInfoRequest request
+    ) {
+        UserChangeResponse data = userService.changeUserInfo(principal.getUserId(), request);
+        return ResTemplate.success(HttpStatus.OK, "정보 수정 성공", data);
     }
 }

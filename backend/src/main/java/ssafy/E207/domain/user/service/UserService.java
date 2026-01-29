@@ -5,7 +5,11 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import ssafy.E207.domain.auth.entity.User;
+import ssafy.E207.domain.auth.exception.DuplicateNicknameException;
+import ssafy.E207.domain.user.dto.request.UpdateUserInfoRequest;
 import ssafy.E207.domain.user.dto.response.MyInfoResponse;
+import ssafy.E207.domain.user.dto.response.UserChangeResponse;
+import ssafy.E207.domain.user.exception.EmptyUpdateRequestException;
 import ssafy.E207.domain.user.exception.InvalidNicknamePolicyException;
 import ssafy.E207.domain.user.repository.BattleRecordRepository;
 import ssafy.E207.domain.user.repository.UserRepository;
@@ -68,6 +72,37 @@ public class UserService {
         userRepository.save(user);
     }
 
+    @Transactional
+    public UserChangeResponse changeUserInfo(UUID userId, UpdateUserInfoRequest request) {
+        if (request == null || (request.nickname() == null && request.isMarketing() == null)) {
+            throw EmptyUpdateRequestException.empty();
+        }
+
+        User user = userRepository.findById(userId)
+                .orElseThrow(NotFoundUserException::notFound);
+
+        // nickname 변경 (optional)
+        if (request.nickname() != null) {
+            String newNickname = request.nickname().trim();
+            validateNicknameFormatOrThrow(newNickname);
+
+            // 동일 닉네임으로 변경 요청은 무시(정상 처리)
+            if (!newNickname.equals(user.getNickname())) {
+                if (userRepository.existsByNickname(newNickname)) {
+                    throw DuplicateNicknameException.duplicateNickname();
+                }
+                user.updateNickname(newNickname);
+            }
+        }
+
+        // marketing 변경 (optional)
+        if (request.isMarketing() != null) {
+            user.updateMarketing(request.isMarketing());
+        }
+
+        User saved = userRepository.save(user);
+        return UserChangeResponse.from(saved);
+    }
 
     /******* 메서드 ********/
     public boolean isValidNickname(String nickname) {
