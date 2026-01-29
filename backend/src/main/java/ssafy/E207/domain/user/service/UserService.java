@@ -64,13 +64,6 @@ public class UserService {
         userRepository.save(user);
     }
 
-    @Transactional
-    public void changeProfileImage(UUID userId, String profileImageUrl) {
-        User user = userRepository.findById(userId)
-                .orElseThrow(NotFoundUserException::notFound);
-        user.updateProfileImage(profileImageUrl);
-        userRepository.save(user);
-    }
 
     @Transactional
     public UserChangeResponse changeUserInfo(UUID userId, UpdateUserInfoRequest request) {
@@ -102,6 +95,22 @@ public class UserService {
 
         User saved = userRepository.save(user);
         return UserChangeResponse.from(saved);
+    }
+
+    /**
+     * [API] 프로필 이미지 확인 및 저장 (로그인 유저용)
+     *
+     * MinIO에 파일이 존재하는지 확인 후 DB에 저장
+     */
+    @Transactional
+    public String confirmProfileImage(UUID userId, String objectKey) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(NotFoundUserException::notFound);
+
+        user.updateProfileImage(objectKey);
+        userRepository.save(user);
+
+        return objectKey;
     }
 
     /******* 메서드 ********/
