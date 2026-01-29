@@ -1,4 +1,5 @@
 // Random.tsx
+import { useEffect } from 'react'
 import { mediaDeviceStore } from '../stores/mediaDeviceStore'
 import { userStore } from '../stores/userStore'
 import { useModalRouter } from '../hooks/useModalRouter'
@@ -11,16 +12,29 @@ function Random() {
 
     const {
         accessToken,
-        winningRate,
-        totalWin,
-        totalDraw,
-        totalLose,
-        maxWinningStreak,
-        winningStreak,
-        fiveResult,
+        totalGames,
+        totalWins,
+        totalDraws,
+        totalLosses,
+        maxWinStreak,
+        currentWinStreak,
+        recentResults,
+        fetchUserData,
     } = userStore()
 
     const { openModal } = useModalRouter()
+
+    // 로그인 상태일 때 전적 정보 조회
+    useEffect(() => {
+        if (accessToken) {
+            fetchUserData().catch((err) => {
+                console.error('유저 정보 조회 실패:', err)
+            })
+        }
+    }, [accessToken, fetchUserData])
+
+    // 승률 계산
+    const winningRate = totalGames > 0 ? Math.round((totalWins / totalGames) * 100 * 10) / 10 : 0
 
     return (
         <div className='w-[46vw] aspect-[4/3] flex flex-col justify-between'>
@@ -36,7 +50,7 @@ function Random() {
                                     <span className="text-lg">🏆</span>
                                     <h2 className="text-white text-base font-bold">전체 전적</h2>
                                 </div>
-                                <span className="text-gray-400 text-xs">{(totalWin || 0) + (totalDraw || 0) + (totalLose || 0)}전</span>
+                                <span className="text-gray-400 text-xs">{totalGames}전</span>
                             </div>
 
                             {/* 승률 */}
@@ -56,15 +70,15 @@ function Random() {
                             {/* 전적 */}
                             <div className="flex justify-around">
                                 <div className="text-center">
-                                    <p className="text-white text-xl font-bold">{totalWin}</p>
+                                    <p className="text-white text-xl font-bold">{totalWins}</p>
                                     <p className="text-gray-400 text-xs">승</p>
                                 </div>
                                 <div className="text-center">
-                                    <p className="text-white text-xl font-bold">{totalDraw}</p>
+                                    <p className="text-white text-xl font-bold">{totalDraws}</p>
                                     <p className="text-gray-400 text-xs">무</p>
                                 </div>
                                 <div className="text-center">
-                                    <p className="text-white text-xl font-bold">{totalLose}</p>
+                                    <p className="text-white text-xl font-bold">{totalLosses}</p>
                                     <p className="text-gray-400 text-xs">패</p>
                                 </div>
                             </div>
@@ -77,14 +91,14 @@ function Random() {
                                     <span className="text-sm">🔥</span>
                                     <p className="text-gray-400 text-xs">지금까지 최대연승</p>
                                 </div>
-                                <p className="text-white text-2xl font-bold">{maxWinningStreak}</p>
+                                <p className="text-white text-2xl font-bold">{maxWinStreak}</p>
                             </div>
                             <div className="bg-[#2b2b2b] rounded-2xl p-3">
                                 <div className="flex items-center gap-1 mb-1">
                                     <span className="text-sm">🔥</span>
                                     <p className="text-gray-400 text-xs">연속 승리</p>
                                 </div>
-                                <p className="text-white text-2xl font-bold">{winningStreak}</p>
+                                <p className="text-white text-2xl font-bold">{currentWinStreak}</p>
                             </div>
                         </div>
 
@@ -93,21 +107,26 @@ function Random() {
                         {/* 최근 5경기 */}
                         <div className="rounded-2xl p-3">
                             <p className="text-white text-xs mb-2">최근 5경기</p>
-                            <div className="flex gap-2">
-                                {fiveResult?.map((res, index) => (
-                                    <div
-                                        key={index}
-                                        className={`flex-1 text-center py-1.5 rounded-lg text-sm font-bold ${res === 0 ? 'bg-gray-700 text-white' :
-                                                res === 1 ? 'bg-gray-800 text-white' :
-                                                    res === 2 ? 'bg-gray-800 text-gray-500' : ''
+                            {recentResults.length > 0 ? (
+                                <div className="flex gap-2">
+                                    {recentResults.slice(0, 5).map((res, index) => (
+                                        <div
+                                            key={index}
+                                            className={`flex-1 text-center py-1.5 rounded-lg text-sm font-bold ${
+                                                res === 'W' ? 'bg-gray-700 text-white' :
+                                                res === 'D' ? 'bg-gray-800 text-white' :
+                                                res === 'L' ? 'bg-gray-800 text-gray-500' : ''
                                             }`}
-                                    >
-                                        {res === 0 && 'W'}
-                                        {res === 1 && 'D'}
-                                        {res === 2 && 'L'}
-                                    </div>
-                                ))}
-                            </div>
+                                        >
+                                            {res}
+                                        </div>
+                                    ))}
+                                </div>
+                            ) : (
+                                <div className="text-center py-4 text-gray-500 text-sm">
+                                    경기 정보가 없습니다
+                                </div>
+                            )}
                         </div>
                     </div>
 

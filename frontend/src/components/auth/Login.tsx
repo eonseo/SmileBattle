@@ -4,7 +4,7 @@ import { initiateOAuthLogin } from "../../utils/oauth-utils"
 
 function Login() {
   const { accessToken } = userStore()
-  const { openModal, closeModal } = useModalRouter()
+  const { closeModal } = useModalRouter()
 
   const handleKakaoLogin = () => {
     closeModal()
@@ -57,7 +57,6 @@ function Login() {
           </button>
 
           <button
-            // onClick={() => openModal('signup-nickname')}
             onClick={handleNaverLogin}
             className="w-full bg-[#03c75a] hover:bg-[#02b350] py-3 rounded-xl flex items-center justify-center gap-2 transition-colors"
           >

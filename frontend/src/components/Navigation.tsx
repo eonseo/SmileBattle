@@ -3,6 +3,7 @@ import { Link } from "react-router-dom"
 import { useModalRouter } from "../hooks/useModalRouter"
 import { userStore } from "../stores/userStore"
 import { useEffect, useRef, useState } from "react"
+import { api } from "../lib/axios"
 
 function Navigation() {
     const { openModal } = useModalRouter()
@@ -32,8 +33,14 @@ function Navigation() {
         openModal('profile-page')
     }
 
-    const handleLogout = () => {
+    const handleLogout = async () => {
         setShowProfileMenu(false)
+        try {
+            await api.post('/auth/logout')
+        } catch (error) {
+            console.error('로그아웃 API 실패:', error)
+        }
+        // API 성공/실패 관계없이 프론트엔드 로그아웃 처리
         logout()
     }
 
