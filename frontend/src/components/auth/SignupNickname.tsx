@@ -1,10 +1,12 @@
 // components/SignupNicknameModal.tsx
 import { useState, useEffect } from 'react'
+import axios from 'axios'
+import { api } from '../../lib/axios'
 import { signupStore } from '../../stores/signupStore'
 import { useModalRouter } from '../../hooks/useModalRouter'
 
 function SignupNicknameModal() {
-  const { nickname, setNickname, completeNickname } = signupStore()
+  const { nickname, setNickname, completeNickname, reset } = signupStore()
   const { openModal, closeModal } = useModalRouter()
   
   const maxLength = 10
@@ -34,27 +36,39 @@ function SignupNicknameModal() {
     }
   }, [nickname.length, maxLength])
 
+  const handleClose = () => {
+    // 회원가입 상태 초기화
+    reset()
+    sessionStorage.removeItem('registerToken')
+    closeModal()
+  }
+
   const handleSubmit = async () => {
     if (!isValid) return
 
     setIsChecking(true)
     try {
-      // 중복 확인
-      // const response = await fetch(`/api/check-nickname?nickname=${nickname}`)
-      // const data = await response.json()
-      
-      // if (data.exists) {
-      // if (true) {
-      //   setErrorMessage('이미 해당 닉네임이 존재합니다.')
-      //   return
-      // }
+      // 닉네임 중복 확인 API 호출
+      await api.get('/user/check/nickname', {
+        params: { nickname }
+      })
 
-      // 중복 아니면 저장 후 다음 모달로
+      // 200 응답 → 사용 가능한 닉네임, 다음 모달로 이동
       completeNickname()
       openModal('signup-profile')
     } catch (error) {
-      console.error('중복 검사 실패:', error)
-      setErrorMessage('중복 검사에 실패했습니다.')
+      if (axios.isAxiosError(error)) {
+        const status = error.response?.status
+        if (status === 409) {
+          setErrorMessage('이미 사용 중인 닉네임입니다.')
+        } else if (status === 400) {
+          setErrorMessage('유효하지 않은 닉네임 형식입니다.')
+        } else {
+          setErrorMessage('중복 검사에 실패했습니다.')
+        }
+      } else {
+        setErrorMessage('중복 검사에 실패했습니다.')
+      }
     } finally {
       setIsChecking(false)
     }
@@ -66,7 +80,7 @@ function SignupNicknameModal() {
         
         <button
           className="absolute top-6 right-6 text-white text-2xl"
-          onClick={closeModal}
+          onClick={handleClose}
         >
           ✕
         </button>
