@@ -538,30 +538,18 @@ public class RoomService {
 		return session.createConnection(connectionProperties);
 	}
 
-	public RoomParticipant createAndSaveParticipant(Room room, User user, ParticipantRole participantRole) {
-		RoomParticipant savedParticipant;
-		if (participantRole.equals(ParticipantRole.HOST)) {
-			savedParticipant = RoomParticipant.builder()
-				.room(room)
-				.user(user)
-				.role(participantRole)
-				.isReady(true)
-				.build();
-		} else if (participantRole.equals(ParticipantRole.PARTICIPANT)) {
-			savedParticipant = RoomParticipant.builder()
-				.room(room)
-				.user(user)
-				.role(participantRole)
-				.isReady(false)
-				.build();
-		} else { // GUEST 있긴 한데 안 씀
-			savedParticipant = RoomParticipant.builder()
-				.room(room)
-				.user(user)
-				.role(participantRole)
-				.isReady(false)
-				.build();
+	public RoomParticipant createAndSaveParticipant(Room room, User user, ParticipantRole role) {
+		boolean isReady = false;
+		if (role.equals(ParticipantRole.HOST)) {
+			isReady = true;
 		}
+
+		RoomParticipant savedParticipant = RoomParticipant.builder()
+			.room(room)
+			.user(user)
+			.role(role)
+			.isReady(isReady)
+			.build();
 
 		roomParticipantRepository.save(savedParticipant);
 		return savedParticipant;
