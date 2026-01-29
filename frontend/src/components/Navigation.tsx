@@ -55,13 +55,21 @@ function Navigation() {
                         <div className="flex gap-6">
                             <Link 
                                 to='/' 
-                                className="text-white font-medium hover:text-[#ff6b6b] transition-colors"
+                                className={` font-medium transition-colors ${
+                                    location.pathname === '/' 
+                                        ? 'text-white'  // active 상태 - 빨간색
+                                        : 'text-gray-400 hover:text-white'  // 비활성 상태
+                                }`}
                             >
                                 Random
                             </Link>
                             <Link 
                                 to='/room' 
-                                className="text-gray-400 font-medium hover:text-white transition-colors"
+                                className={` font-medium transition-colors ${
+                                    location.pathname === '/room' 
+                                        ? 'text-white'  // active 상태 - 빨간색
+                                        : 'text-gray-400 hover:text-white'  // 비활성 상태
+                                }`}
                             >
                                 Room
                             </Link>

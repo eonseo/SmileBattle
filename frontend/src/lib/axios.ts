@@ -12,7 +12,7 @@ export const api = axios.create({
 api.interceptors.request.use(
   (config) => {
     // 토큰이 있다면 헤더에 추가
-    const token = localStorage.getItem('token');
+    const token = localStorage.getItem('accessToken');
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
     }
@@ -30,7 +30,7 @@ api.interceptors.response.use(
     // 에러 처리 로직
     if (error.response?.status === 401) {
       // 인증 에러 처리
-      localStorage.removeItem('token');
+      localStorage.removeItem('accessToken');
     }
     return Promise.reject(error);
   }
