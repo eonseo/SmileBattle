@@ -82,13 +82,7 @@ services:
 networks:
   infra-net:
     name: infra-net
-    driver: bridge
-
-  # Production/Development 네트워크 (다른 Compose에서 생성, 여기서는 외부 참조)
-  # prod-net:
-  #   external: true
-  # dev-net:
-  #   external: true
+    external: true   # docker-compose.db.yml에서 생성된 네트워크 참조
 
 # =============================================================================
 # Volumes
