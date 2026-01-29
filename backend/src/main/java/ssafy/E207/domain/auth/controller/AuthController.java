@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.*;
 import ssafy.E207.domain.auth.dto.request.OAuthLoginRequest;
 import ssafy.E207.domain.auth.dto.request.SignUpRequest;
 import ssafy.E207.domain.auth.dto.response.AuthTokenResponse;
+import ssafy.E207.domain.auth.dto.response.LoginResponse;
 import ssafy.E207.domain.auth.exception.TokenNotFoundException;
 import ssafy.E207.global.common.template.ResTemplate;
 import ssafy.E207.global.jwt.UserPrincipal;
@@ -26,13 +27,13 @@ public class AuthController {
 
     @PostMapping("/login")
     public ResponseEntity<ResTemplate<?>> login(@Valid @RequestBody OAuthLoginRequest request) {
-        AuthTokenResponse tokens = authService.login(request);
-        ResponseCookie refreshCookie = jwtCookieProvider.createRefreshTokenCookie(tokens.refreshToken());
+        LoginResponse result = authService.login(request);
+        ResponseCookie refreshCookie = jwtCookieProvider.createRefreshTokenCookie(result.refreshToken());
 
         HttpStatus status = HttpStatus.OK;
         return ResponseEntity.status(status)
                 .header(HttpHeaders.SET_COOKIE, jwtCookieProvider.asHeader(refreshCookie))
-                .body(new ResTemplate<>(status, "로그인 성공", tokens));
+                .body(new ResTemplate<>(status, "로그인 성공", result));
     }
 
     /**

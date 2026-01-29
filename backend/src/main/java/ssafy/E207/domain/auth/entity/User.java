@@ -102,4 +102,8 @@ public class User extends BaseEntity {
 	public void updateProfileImage(String profileImageUrl) {
 		this.profileImage = profileImageUrl;
 	}
+
+	public void updateNickname(String nickname) {
+		this.nickname = nickname;
+	}
 }

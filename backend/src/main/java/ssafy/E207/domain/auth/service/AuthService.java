@@ -8,6 +8,7 @@ import org.springframework.transaction.annotation.Transactional;
 import ssafy.E207.domain.auth.dto.request.OAuthLoginRequest;
 import ssafy.E207.domain.auth.dto.request.SignUpRequest;
 import ssafy.E207.domain.auth.dto.response.AuthTokenResponse;
+import ssafy.E207.domain.auth.dto.response.LoginResponse;
 import ssafy.E207.domain.auth.dto.response.SocialUserInfo;
 import ssafy.E207.domain.auth.entity.User;
 import ssafy.E207.domain.auth.exception.*;
@@ -15,6 +16,7 @@ import ssafy.E207.domain.auth.repository.RefreshTokenRepository;
 import ssafy.E207.domain.user.repository.UserRepository;
 import ssafy.E207.domain.user.service.UserService;
 import ssafy.E207.global.common.RefreshToken;
+import ssafy.E207.global.common.data.UserInfo;
 import ssafy.E207.global.common.enums.OAuthProvider;
 import ssafy.E207.global.jwt.JwtProperties;
 import ssafy.E207.global.jwt.JwtTokenProvider;
@@ -61,7 +63,7 @@ public class AuthService {
      * @return 액세스/리프레시 토큰 묶음
      */
     @Transactional
-    public AuthTokenResponse login(OAuthLoginRequest request) {
+    public LoginResponse login(OAuthLoginRequest request) {
         // 1. 인가 코드로 소셜 플랫폼에서 사용자 정보 조회 (Strategy Pattern)
         SocialUserInfo socialUser = compositeSocialAuthService.getUserInfo(
                 request.oauthProvider(),
@@ -77,7 +79,15 @@ public class AuthService {
                 });
 
         // 4. 토큰 발급
-        return issueTokens(user);
+        AuthTokenResponse tokens = issueTokens(user);
+
+        UserInfo userInfo = new UserInfo(
+                user.getId(),
+                user.getNickname(),
+                user.getProfileImage()
+        );
+
+        return LoginResponse.of(tokens, userInfo);
     }
 
     /**
