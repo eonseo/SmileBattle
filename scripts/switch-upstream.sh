@@ -82,3 +82,4 @@ echo "============================================"
 echo ""
 echo "Current upstream configuration:"
 grep -A 5 "upstream prod-was" "$UPSTREAM_FILE"
+
