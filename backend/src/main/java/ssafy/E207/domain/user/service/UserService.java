@@ -41,6 +41,7 @@ public class UserService {
                 user.getId(),
                 user.getNickname(),
                 user.getProfileImage(),
+                user.isMarketing(),
                 user.getTotalGames(),
                 user.getTotalWins(),
                 user.getTotalDraws(),
