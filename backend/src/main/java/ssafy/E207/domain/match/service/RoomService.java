@@ -15,6 +15,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.messaging.simp.SimpMessageSendingOperations;
 import org.springframework.stereotype.Service;
 
+import io.openvidu.java.client.Connection;
 import io.openvidu.java.client.ConnectionProperties;
 import io.openvidu.java.client.ConnectionType;
 import io.openvidu.java.client.OpenVidu;
@@ -143,7 +144,7 @@ public class RoomService {
 					leaveMessage.setMessage("참여자가 나가 게임이 종료되었습니다.");
 					room.updateStatus(RoomStatus.TERMINATED);
 					messageTemplate.convertAndSend("/topic/" + roomId, leaveMessage);
-				// 비밀방 대기중
+					// 비밀방 대기중
 				} else {
 					// 나간 사람이 방장이면 새 방장 선정
 					if (leavingParticipant.getRole().equals(ParticipantRole.HOST)) {
@@ -162,14 +163,15 @@ public class RoomService {
 							hostChangeMessage.setType(StompMessageType.RESPONSE_HOST_CHANGED);
 							hostChangeMessage.setMessage(
 								"기존 방장이 나가 방장이 " + nextHost.get().getUser().getNickname() + " 님으로 변경되었습니다.");
-							hostChangeMessage.setData(Map.of("prevHostId", leavingParticipant.getUser().getId(), "nextHostId", nextHostId));
+							hostChangeMessage.setData(
+								Map.of("prevHostId", leavingParticipant.getUser().getId(), "nextHostId", nextHostId));
 							messageTemplate.convertAndSend("/topic/" + roomId, hostChangeMessage);
 						}
-					// 나간 사람이 방장이 아닐 때
-					}else{
+						// 나간 사람이 방장이 아닐 때
+					} else {
 						StompResponse participantLeftMessage = new StompResponse();
 						participantLeftMessage.setType(StompMessageType.RESPONSE_PARTICIPANT_LEFT);
-						participantLeftMessage.setMessage(leavingParticipant.getUser().getNickname()+"님이 나가셨습니다.");
+						participantLeftMessage.setMessage(leavingParticipant.getUser().getNickname() + "님이 나가셨습니다.");
 						participantLeftMessage.setData(Map.of("leftUserId", leavingParticipant.getUser().getId()));
 						messageTemplate.convertAndSend("/topic/" + roomId, participantLeftMessage);
 					}
@@ -228,41 +230,23 @@ public class RoomService {
 			.roomType(RoomType.CASUAL)
 			.build();
 		roomRepository.save(savedRoom);
+		Long roomId = savedRoom.getId();
 
 		// 2. OpenVidu 세션 및 커넥션 생성
 		// 2-1. 세션 생성(=방 생성)
-		String sessionId = String.valueOf(savedRoom.getId());
-		SessionProperties properties = new SessionProperties.Builder().customSessionId(sessionId).build();
-		Session session = this.openVidu.createSession(properties);
-
-		// 2-2. 참가자 커넥션 생성(=참가자가 아래 정보를 가지고 방에 참가)
-		OpenViduRole role = OpenViduRole.PUBLISHER;
-		String data = String.format("{\"userId\":\"%s\", \"nickname\":\"%s\"}",
-			user.getId(),
-			user.getNickname());
-		ConnectionProperties connectionProperties = new ConnectionProperties.Builder()
-			.type(ConnectionType.WEBRTC)
-			.data(data)
-			.role(role)
-			.build();
-
+		Session session = createSession(roomId);
+		// 2-2. 참가자 커넥션 생성(=참가자가 PUBLISHER 역햘, userId, nickname 가지고 방에 참가)
+		Connection connection = createConnection(session, user, OpenViduRole.PUBLISHER);
 		// 2-3. 참가자 토큰 생성(=참가자를 식별할 수 있는 정보 생성)
-		String token = session.createConnection(connectionProperties).getToken();
+		String token = connection.getToken();
 
 		// 3. 서버 메모리에 세션, 토큰, 롤 저장
-		this.mapSessions.put(sessionId, session);
-		this.mapSessionNamesTokens.put(sessionId, new ConcurrentHashMap<>());
-		this.mapSessionNamesTokens.get(sessionId).put(token, role);
+		this.mapSessions.put(String.valueOf(roomId), session);
+		this.mapSessionNamesTokens.put(String.valueOf(roomId), new ConcurrentHashMap<>());
+		this.mapSessionNamesTokens.get(String.valueOf(roomId)).put(token, OpenViduRole.PUBLISHER);
 
 		// 4. 방 참가자 DB에 저장
-		RoomParticipant chatParticipant = RoomParticipant.builder()
-			.room(savedRoom)
-			.user(user)
-			.role(ParticipantRole.HOST)
-			.isReady(true)
-			.build();
-
-		roomParticipantRepository.save(chatParticipant);
+		createAndSaveParticipant(savedRoom, user, ParticipantRole.HOST);
 
 		// 5. 응답
 		RoomCreateResponse response = RoomCreateResponse.builder()
@@ -287,86 +271,52 @@ public class RoomService {
 		Room savedRoom = Room.builder()
 			.name(user1.getNickname() + " vs " + user2.getNickname())
 			.roomCode(generateUniqueRoomCode())
-			//.password(UUID.randomUUID().toString())
 			.hostId(user1.getId())
 			.roomType(RoomType.RANKED)
 			.build();
 		roomRepository.save(savedRoom);
+		Long roomId = savedRoom.getId();
 
 		// 2. OpenVidu 세션 및 커넥션 생성
 		// 2-1. 세션 생성(=방 생성)
-		String sessionId = String.valueOf(savedRoom.getId());
-		SessionProperties properties = new SessionProperties.Builder().customSessionId(sessionId).build();
-		Session session = this.openVidu.createSession(properties);
+		Session session = createSession(roomId);
 
 		// 2-2. 참가자 커넥션 생성(=참가자가 아래 정보를 가지고 방에 참가)
-		OpenViduRole role1 = OpenViduRole.PUBLISHER;
-		String data1 = String.format("{\"userId\":\"%s\", \"nickname\":\"%s\"}",
-			user1.getId(),
-			user1.getNickname());
-		ConnectionProperties connectionProperties1 = new ConnectionProperties.Builder()
-			.type(ConnectionType.WEBRTC)
-			.data(data1)
-			.role(role1)
-			.build();
-
-		OpenViduRole role2 = OpenViduRole.PUBLISHER;
-		String data2 = String.format("{\"userId\":\"%s\", \"nickname\":\"%s\"}",
-			user2.getId(),
-			user2.getNickname());
-		ConnectionProperties connectionProperties2 = new ConnectionProperties.Builder()
-			.type(ConnectionType.WEBRTC)
-			.data(data2)
-			.role(role2)
-			.build();
+		Connection connection1 = createConnection(session, user1, OpenViduRole.PUBLISHER);
+		Connection connection2 = createConnection(session, user2, OpenViduRole.PUBLISHER);
 
 		// 2-3. 참가자 토큰 생성(=참가자를 식별할 수 있는 정보 생성)
-		String token1 = session.createConnection(connectionProperties1).getToken();
-		String token2 = session.createConnection(connectionProperties2).getToken();
+		String token1 = connection1.getToken();
+		String token2 = connection2.getToken();
 
 		// 3. 서버 메모리에 세션, 토큰, 롤 저장
-		this.mapSessions.put(sessionId, session);
-		this.mapSessionNamesTokens.put(sessionId, new ConcurrentHashMap<>());
-		this.mapSessionNamesTokens.get(sessionId).put(token1, role1);
-		this.mapSessionNamesTokens.get(sessionId).put(token2, role2);
+		this.mapSessions.put(session.getSessionId(), session);
+		this.mapSessionNamesTokens.put(session.getSessionId(), new ConcurrentHashMap<>());
+		this.mapSessionNamesTokens.get(session.getSessionId()).put(token1, OpenViduRole.PUBLISHER);
+		this.mapSessionNamesTokens.get(session.getSessionId()).put(token2, OpenViduRole.PUBLISHER);
 
 		// 4. 방 참가자 DB에 저장
-		// 및 참가자 정보 생성
-		RoomParticipant participant1 = RoomParticipant.builder()
-			.room(savedRoom)
-			.user(user1)
-			//.role(ParticipantRole.HOST)
-			.role(ParticipantRole.PARTICIPANT)
-			//.isReady(true)
-			.build();
-		RoomParticipant participant2 = RoomParticipant.builder()
-			.room(savedRoom)
-			.user(user2)
-			//.role(ParticipantRole.HOST)
-			.role(ParticipantRole.PARTICIPANT)
-			//.isReady(true)
-			.build();
+		RoomParticipant p1 = createAndSaveParticipant(savedRoom, user1, ParticipantRole.PARTICIPANT);
+		RoomParticipant p2 = createAndSaveParticipant(savedRoom, user2, ParticipantRole.PARTICIPANT);
 
-		roomParticipantRepository.save(participant1);
-		roomParticipantRepository.save(participant2);
-
+		// 5. 반환할 참가자 정보 생성
 		List<ParticipantDetailDto> participantInfos = new ArrayList<>();
 		ParticipantDetailDto participantInfo1 = ParticipantDetailDto.builder()
-			.isReady(participant1.isReady())
+			.isReady(p1.isReady())
 			.isHost(false)
-			.nickname(participant1.getUser().getNickname())
-			.userId(participant1.getUser().getId())
+			.nickname(p1.getUser().getNickname())
+			.userId(p1.getUser().getId())
 			.build();
 		participantInfos.add(participantInfo1);
 		ParticipantDetailDto participantInfo2 = ParticipantDetailDto.builder()
-			.isReady(participant2.isReady())
+			.isReady(p2.isReady())
 			.isHost(false)
-			.nickname(participant2.getUser().getNickname())
-			.userId(participant2.getUser().getId())
+			.nickname(p2.getUser().getNickname())
+			.userId(p2.getUser().getId())
 			.build();
 		participantInfos.add(participantInfo2);
 
-		// 5. 응답
+		// 6. 응답
 		return MatchmakingResultDto.builder()
 			.id(savedRoom.getId())
 			.name(savedRoom.getName())
@@ -374,7 +324,6 @@ public class RoomService {
 			.token2(token2)
 			.participants(participantInfos)
 			.build();
-
 	}
 
 	public RoomJoinResponse joinRoom(UUID userId, RoomJoinRequest roomJoinRequest) throws
@@ -406,24 +355,13 @@ public class RoomService {
 		}
 
 		// 2. 참가자 커넥션/토큰 생성
-		OpenViduRole role = OpenViduRole.PUBLISHER;
-		String data = String.format("{\"userId\":\"%s\", \"nickname\":\"%s\"}",
-			user.getId(),
-			user.getNickname());
-
-		ConnectionProperties connectionProperties = new ConnectionProperties.Builder()
-			.type(ConnectionType.WEBRTC)
-			.data(data)
-			.role(role)
-			.build();
-
-		String token = session.createConnection(connectionProperties).getToken();
+		Connection connection = createConnection(session, user, OpenViduRole.PUBLISHER);
+		String token = connection.getToken();
 
 		// 3. 서버 메모리에 토큰 저장
-		this.mapSessionNamesTokens.get(sessionId).put(token, role);
+		this.mapSessionNamesTokens.get(sessionId).put(token, OpenViduRole.PUBLISHER);
 
-		// 4. 방 참가자 DB에 저장 (이미 참여 중인지 체크함)
-		// 및 반환용 정보 생성
+		// 4. 기존 방 참가자 정보 생성, 신규 참가자 중복 체크
 		List<ParticipantDetailDto> participantInfos = new ArrayList<>();
 		boolean hasJoined = false;
 		for (RoomParticipant p : participants) {
@@ -439,11 +377,11 @@ public class RoomService {
 			participantInfos.add(participantInfo);
 		}
 
+		// 5. 신규 참가자 DB에 저장
 		if (!hasJoined) {
 			RoomParticipant chatParticipant = RoomParticipant.builder()
 				.room(room)
 				.user(user)
-				// .role(ParticipantRole.GUEST)
 				.role(ParticipantRole.PARTICIPANT)
 				.build();
 			roomParticipantRepository.save(chatParticipant);
@@ -458,11 +396,12 @@ public class RoomService {
 			StompResponse joinedMessage = new StompResponse();
 			joinedMessage.setType(StompMessageType.RESPONSE_PARTICIPANT_JOINED);
 			joinedMessage.setMessage("새로운 참가자가 참여했습니다.");
-			joinedMessage.setData(Map.of("userId", chatParticipant.getUser().getId(), "nickname", chatParticipant.getUser().getNickname()));
+			joinedMessage.setData(Map.of("userId", chatParticipant.getUser().getId(), "nickname",
+				chatParticipant.getUser().getNickname()));
 			messageTemplate.convertAndSend("/topic/" + sessionId, joinedMessage);
 		}
 
-		// 5. 응답
+		// 6. 응답
 		RoomJoinResponse response = RoomJoinResponse.builder()
 			.id(room.getId())
 			.name(room.getName())
@@ -498,24 +437,13 @@ public class RoomService {
 		}
 
 		// 2. 참가자 커넥션/토큰 생성
-		OpenViduRole role = OpenViduRole.PUBLISHER;
-		String data = String.format("{\"userId\":\"%s\", \"nickname\":\"%s\"}",
-			user.getId(),
-			user.getNickname());
-
-		ConnectionProperties connectionProperties = new ConnectionProperties.Builder()
-			.type(ConnectionType.WEBRTC)
-			.data(data)
-			.role(role)
-			.build();
-
-		String token = session.createConnection(connectionProperties).getToken();
+		Connection connection = createConnection(session, user, OpenViduRole.PUBLISHER);
+		String token = connection.getToken();
 
 		// 3. 서버 메모리에 토큰 저장
-		this.mapSessionNamesTokens.get(sessionId).put(token, role);
+		this.mapSessionNamesTokens.get(sessionId).put(token, OpenViduRole.PUBLISHER);
 
-		// 4. 방 참가자 DB에 저장 (이미 참여 중인지 체크함)
-		// 및 반환용 정보 생성
+		// 4. 기존 방 참가자 정보 생성, 신규 참가자 중복 체크
 		List<ParticipantDetailDto> participantInfos = new ArrayList<>();
 		boolean hasJoined = false;
 		for (RoomParticipant p : participants) {
@@ -531,11 +459,11 @@ public class RoomService {
 			participantInfos.add(participantInfo);
 		}
 
+		// 5. 신규 참가자 DB에 저장
 		if (!hasJoined) {
 			RoomParticipant chatParticipant = RoomParticipant.builder()
 				.room(room)
 				.user(user)
-				// .role(ParticipantRole.GUEST)
 				.role(ParticipantRole.PARTICIPANT)
 				.build();
 			roomParticipantRepository.save(chatParticipant);
@@ -550,7 +478,8 @@ public class RoomService {
 			StompResponse joinedMessage = new StompResponse();
 			joinedMessage.setType(StompMessageType.RESPONSE_PARTICIPANT_JOINED);
 			joinedMessage.setMessage("새로운 참가자가 참여했습니다.");
-			joinedMessage.setData(Map.of("userId", chatParticipant.getUser().getId(), "nickname", chatParticipant.getUser().getNickname()));
+			joinedMessage.setData(Map.of("userId", chatParticipant.getUser().getId(), "nickname",
+				chatParticipant.getUser().getNickname()));
 			messageTemplate.convertAndSend("/topic/" + sessionId, joinedMessage);
 		}
 
@@ -563,14 +492,13 @@ public class RoomService {
 			.build();
 
 		return response;
-
 	}
 
 	public String verifyAndRetrieveRoomCode(UUID userId, Long roomId) {
 		Room room = roomRepository.findById(roomId)
 			.orElseThrow(() -> new NotFoundRoomException("해당 방을 찾을 수 없습니다."));
 
-		if(RoomType.RANKED.equals(room.getRoomType())){
+		if (RoomType.RANKED.equals(room.getRoomType())) {
 			throw new InvalidRoomException("매칭으로 만들어진 방은 초대 링크를 생성할 수 없습니다.");
 		}
 
@@ -589,4 +517,42 @@ public class RoomService {
 
 		return code;
 	}
+
+	private Session createSession(Long roomId) throws OpenViduJavaClientException, OpenViduHttpException {
+		SessionProperties properties = new SessionProperties.Builder().customSessionId(String.valueOf(roomId)).build();
+		Session session = this.openVidu.createSession(properties);
+		return session;
+	}
+
+	private Connection createConnection(Session session, User user, OpenViduRole role) throws
+		OpenViduJavaClientException,
+		OpenViduHttpException {
+		String data = String.format("{\"userId\":\"%s\", \"nickname\":\"%s\"}",
+			user.getId(),
+			user.getNickname());
+		ConnectionProperties connectionProperties = new ConnectionProperties.Builder()
+			.type(ConnectionType.WEBRTC)
+			.data(data)
+			.role(role)
+			.build();
+		return session.createConnection(connectionProperties);
+	}
+
+	public RoomParticipant createAndSaveParticipant(Room room, User user, ParticipantRole role) {
+		boolean isReady = false;
+		if (role.equals(ParticipantRole.HOST)) {
+			isReady = true;
+		}
+
+		RoomParticipant savedParticipant = RoomParticipant.builder()
+			.room(room)
+			.user(user)
+			.role(role)
+			.isReady(isReady)
+			.build();
+
+		roomParticipantRepository.save(savedParticipant);
+		return savedParticipant;
+	}
+
 }

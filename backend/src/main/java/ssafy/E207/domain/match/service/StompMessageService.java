@@ -62,6 +62,14 @@ public class StompMessageService {
 
 	// 준비상태 변경
 	public void handleReadyChange(Long roomId, UUID senderId, StompRequest stompRequest) {
+		Room room = roomRepository.findById(roomId).orElseThrow();
+		// 대기 상태에서만 준비 변경 가능
+		if(!RoomStatus.WAITING.equals(room.getStatus())){
+			sendSystemMessageToUser(senderId, roomId,
+				StompMessageType.RESPONSE_ERROR, "대기중일 때만 준비 상태 변경이 가능합니다.", null);
+			return;
+		}
+
 		RoomParticipant senderAsParticipant = roomParticipantRepository.findByRoomIdAndUserId(roomId, senderId)
 			.orElseThrow(() -> new NotFoundUserException("참가자 정보 없음"));
 		// 방장은 준비상태 변경할 필요 없음
@@ -84,7 +92,6 @@ public class StompMessageService {
 			Map.of("userId", sender.getId(), "isReady", isReady));
 
 		// 방 종류에 따라 자동시작 처리
-		Room room = roomRepository.findById(roomId).orElseThrow();
 		if (RoomType.CASUAL == room.getRoomType()) {
 			;
 		} else if (room.getRoomType() == RoomType.RANKED) {
@@ -121,6 +128,13 @@ public class StompMessageService {
 	public void handleBattleStart(Long roomId, UUID senderId, StompRequest stompRequest) {
 		Room room = roomRepository.findById(roomId).orElseThrow();
 		List<RoomParticipant> participants = room.getRoomParticipants();
+
+		// 대기 상태에서만 게임 시작 가능
+		if(!RoomStatus.WAITING.equals(room.getStatus())){
+			sendSystemMessageToUser(senderId, roomId,
+				StompMessageType.RESPONSE_ERROR, "대기중일 때만 게임 시작이 가능합니다.", null);
+			return;
+		}
 
 		// 방 생성으로 만들어진 방만 수동으로 게임 시작
 		if (RoomType.CASUAL == room.getRoomType()) {
