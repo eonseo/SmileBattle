@@ -4,6 +4,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -12,6 +13,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import ssafy.E207.domain.user.dto.request.ConfirmProfileImageRequest;
+import ssafy.E207.domain.user.dto.request.DeleteProfileImageRequest;
 import ssafy.E207.domain.user.dto.request.UpdateMarketingRequest;
 import ssafy.E207.domain.user.dto.request.UpdateUserInfoRequest;
 import ssafy.E207.domain.user.dto.request.UploadProfileImageRequest;
@@ -149,5 +151,34 @@ public class UserController {
         // 3. 회원가입 중인 경우 (registerToken) - 파일 존재 확인만 (DB 저장은 회원가입 시 처리)
         // registerToken 검증은 MinioService에서 이미 했으므로 여기선 존재 확인만 반환
         return ResTemplate.success(HttpStatus.OK, "이미지 업로드가 확인되었습니다.", ConfirmProfileImageResponse.of(request.objectKey()));
+    }
+
+    /**
+     * [API] 유저 프로필 이미지 삭제
+     *
+     * DELETE /user/delete/profileImage
+     *
+     * 업로드한 프로필 이미지를 삭제한다. (업로드 취소 또는 이미지 변경 시 사용)
+     *
+     * 인증 방식:
+     * 1. 로그인 유저: Authorization 헤더 (Bearer accessToken)
+     * 2. 회원가입 중: Request Body의 registerToken
+     */
+    @DeleteMapping("/delete/profileImage")
+    public ResTemplate<Void> deleteProfileImage(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @Valid @RequestBody DeleteProfileImageRequest request
+    ) {
+        // 사용자 식별자 결정
+        String userIdentifier = minioService.resolveUserIdentifierForConfirm(principal, request.registerToken());
+
+        // MinIO에서 파일 삭제
+        boolean deleted = minioService.deleteObject(request.objectKey(), userIdentifier);
+
+        if (deleted) {
+            return ResTemplate.success(HttpStatus.OK, "프로필 이미지가 삭제되었습니다.");
+        } else {
+            return ResTemplate.success(HttpStatus.OK, "삭제할 이미지가 없거나 권한이 없습니다.");
+        }
     }
 }

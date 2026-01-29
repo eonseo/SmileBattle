@@ -3,6 +3,7 @@ package ssafy.E207.domain.user.service;
 import io.jsonwebtoken.Claims;
 import io.minio.GetPresignedObjectUrlArgs;
 import io.minio.MinioClient;
+import io.minio.RemoveObjectArgs;
 import io.minio.StatObjectArgs;
 import io.minio.http.Method;
 import lombok.RequiredArgsConstructor;
@@ -177,5 +178,34 @@ public class MinioService {
      */
     public String resolveUserIdentifierForConfirm(UserPrincipal principal, String registerToken) {
         return resolveUserIdentifier(principal, registerToken);
+    }
+
+    /**
+     * MinIO에서 파일 삭제
+     *
+     * @param objectKey 삭제할 파일의 objectKey
+     * @param userIdentifier 요청자 식별자 (권한 검증용)
+     * @return 삭제 성공 여부
+     */
+    public boolean deleteObject(String objectKey, String userIdentifier) {
+        // 보안: 자신의 파일만 삭제 가능하도록 검증
+        if (!objectKey.contains("/" + userIdentifier + "/")) {
+            log.warn("[MinIO] 파일 삭제 권한 없음: objectKey={}, userIdentifier={}", objectKey, userIdentifier);
+            return false;
+        }
+
+        try {
+            minioClient.removeObject(
+                    RemoveObjectArgs.builder()
+                            .bucket(minioConfig.getBucket())
+                            .object(objectKey)
+                            .build()
+            );
+            log.info("[MinIO] 파일 삭제 완료: objectKey={}", objectKey);
+            return true;
+        } catch (Exception e) {
+            log.error("[MinIO] 파일 삭제 실패: objectKey={}, error={}", objectKey, e.getMessage(), e);
+            return false;
+        }
     }
 }
