@@ -91,7 +91,7 @@ training:
 # 추론 설정
 inference:
   model_path: "models/best_model.pth"
-  smile_threshold: 0.5  # 웃음으로 판단하는 임계값 (사용자 조절 가능: 0.5~0.9)
+  smile_threshold: 0.2820  # 10 Epochs 파인튜닝 모델 최적 threshold
   emotion_threshold: 0.3  # 표정 판정 최소 확률
   smoothing_window: 5  # 결과를 스무딩할 프레임 수
   device: "cuda"  # cuda 또는 cpu
