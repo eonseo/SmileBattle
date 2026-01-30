@@ -1,5 +1,5 @@
 // components/SignupProfileModal.tsx
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import axios from 'axios'
 import { api } from '../../lib/axios'
 import { signupStore } from '../../stores/signupStore'
@@ -21,9 +21,11 @@ function SignupProfile() {
     const [fileError, setFileError] = useState(false)
     const [isUploading, setIsUploading] = useState(false)
     const [uploadError, setUploadError] = useState<string | null>(null)
+    const isClosingRef = useRef(false)
 
     // 권한 검증
     useEffect(() => {
+        if (isClosingRef.current) return
         if (!isNicknameComplete) {
             openModal('signup-nickname')
         }
@@ -77,12 +79,15 @@ function SignupProfile() {
 
         try {
             // 1. presigned URL 요청
+            console.log(1)
             const response = await api.post('/user/upload/profileImage', {
                 contentType: profileImage.type,
                 fileSize: profileImage.size,
                 originalFileName: profileImage.name,
                 registerToken
             })
+
+            console.log(response)
 
             const { uploadUrl, objectKey } = response.data.data
 
@@ -147,6 +152,8 @@ function SignupProfile() {
     }
 
     const handleClose = async () => {
+        isClosingRef.current = true
+
         // MinIO에 업로드된 이미지가 있으면 삭제
         await deleteUploadedImage()
 
