@@ -16,7 +16,7 @@ public class WebMvcConfig implements WebMvcConfigurer {
 	@Override
 	public void addInterceptors(InterceptorRegistry registry) {
 		registry.addInterceptor(electronCheckLogger)
-			.addPathPatterns("/**") // 모든 API 요청에 대해 검사 실행
-			.excludePathPatterns("/api/auth/**", "/api/download/**"); // 로그인이나 앱 다운로드 경로는 제외 가능
+			.addPathPatterns("/**") // 모든 요청에 대해 일렉트론 앱인지 로그 찍기
+			.excludePathPatterns("/auth/**", "/download/**"); // 로그인이나 앱 다운로드 경로는 제외 가능
 	}
 }

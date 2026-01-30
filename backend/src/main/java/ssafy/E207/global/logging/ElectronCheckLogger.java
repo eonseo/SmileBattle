@@ -14,8 +14,7 @@ public class ElectronCheckLogger implements HandlerInterceptor {
 	public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) throws
 		AccessDeniedException {
 		String userAgent = request.getHeader("User-Agent");
-
-		// User-Agent에 "Electron"이 포함되어 있는지 검사
+		
 		if (userAgent == null || !userAgent.contains("Electron")) {
 			System.out.println("is not electron app");
 		}else{
