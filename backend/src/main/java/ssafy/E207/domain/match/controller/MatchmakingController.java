@@ -21,7 +21,7 @@ import ssafy.E207.global.common.template.ResTemplate;
 import ssafy.E207.global.jwt.UserPrincipal;
 
 @RestController
-@RequestMapping("/api/matchmaking")
+@RequestMapping("/matchmaking")
 @RequiredArgsConstructor
 public class MatchmakingController {
 	private final MatchmakingService matchmakingService;

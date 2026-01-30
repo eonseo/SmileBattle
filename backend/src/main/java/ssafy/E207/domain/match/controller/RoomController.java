@@ -37,7 +37,7 @@ public class RoomController {
 
 	// openVidu 웹훅
 	// 세션(방) 종료, 참가자 퇴장 처리
-	@PostMapping("/api/webhook")
+	@PostMapping("/webhook")
 	public ResponseEntity<String> handleWebhook(@RequestBody JSONObject json) {
 		System.out.println("Webhook Received: " + json.toJSONString());
 		roomService.handleWebhook(json);
@@ -45,7 +45,7 @@ public class RoomController {
 	}
 
 	// 방 리스트
-	@GetMapping("/api/room/list")
+	@GetMapping("/room/list")
 	public ResTemplate<Page<RoomListResponse>> getRoomList(
 		@PageableDefault(size = 9, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable) {
 		Page<RoomListResponse> roomList = roomService.getRoomList(pageable);
@@ -53,7 +53,7 @@ public class RoomController {
 	}
 
 	// 방 개설
-	@PostMapping("/api/room/create")
+	@PostMapping("/room/create")
 	public ResTemplate<RoomCreateResponse> createRoom(@AuthenticationPrincipal UserPrincipal principal,
 		@RequestBody RoomCreateRequest roomCreateRequest) throws
 		OpenViduJavaClientException,
@@ -62,7 +62,7 @@ public class RoomController {
 		return ResTemplate.success(HttpStatus.OK, "방 개설 성공", response);
 	}
 
-	@PostMapping("/api/room/join")
+	@PostMapping("/room/join")
 	public ResTemplate<?> joinRoom(@AuthenticationPrincipal UserPrincipal principal,
 		@RequestBody RoomJoinRequest roomJoinRequest) throws
 		OpenViduJavaClientException,
@@ -75,7 +75,7 @@ public class RoomController {
 		}
 	}
 
-	@PostMapping("/api/room/join-by-code")
+	@PostMapping("/room/join-by-code")
 	public ResTemplate<?> joinRoom(@AuthenticationPrincipal UserPrincipal principal,
 		@RequestBody RoomJoinByCodeRequest request) {
 		try {
@@ -86,7 +86,7 @@ public class RoomController {
 		}
 	}
 
-	@GetMapping("/api/room/{roomId}/code")
+	@GetMapping("/room/{roomId}/code")
 	public ResTemplate<?> getRoomCode(@AuthenticationPrincipal UserPrincipal principal, @PathVariable Long roomId) {
 		String roomCode = roomService.verifyAndRetrieveRoomCode(principal.getUserId(), roomId);
 		return ResTemplate.success(HttpStatus.OK, "방 코드 조회 성공", Map.of("roomCode", roomCode));

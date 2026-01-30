@@ -24,23 +24,23 @@
 
 ```
 ┌─────────────────────────────────────────────────────────────────────────────┐
-│                     Stateful/Stateless 분리 전략                            │
+│                     Stateful/Stateless 분리 전략                             │
 ├─────────────────────────────────────────────────────────────────────────────┤
 │                                                                             │
 │  ✅ 장점:                                                                   │
-│  • WAS 배포/재시작 시 DB 영향 없음                                          │
-│  • 운영자 실수로 인한 대규모 장애 방지                                       │
-│  • 빠른 롤백 가능                                                           │
+│  • WAS 배포/재시작 시 DB 영향 없음                                             │
+│  • 운영자 실수로 인한 대규모 장애 방지                                           │
+│  • 빠른 롤백 가능                                                             │
 │                                                                             │
-│  📦 Data Layer (Stateful):                                                  │
+│  📦 Data Layer (Stateful):                                                 │
 │  • MySQL, Redis, MinIO                                                      │
-│  • 거의 재시작하지 않음                                                      │
-│  • infra/docker-compose.data.prod.yml                                        │
+│  • 거의 재시작하지 않음                                                        │
+│  • infra/docker-compose.data.prod.yml                                       │
 │                                                                             │
-│  🚀 App Layer (Stateless):                                                  │
+│  🚀 App Layer (Stateless):                                                 │
 │  • WAS (Blue/Green), Frontend                                               │
-│  • 배포 시마다 재시작                                                        │
-│  • backend/docker-compose.yml, frontend/docker-compose.prod.yml              │
+│  • 배포 시마다 재시작                                                         │
+│  • backend/docker-compose.yml, frontend/docker-compose.prod.yml             │
 │                                                                             │
 └─────────────────────────────────────────────────────────────────────────────┘
 ```
@@ -105,15 +105,56 @@ sudo usermod -aG docker $USER
 sudo apt install make -y
 ```
 
-### 2.4 환경 변수 파일 배치
+### 2.4 환경 변수 파일
+
+프로젝트는 환경별로 분리된 .env 파일을 사용합니다.
+
+#### 파일 위치
+
+```
+/home/ubuntu/project/
+├── .env.prod         # Production 환경 변수
+├── .env.dev          # Development 환경 변수
+└── backend/.env      # 로컬 개발용 (Git에 포함됨)
+```
+
+#### Production 환경 변수 (.env.prod)
+
+| 변수 | 설명 | 예시 |
+|------|------|------|
+| `SPRING_PROFILES_ACTIVE` | Spring 프로필 | `prod` |
+| `JWT_SECRET_KEY` | JWT 시크릿 (base64) | `openssl rand -base64 32` |
+| `MYSQL_ROOT_PASSWORD` | MySQL root 비밀번호 | 강력한 무작위 문자열 |
+| `MYSQL_DATABASE` | 데이터베이스명 | `dontlaugh_db` |
+| `MYSQL_USER` | 앱 DB 사용자 | `produser` |
+| `MYSQL_PASSWORD` | 앱 DB 비밀번호 | 강력한 무작위 문자열 |
+| `MINIO_ROOT_USER` | MinIO 관리자 | `prodadmin` |
+| `MINIO_ROOT_PASSWORD` | MinIO 비밀번호 | 강력한 무작위 문자열 |
+| `KAKAO_*` | Kakao OAuth 설정 | Kakao Developers 발급 |
+| `NAVER_*` | Naver OAuth 설정 | Naver Developers 발급 |
+| `GOOGLE_*` | Google OAuth 설정 | GCP Console 발급 |
+| `OPENVIDU_URL` | OpenVidu 서버 URL | `https://도메인:8443` |
+| `OPENVIDU_SECRET` | OpenVidu 시크릿 | OpenVidu 설치 시 생성 |
+| `GRAFANA_ADMIN_*` | Grafana 인증 | 모니터링 접근용 |
+| `VITE_API_URL` | Frontend API 경로 | `/api` |
+
+#### 초기 설정 및 보안
 
 ```bash
-# 프로젝트 루트에 환경 변수 파일 복사
-cp .env.prod /home/ubuntu/project/.env.prod
+# 1. 프로젝트 루트에 환경 변수 파일 생성
+cd /home/ubuntu/project
+# 2. .env.prod 파일 편집 (실제 값으로 수정)
+nano .env.prod
 
-# 권한 설정 (보안)
-chmod 600 /home/ubuntu/project/.env.prod
+# 3. 권한 설정 (보안 - 관리자만 읽기 가능)
+chmod 600 .env.prod .env.dev
+
+# 4. .gitignore 확인 (이미 포함되어 있어야 함)
+grep ".env.prod" .gitignore
 ```
+
+> [!CAUTION]
+> `.env.prod` 파일에는 민감한 정보가 포함됩니다. 절대 Git에 커밋하지 마세요!
 
 ---
 
@@ -373,6 +414,59 @@ make prod-app-up
 
 ---
 
+## 7. 레거시 명령어 호환
+
+ADR#003 적용 이전 버전과의 호환성을 위해 레거시 명령어도 지원합니다.
+
+### 7.1 명령어 매핑
+
+| 레거시 명령어 | 새 명령어 | 동작 |
+|--------------|----------|------|
+| `make prod-up` | `make data-prod-up` + `make infra-up` + `make prod-app-up` | 전체 Production 스택 시작 |
+| `make prod-down` | `make prod-app-down` | App만 중지 (DB 유지) |
+| `make dev-up` | `make data-dev-up` + `make dev-app-up` | 전체 Development 스택 시작 |
+| `make dev-down` | `make dev-app-down` | App만 중지 (DB 유지) |
+
+### 7.2 주요 변경사항
+
+> [!IMPORTANT]
+> ADR#003 이후, Data(DB)와 App(WAS)이 분리되었습니다.
+
+**변경 전 (단일 Compose)**:
+```bash
+docker compose up -d    # 모든 서비스 시작
+docker compose down     # ⚠️ DB도 함께 중단!
+```
+
+**변경 후 (분리 Compose)**:
+```bash
+make data-prod-up       # Data 서비스 시작 (최초 1회)
+make prod-app-up        # App 배포 (배포 때마다)
+make prod-app-down      # App 중지 (DB 영향 없음 ✅)
+```
+
+### 7.3 마이그레이션 가이드
+
+기존 단일 Compose 환경에서 마이그레이션 시:
+
+```bash
+# 1. 기존 환경 백업
+make backup-prod
+
+# 2. 기존 컨테이너 중지 (DB 데이터는 볼륨에 보존)
+docker compose -f docker-compose.yml down
+
+# 3. 새 구조로 시작
+make data-prod-up       # 기존 볼륨 자동 연결
+make infra-up
+make prod-app-up
+
+# 4. 정상 동작 확인
+make status
+```
+
+---
+
 ## 📞 지원
 
 문제 발생 시 다음 정보와 함께 문의:
@@ -384,3 +478,4 @@ make prod-app-up
 ---
 
 *마지막 업데이트: 2026-01-30*
+

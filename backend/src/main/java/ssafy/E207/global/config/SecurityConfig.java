@@ -67,7 +67,7 @@ public class SecurityConfig {
 								"/user/delete/profileImage",  // 회원가입 시 registerToken으로 접근
 								"/error",
 								"/connect/**",  // 웹소켓 프로토콜은 StompJwtInterceptor에서 jwt 토큰 검사
-								"/api/webhook") // openvidu 웹훅 이벤트(participant left, session destroyed) 들어오는 경로
+								"/webhook") // openvidu 웹훅 이벤트(participant left, session destroyed) 들어오는 경로
 						.permitAll()
 
 						.anyRequest().authenticated())

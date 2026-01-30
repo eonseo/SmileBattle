@@ -18,17 +18,17 @@ cd "$BACKEND_DIR"
 # 2. Green 컨테이너 중지
 echo ""
 echo "[1/5] Stopping Green container..."
-docker compose -f docker-compose.yml -f docker-compose.prod.yml stop was-green || true
+docker compose -f docker-compose.yml -f docker-compose.prod.yml stop prod-was-green || true
 
 # 3. 최신 코드로 이미지 빌드
 echo ""
 echo "[2/5] Building new Green image..."
-docker compose -f docker-compose.yml -f docker-compose.prod.yml build was-green
+docker compose -f docker-compose.yml -f docker-compose.prod.yml build prod-was-green
 
 # 4. Green 컨테이너 시작
 echo ""
 echo "[3/5] Starting Green container..."
-docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d was-green
+docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d prod-was-green
 
 # 5. Health Check 대기
 echo ""
@@ -49,7 +49,7 @@ done
 
 if [ $RETRY_COUNT -eq $MAX_RETRIES ]; then
     echo "✗ Green health check failed!"
-    echo "Deployment failed. Check logs with: docker compose logs was-green"
+    echo "Deployment failed. Check logs with: docker compose logs prod-was-green"
     exit 1
 fi
 
