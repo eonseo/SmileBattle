@@ -111,7 +111,7 @@ data-prod-down:
 	@echo "  ⚠️  WARNING: Stopping Production DB!"
 	@echo "=============================================="
 	@read -p "Are you sure? (yes/no): " confirm && [ "$$confirm" = "yes" ] && \
-		cd infra && docker compose -f docker-compose.data.prod.yml down || \
+		cd infra && docker compose -f docker-compose.data.prod.yml $(ENV_PROD) down || \
 		echo "Cancelled."
 
 data-dev-up:
@@ -207,8 +207,8 @@ prod-app-up:
 
 prod-app-down:
 	@echo "Stopping Production Application (DB unaffected)..."
-	cd backend && docker compose down
-	cd frontend && docker compose -f docker-compose.prod.yml down
+	cd backend && docker compose $(ENV_PROD) down
+	cd frontend && docker compose -f docker-compose.prod.yml $(ENV_PROD) down
 	@echo ""
 	@echo "✅ App stopped. DB is still running."
 
@@ -226,8 +226,8 @@ dev-app-up:
 
 dev-app-down:
 	@echo "Stopping Development Application (DB unaffected)..."
-	cd backend && docker compose -f docker-compose.dev.yml down
-	cd frontend && docker compose -f docker-compose.dev.yml down
+	cd backend && docker compose -f docker-compose.dev.yml $(ENV_DEV) down
+	cd frontend && docker compose -f docker-compose.dev.yml $(ENV_DEV) down
 
 # =============================================================================
 # Monitoring (Production Only)
