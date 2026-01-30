@@ -14,6 +14,8 @@ services:
     build:
       context: ./jenkins
       dockerfile: Dockerfile
+      args:
+        - DOCKER_GID=${DOCKER_GID:-999}
     container_name: jenkins
     restart: unless-stopped
     ports:
@@ -21,6 +23,8 @@ services:
       - "50000:50000"     # Jenkins Agent (JNLP)
     networks:
       - infra-net
+      - dev-net   # Develop 배포용
+      - prod-net  # Prod 배포용
     volumes:
       # Jenkins 홈 디렉토리 (영속 데이터)
       - jenkins_home:/var/jenkins_home

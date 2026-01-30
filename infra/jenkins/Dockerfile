@@ -18,7 +18,9 @@ RUN apt-get update && apt-get install -y \
     && rm -rf /var/lib/apt/lists/*
 
 # Jenkins 사용자를 docker 그룹에 추가 (호스트의 docker.sock 접근용)
-RUN groupadd -g 999 docker || true \
+# DOCKER_GID를 빌드 인자로 받아서 유동적으로 설정 (Default: 999)
+ARG DOCKER_GID=999
+RUN groupadd -g ${DOCKER_GID} docker || true \
     && usermod -aG docker jenkins
 
 # Jenkins 사용자로 복귀
