@@ -7,7 +7,7 @@ import { api } from "../lib/axios"
 
 function Navigation() {
     const { openModal } = useModalRouter()
-    const { nickname, accessToken, logout } = userStore()
+    const { nickname, profileImage, accessToken, logout } = userStore()
     const [showProfileMenu, setShowProfileMenu] = useState(false)
     const menuRef = useRef<HTMLDivElement>(null)
 
@@ -87,12 +87,16 @@ function Navigation() {
                     {accessToken ? (
                         <div className="relative" ref={menuRef}>
                             <button
-                                className="w-10 h-10 bg-gray-700 rounded-full flex items-center justify-center hover:bg-gray-600 transition-colors"
+                                className="w-10 h-10 bg-gray-700 rounded-full flex items-center justify-center hover:bg-gray-600 transition-colors overflow-hidden"
                                 onClick={() => setShowProfileMenu(!showProfileMenu)}
                             >
-                                <svg className="w-6 h-6 text-white" fill="currentColor" viewBox="0 0 20 20">
-                                    <path fillRule="evenodd" d="M10 9a3 3 0 100-6 3 3 0 000 6zm-7 9a7 7 0 1114 0H3z" clipRule="evenodd" />
-                                </svg>
+                                {profileImage ? (
+                                    <img src={profileImage} alt="프로필" className="w-full h-full object-cover" />
+                                ) : (
+                                    <svg className="w-6 h-6 text-white" fill="currentColor" viewBox="0 0 20 20">
+                                        <path fillRule="evenodd" d="M10 9a3 3 0 100-6 3 3 0 000 6zm-7 9a7 7 0 1114 0H3z" clipRule="evenodd" />
+                                    </svg>
+                                )}
                             </button>
 
                             {/* 드롭다운 메뉴 */}
@@ -100,10 +104,14 @@ function Navigation() {
                                 <div className="absolute right-0 mt-2 w-48 bg-black border border-white rounded-xl shadow-lg overflow-hidden z-50">
                                     {/* 프로필 이미지 */}
                                     <div className="flex justify-center pt-5 pb-3">
-                                        <div className="w-16 h-16 bg-gray-700 rounded-full flex items-center justify-center">
-                                            <svg className="w-9 h-9 text-white" fill="currentColor" viewBox="0 0 20 20">
-                                                <path fillRule="evenodd" d="M10 9a3 3 0 100-6 3 3 0 000 6zm-7 9a7 7 0 1114 0H3z" clipRule="evenodd" />
-                                            </svg>
+                                        <div className="w-16 h-16 bg-gray-700 rounded-full flex items-center justify-center overflow-hidden">
+                                            {profileImage ? (
+                                                <img src={profileImage} alt="프로필" className="w-full h-full object-cover" />
+                                            ) : (
+                                                <svg className="w-9 h-9 text-white" fill="currentColor" viewBox="0 0 20 20">
+                                                    <path fillRule="evenodd" d="M10 9a3 3 0 100-6 3 3 0 000 6zm-7 9a7 7 0 1114 0H3z" clipRule="evenodd" />
+                                                </svg>
+                                            )}
                                         </div>
                                     </div>
 

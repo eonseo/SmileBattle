@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useRef } from 'react'
 import axios from 'axios'
 import { api } from '../../lib/axios'
 import { signupStore } from '../../stores/signupStore'
@@ -23,9 +23,11 @@ function SignupTerms() {
     const [isSubmitting, setIsSubmitting] = useState(false)
 
     const allRequiredAgreed = termsAgreed && privacyAgreed
+    const isClosingRef = useRef(false)
 
     // 권한 검증
     useEffect(() => {
+        if (isClosingRef.current) return
         if (!isNicknameComplete) {
             openModal('signup-nickname')
         } else if (!isProfileComplete) {
@@ -65,6 +67,8 @@ function SignupTerms() {
     }
 
     const handleClose = async () => {
+        isClosingRef.current = true
+
         // MinIO에 업로드된 이미지가 있으면 삭제
         await deleteUploadedImage()
 
