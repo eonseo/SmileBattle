@@ -63,8 +63,7 @@ services:
     volumes:
       - ./nginx-proxy/nginx.conf:/etc/nginx/nginx.conf:ro
       - ./nginx-proxy/conf.d:/etc/nginx/conf.d:ro
-      # 호스트의 LetsEncrypt 인증서 경로 마운트 (읽기 전용)
-      - /etc/letsencrypt:/etc/letsencrypt:ro
+      - ./nginx-proxy/ssl:/etc/nginx/ssl:ro
       - ../logs/nginx:/var/log/nginx
     deploy:
       resources:

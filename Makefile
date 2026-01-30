@@ -134,7 +134,21 @@ data-dev-down:
 # prod-net, dev-net이 먼저 생성되어 있어야 합니다.
 # =============================================================================
 
-infra-up:
+# =============================================================================
+# Helper Commands
+# =============================================================================
+
+copy-certs:
+	@echo "=============================================="
+	@echo "  Copying SSL Certificates..."
+	@echo "=============================================="
+	@mkdir -p infra/nginx-proxy/ssl
+	@sudo cp -L /etc/letsencrypt/live/i14e207.p.ssafy.io/fullchain.pem infra/nginx-proxy/ssl/ || echo "⚠️  Warning: SSL cert not found (Skip if local)"
+	@sudo cp -L /etc/letsencrypt/live/i14e207.p.ssafy.io/privkey.pem infra/nginx-proxy/ssl/ || echo "⚠️  Warning: SSL key not found (Skip if local)"
+	@sudo chmod 644 infra/nginx-proxy/ssl/*.pem || true
+	@echo "✅ SSL Certificates copied!"
+
+infra-up: copy-certs
 	@echo "=============================================="
 	@echo "  Starting Infrastructure..."
 	@echo "  (Jenkins + Nginx Proxy)"
@@ -144,8 +158,10 @@ infra-up:
 	@# dev-net이 없으면 생성 (개발 환경 미사용 시에도 infra 실행 가능)
 	@docker network inspect dev-net >/dev/null 2>&1 || docker network create --driver bridge --subnet 172.21.0.0/16 dev-net
 	cd infra && docker compose $(ENV_PROD) up -d
+	@# Nginx가 실행 중이면 설정/인증서 리로드 (중단 없이 적용)
+	@docker exec nginx-proxy nginx -s reload 2>/dev/null || true
 	@echo ""
-	@echo "✅ Infrastructure started!"
+	@echo "✅ Infrastructure started (and reloaded)!"
 	@echo "   Jenkins: http://localhost:8080"
 
 infra-down:
