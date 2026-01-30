@@ -81,6 +81,31 @@ public class MinioService {
                             .build()
             );
 
+            // MinioClient는 Base Domain(예: https://host)만으로 URL을 생성했으므로,
+            // 우리가 원하는 Nginx 경로(/objects)가 빠져있음.
+            // 따라서 presignedUrl의 시작 부분을 config의 externalEndpoint로 교체하여 경로를 삽입함.
+            try {
+                java.net.URI uri = new java.net.URI(minioConfig.getExternalEndpoint());
+                String schemeAuth = uri.getScheme() + "://" + uri.getAuthority();
+                
+                // 생성된 URL: https://host/bucket/key...
+                // 목표 URL: https://host/objects/bucket/key... (externalEndpoint가 https://host/objects인 경우)
+                
+                // 단순 replaceFirst는 위험할 수 있으니, Base URL 부분을 정확히 Config의 전체 Endpoint로 치환
+                // 단, 슬래시 중복 방지 로직 필요
+                
+                String cleanExternalEndpoint = minioConfig.getExternalEndpoint();
+                if (cleanExternalEndpoint.endsWith("/")) {
+                    cleanExternalEndpoint = cleanExternalEndpoint.substring(0, cleanExternalEndpoint.length() - 1);
+                }
+                
+                presignedUrl = presignedUrl.replaceFirst(java.util.regex.Pattern.quote(schemeAuth), cleanExternalEndpoint);
+                
+            } catch (Exception e) {
+                log.warn("[MinIO] URL Path Injection Failed: {}", e.getMessage());
+                // 실패해도 원본 유지
+            }
+
             log.info("[MinIO] Presigned URL 생성 완료: userIdentifier={}, objectKey={}", userIdentifier, objectKey);
             return UploadProfileImageResponse.of(presignedUrl, objectKey);
 
