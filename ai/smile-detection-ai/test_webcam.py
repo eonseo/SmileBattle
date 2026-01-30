@@ -3,24 +3,21 @@
 MediaPipe 얼굴 탐지 + 다중 인물 지원
 """
 import cv2
-import torch
-import yaml
 import numpy as np
+import onnxruntime as ort
 import time
 from collections import deque
 from pathlib import Path
 import mediapipe as mp
 
-from src.models.smile_detector_dual import DualHeadSmileDetector
-
 
 # 설정 (CPU 최적화)
-SEQUENCE_LENGTH = 2       # LSTM에 넣을 프레임 수
+SEQUENCE_LENGTH = 5       # LSTM에 넣을 프레임 수
 EMA_ALPHA = 0.3           # 지수이동평균 계수 (낮을수록 부드러움)
 INFERENCE_FPS = 6         # 추론 빈도 제한
 
 # 웃음 판별 설정 (기본값, 트랙바로 조절 가능)
-SMILE_THRESHOLD = 18      # 웃음 확률 임계값 (0-100)
+SMILE_THRESHOLD = 28      # 웃음 확률 임계값 (0-100) - 10 Epochs 최적값
 SMILE_DURATION = 2        # 최소 웃음 지속시간 (0.1초 단위, 2 = 0.2초)
 
 # 얼굴 탐지 설정
@@ -28,27 +25,22 @@ MAX_FACES = 4             # 최대 탐지 얼굴 수
 FACE_PADDING = 0.3        # 얼굴 박스 패딩 (30%)
 
 
-def load_model(checkpoint_path: str, config: dict, device: torch.device):
-    """모델 로드"""
-    model = DualHeadSmileDetector(config['model'])
-    checkpoint = torch.load(checkpoint_path, map_location=device, weights_only=False)
-    model.load_state_dict(checkpoint['model_state_dict'])
-    model.to(device)
-    model.eval()
-    print(f"모델 로드 완료: {checkpoint_path}")
-    print(f"Best Val Loss: {checkpoint.get('val_loss', 'N/A')}")
-    return model
+def load_model(model_path: str):
+    """ONNX 모델 로드"""
+    session = ort.InferenceSession(model_path, providers=['CPUExecutionProvider'])
+    print(f"ONNX 모델 로드 완료: {model_path}")
+    return session
 
 
 def preprocess_face(face_img, image_size=(224, 224)):
-    """얼굴 이미지 전처리 -> (C, H, W) 텐서 반환"""
+    """얼굴 이미지 전처리 -> (C, H, W) numpy 배열 반환"""
     resized = cv2.resize(face_img, image_size)
     normalized = resized.astype(np.float32) / 255.0
     mean = np.array([0.485, 0.456, 0.406])
     std = np.array([0.229, 0.224, 0.225])
     normalized = (normalized - mean) / std
-    tensor = torch.from_numpy(normalized.transpose(2, 0, 1)).float()
-    return tensor  # (C, H, W)
+    arr = normalized.transpose(2, 0, 1).astype(np.float32)
+    return arr  # (C, H, W)
 
 
 def extract_face(frame, detection, padding=FACE_PADDING):
@@ -86,18 +78,9 @@ class FaceTracker:
 
 
 def main():
-    # 설정 로드
-    config_path = Path(__file__).parent / "config.yaml"
-    with open(config_path, 'r', encoding='utf-8') as f:
-        config = yaml.safe_load(f)
-
-    # 디바이스 설정 (서버는 CPU만 지원)
-    device = torch.device('cpu')
-    print(f"Device: {device}")
-
-    # 모델 로드
-    checkpoint_path = Path(__file__).parent / "checkpoints" / "best_model.pth"
-    model = load_model(str(checkpoint_path), config, device)
+    # ONNX 모델 로드 (파인튜닝 모델 사용)
+    model_path = Path(__file__).parent / "models" / "smile_detector_finetuned.onnx"
+    model = load_model(str(model_path))
 
     # MediaPipe 얼굴 탐지 초기화
     face_detection = mp.solutions.face_detection.FaceDetection(
@@ -171,21 +154,25 @@ def main():
 
             # 추론
             if should_infer and len(tracker.frame_buffer) >= SEQUENCE_LENGTH:
-                seq_tensor = torch.stack(list(tracker.frame_buffer), dim=0)
-                seq_tensor = seq_tensor.unsqueeze(0).to(device)
+                seq_array = np.stack(list(tracker.frame_buffer), axis=0)
+                seq_array = np.expand_dims(seq_array, axis=0)  # (1, seq, C, H, W)
 
-                with torch.no_grad():
-                    smile_prob, emotion_logits = model(seq_tensor)
-                    emotion_probs = torch.softmax(emotion_logits, dim=1)
+                input_name = model.get_inputs()[0].name
+                outputs = model.run(None, {input_name: seq_array})
+                smile_prob, emotion_logits = outputs[0], outputs[1]
+
+                # softmax for emotions
+                emotion_logits = emotion_logits[0]
+                emotion_probs = np.exp(emotion_logits) / np.sum(np.exp(emotion_logits))
 
                 # EMA 적용
-                raw_smile = smile_prob.item()
+                raw_smile = float(smile_prob[0])
                 tracker.ema_smile = EMA_ALPHA * raw_smile + (1 - EMA_ALPHA) * tracker.ema_smile
 
                 if tracker.ema_emotions is None:
-                    tracker.ema_emotions = emotion_probs[0].cpu().numpy()
+                    tracker.ema_emotions = emotion_probs
                 else:
-                    tracker.ema_emotions = (EMA_ALPHA * emotion_probs[0].cpu().numpy()
+                    tracker.ema_emotions = (EMA_ALPHA * emotion_probs
                                             + (1 - EMA_ALPHA) * tracker.ema_emotions)
 
             # 웃음 지속시간 체크

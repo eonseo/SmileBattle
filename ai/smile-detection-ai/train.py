@@ -10,6 +10,8 @@ import sys
 import os
 from pathlib import Path
 import argparse
+import mlflow
+import mlflow.pytorch
 
 # Windows 콘솔 인코딩 설정
 if sys.platform == 'win32':
@@ -37,8 +39,12 @@ from utils import load_config
 
 def parse_args():
     """명령줄 인자 파싱"""
+    # 프로젝트 루트 경로 (train.py 위치 기준)
+    project_root = Path(__file__).parent
+    default_config = str(project_root / 'config.yaml')
+
     parser = argparse.ArgumentParser(description='Dual-Head 모델 학습')
-    parser.add_argument('--config', type=str, default='config.yaml', help='설정 파일 경로')
+    parser.add_argument('--config', type=str, default=default_config, help='설정 파일 경로')
     parser.add_argument('--batch-size', type=int, default=None, help='배치 크기')
     parser.add_argument('--epochs', type=int, default=None, help='Epoch 수')
     parser.add_argument('--lr', type=float, default=None, help='Learning rate')
@@ -103,7 +109,7 @@ def create_dataloaders(config, use_smiles=True, balanced=False, ratio=0.5):
         print("\n[3/3] SMILES 로딩...")
         try:
             smiles_dataset = SMILESDataset(
-                root_dir="data/raw/smiles",
+                root_dir="data/raw/smiles/smiles",
                 transform=get_smiles_transforms(image_size=image_size, augment=True)
             )
         except Exception as e:
@@ -195,6 +201,10 @@ def main():
     print(f"✓ Epochs: {training_config['epochs']}")
     print(f"✓ Learning rate: {training_config['learning_rate']}")
 
+    # MLflow 실험 시작
+    mlflow.set_experiment("smile-detector-baseline")
+    mlflow.start_run(run_name="baseline-training")
+
     # 데이터 로더 생성
     train_loader, val_loader = create_dataloaders(
         config,
@@ -236,8 +246,7 @@ def main():
         optimizer,
         mode='min',
         factor=0.5,
-        patience=5,
-        verbose=True
+        patience=5
     )
 
     # Trainer
@@ -250,12 +259,29 @@ def main():
         use_tensorboard=False  # 필요 시 True
     )
 
+    # MLflow 파라미터 로깅
+    mlflow.log_params({
+        "batch_size": training_config['batch_size'],
+        "epochs": training_config['epochs'],
+        "learning_rate": training_config['learning_rate'],
+        "weight_decay": training_config.get('weight_decay', 0.0001),
+        "device": device,
+        "backbone": config.model.get('backbone', 'mobilenet_v3_small'),
+        "lstm_hidden_size": config.model.get('lstm', {}).get('hidden_size', 128),
+        "head1_weight": loss_config.get('head1_weight', 1.0),
+        "head2_weight": loss_config.get('head2_weight', 1.0),
+        "use_smiles": not args.no_smiles,
+        "balanced_sampling": args.balanced,
+    })
+    mlflow.set_tag("experiment_type", "baseline")
+    mlflow.set_tag("dataset", "GENKI-4K + FER2013" + (" + SMILES" if not args.no_smiles else ""))
+
     # 체크포인트 재시작 (옵션)
     if args.checkpoint is not None:
         trainer.load_checkpoint(args.checkpoint)
 
     # 학습 시작
-    trainer.fit(
+    history = trainer.fit(
         train_loader=train_loader,
         val_loader=val_loader,
         epochs=training_config['epochs'],
@@ -264,8 +290,40 @@ def main():
         save_best_only=training_config.get('save_best_only', True)
     )
 
+    # MLflow 메트릭 로깅 (에포크별)
+    if history:
+        for epoch in range(len(history.get('train_loss', []))):
+            mlflow.log_metrics({
+                "train_loss": history['train_loss'][epoch],
+                "train_head1_loss": history['train_head1_loss'][epoch],
+                "train_head2_loss": history['train_head2_loss'][epoch],
+                "val_loss": history['val_loss'][epoch],
+                "val_head1_loss": history['val_head1_loss'][epoch],
+                "val_head2_loss": history['val_head2_loss'][epoch],
+                "learning_rate": history.get('learning_rate', [training_config['learning_rate']])[epoch]
+            }, step=epoch)
+
+        # 최종 메트릭 로깅
+        mlflow.log_metrics({
+            "final_train_loss": history['train_loss'][-1],
+            "final_val_loss": history['val_loss'][-1],
+            "best_val_loss": min(history['val_loss'])
+        })
+
+    # 모델 및 아티팩트 로깅
+    best_model_path = trainer.checkpoint_dir / 'best_model.pth'
+    mlflow.log_artifact(str(best_model_path))
+
+    history_path = trainer.checkpoint_dir / 'training_history.json'
+    if history_path.exists():
+        mlflow.log_artifact(str(history_path))
+
+    # MLflow 종료
+    mlflow.end_run()
+
     print("\n✅ 학습 완료!")
-    print(f"Best model: {trainer.checkpoint_dir / 'best_model.pth'}")
+    print(f"Best model: {best_model_path}")
+    print(f"MLflow run logged successfully!")
 
 
 if __name__ == "__main__":

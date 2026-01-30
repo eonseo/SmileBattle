@@ -143,7 +143,7 @@ function Random() {
                             disabled={!currentCameraId || !currentMicId}
                             className={`w-full py-3 rounded-full font-bold transition-all ${currentCameraId && currentMicId
                                     ? 'bg-white text-black hover:bg-gray-100'
-                                    : 'bg-gray-700 text-gray-400 cursor-not-allowed text-sm'
+                                    : 'bg-gray-700 text-gray-400 cursor-not-allowed text-sm opacity-70'
                                 }`}
                         >
                             {currentCameraId && currentMicId ? (

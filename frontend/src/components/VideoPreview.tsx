@@ -22,9 +22,11 @@ function VideoPreview({
     const {
         cameras,
         cameraStream,
+        currentCameraId,
         loadCameras,
         startCamera,
         mics,
+        currentMicId,
         loadMics,
         startMic,
         stopMic,
@@ -83,7 +85,7 @@ function VideoPreview({
             {showControls && (
                 <div className="absolute bottom-3 left-3 text-amber-50">
                     <button
-                        className='bg-emerald-400 rounded p-1 mr-2'
+                        className={`rounded-full px-2 py-1 text-[10px] mr-2 sm:px-2.5 sm:py-1.5 sm:text-[11px] ${cameraStream ? 'bg-[#00FF88] text-black' : 'bg-gray-600 text-gray-300'}`}
                         onClick={() => {
                             setShowCameraList(!showCameraList)
                             setShowMicList(false)
@@ -93,7 +95,7 @@ function VideoPreview({
                         카메라 테스트
                     </button>
                     <button
-                        className='bg-emerald-400 rounded p-1'
+                        className={`rounded-full px-2 py-1 text-[10px] sm:px-2.5 sm:py-1.5 sm:text-[11px] ${micStream ? 'bg-[#00FF88] text-black' : 'bg-gray-600 text-gray-300'}`}
                         onClick={() => {
                             setShowCameraList(false)
                             setShowMicList(!showMicList)

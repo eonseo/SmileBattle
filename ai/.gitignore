@@ -54,6 +54,10 @@ Thumbs.db
 runs/
 logs/tensorboard/
 
+# MLflow
+mlruns/
+mlartifacts/
+
 # Temporary files
 tmpclaude*
 *.tmp
@@ -61,3 +65,4 @@ tmpclaude*
 # Large binary files in docs
 docs/*.zip
 docs/*.html
+
