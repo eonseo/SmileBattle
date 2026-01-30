@@ -95,6 +95,11 @@ Jenkins 관리자 페이지(`Manage Jenkins` > `Credentials`)에서 다음 ID로
 
 ---
 
-## ⚠️ 6. 주의사항
+## ⚠️ 6. 주의사항 및 트러블슈팅
+- **Git CRLF**: `scripts/*.sh` 파일은 반드시 LF로 저장되어야 합니다. `.gitattributes` 파일이 이를 강제하지만, 로컬에서 파일이 깨져 보일 경우 `git add --renormalize .`를 실행하세요.
+- **Rollback (긴급 복구)**: 배포 직후 문제가 발생하면, 이전 버전(반대쪽 Traffic)으로 즉시 전환할 수 있습니다.
+    ```bash
+    # 현재 Blue에 배포했다가 문제가 생긴 경우 -> Green으로 복구
+    ./scripts/switch-upstream.sh green
+    ```
 - **Gradle 권한**: 리포지토리의 `gradlew` 파일에 실행 권한(`chmod +x`)이 있어야 합니다.
-- **Docker in Docker**: Jenkins가 호스트의 Docker를 사용하므로, `make` 명령어나 `docker compose` 명령어가 컨테이너 내부에서 실행될 때 경로나 볼륨 마운트에 주의해야 합니다. (현재 설정은 호스트 마운트 방식이므로 호스트 경로 기준으로 동작)
