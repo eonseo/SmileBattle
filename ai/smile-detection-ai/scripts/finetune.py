@@ -16,6 +16,8 @@ from datetime import datetime
 import sys
 import json
 from sklearn.model_selection import train_test_split
+import mlflow
+import mlflow.pytorch
 
 # 프로젝트 경로 추가
 script_dir = Path(__file__).resolve().parent
@@ -105,17 +107,45 @@ class CollectedDataset(Dataset):
         }
 
 
-def load_baseline_model(onnx_path: Path, config: dict, device: str = 'cpu'):
+def load_baseline_model(onnx_path: Path, config: dict, device: str = 'cpu', baseline_pth: Path = None):
     """
-    Baseline ONNX 모델의 가중치를 PyTorch 모델로 로드
-    (ONNX -> PyTorch 직접 변환은 복잡하므로, 새로 초기화하고 파인튜닝)
+    Baseline PyTorch 모델 가중치 로드 (진짜 파인튜닝)
+
+    Args:
+        onnx_path: Baseline ONNX 경로 (참고용, 사용 안 함)
+        config: 모델 설정
+        device: 디바이스
+        baseline_pth: Baseline PyTorch 모델 경로 (*.pth)
     """
     print(f"\n{'='*60}")
-    print("모델 초기화 (Baseline ONNX는 참고용)")
+    print("Baseline 모델 가중치 로드 (진짜 파인튜닝)")
     print(f"{'='*60}")
 
     model = DualHeadSmileDetector(config)
     print(f"[OK] DualHeadSmileDetector 생성 완료")
+
+    # Baseline 가중치 로드
+    if baseline_pth is not None and baseline_pth.exists():
+        print(f"\n✅ Baseline 가중치 로드 중...")
+        print(f"  경로: {baseline_pth}")
+        checkpoint = torch.load(baseline_pth, map_location=device)
+
+        # Checkpoint 형식 확인 (전체 checkpoint vs state_dict만)
+        if 'model_state_dict' in checkpoint:
+            # 전체 checkpoint 형식
+            model.load_state_dict(checkpoint['model_state_dict'])
+            print(f"  [OK] Checkpoint에서 가중치 로드 완료!")
+            if 'epoch' in checkpoint:
+                print(f"  Baseline epoch: {checkpoint['epoch']}")
+        else:
+            # 단순 state_dict 형식
+            model.load_state_dict(checkpoint)
+            print(f"  [OK] 가중치 로드 완료!")
+
+        print(f"  이제 낮은 learning rate로 파인튜닝 시작합니다.")
+    else:
+        print(f"\n⚠️  Baseline 가중치 파일 없음: {baseline_pth}")
+        print(f"  처음부터 학습합니다 (파인튜닝 아님)")
 
     # 파라미터 수 출력
     params = model.get_num_params()
@@ -200,6 +230,7 @@ def main():
     csv_path = data_dir / "labels.csv"
     images_dir = data_dir / "images"
     baseline_onnx = project_root / "models" / "smile_detector.onnx"
+    baseline_pth = project_root / "checkpoints" / "baseline_pretrained.pth"
 
     print(f"\n{'='*60}")
     print("파인튜닝 설정")
@@ -208,10 +239,15 @@ def main():
     print(f"CSV path: {csv_path}")
     print(f"Images directory: {images_dir}")
     print(f"Baseline ONNX: {baseline_onnx}")
+    print(f"Baseline PTH: {baseline_pth}")
     print(f"Checkpoint directory: {checkpoint_dir}")
     print(f"Device: {args.device}")
     print(f"Epochs: {args.epochs}")
     print(f"Batch size: {args.batch_size}")
+
+    # MLflow 실험 시작
+    mlflow.set_experiment("smile-detector-finetuning")
+    mlflow.start_run(run_name=f"finetuning-{datetime.now().strftime('%Y%m%d_%H%M%S')}")
     print(f"Learning rate: {args.lr}")
     print(f"Validation split: {args.val_split}")
     print(f"{'='*60}")
@@ -290,8 +326,25 @@ def main():
     print(f"Train batches: {len(train_loader)}")
     print(f"Val batches: {len(val_loader)}")
 
-    # 모델 로드
-    model = load_baseline_model(baseline_onnx, model_config, args.device)
+    # 모델 로드 (Baseline 가중치 로드)
+    model = load_baseline_model(baseline_onnx, model_config, args.device, baseline_pth=baseline_pth)
+
+    # MLflow 파라미터 로깅
+    mlflow.log_params({
+        "batch_size": args.batch_size,
+        "epochs": args.epochs,
+        "learning_rate": args.lr,
+        "weight_decay": 0.01,
+        "device": args.device,
+        "val_split": args.val_split,
+        "train_samples": len(train_indices),
+        "val_samples": len(val_indices),
+        "backbone": model_config.get('backbone', 'mobilenet_v3_small'),
+        "baseline_loaded": baseline_pth.exists()
+    })
+    mlflow.set_tag("experiment_type", "finetuning")
+    mlflow.set_tag("dataset", "Korean Collected Data")
+    mlflow.set_tag("baseline_path", str(baseline_pth))
 
     # Loss function (Head1만 사용)
     criterion = MultiTaskLoss(
@@ -327,7 +380,7 @@ def main():
     )
 
     # 학습 시작
-    trainer.fit(
+    history = trainer.fit(
         train_loader=train_loader,
         val_loader=val_loader,
         epochs=args.epochs,
@@ -335,6 +388,23 @@ def main():
         early_stopping_patience=10,
         save_best_only=True
     )
+
+    # MLflow 메트릭 로깅 (에포크별)
+    if history:
+        for epoch in range(len(history.get('train_loss', []))):
+            mlflow.log_metrics({
+                "train_loss": history['train_loss'][epoch],
+                "train_head1_loss": history['train_head1_loss'][epoch],
+                "val_loss": history['val_loss'][epoch],
+                "val_head1_loss": history['val_head1_loss'][epoch],
+            }, step=epoch)
+
+        # 최종 메트릭 로깅
+        mlflow.log_metrics({
+            "final_train_loss": history['train_loss'][-1],
+            "final_val_loss": history['val_loss'][-1],
+            "best_val_loss": float(trainer.best_val_loss)
+        })
 
     # Best 모델 로드
     print(f"\n{'='*60}")
@@ -370,6 +440,18 @@ def main():
     with open(summary_path, 'w', encoding='utf-8') as f:
         json.dump(summary, f, indent=2, ensure_ascii=False)
 
+    # MLflow 아티팩트 로깅
+    mlflow.log_artifact(str(checkpoint_dir / 'best_model.pth'))
+    mlflow.log_artifact(str(onnx_save_path))
+    mlflow.log_artifact(str(summary_path))
+
+    history_path = checkpoint_dir / 'training_history.json'
+    if history_path.exists():
+        mlflow.log_artifact(str(history_path))
+
+    # MLflow 종료
+    mlflow.end_run()
+
     print(f"\n{'='*60}")
     print("파인튜닝 완료!")
     print(f"{'='*60}")
@@ -377,9 +459,11 @@ def main():
     print(f"ONNX model: {onnx_save_path}")
     print(f"Checkpoint directory: {checkpoint_dir}")
     print(f"Training summary: {summary_path}")
+    print(f"MLflow run logged successfully!")
     print(f"\n다음 단계:")
     print(f"  1. 평가 실행: python scripts/evaluate_baseline.py --model {onnx_save_path} --data data/eval")
     print(f"  2. Baseline과 비교")
+    print(f"  3. MLflow UI 확인: mlflow ui (http://localhost:5000)")
     print(f"{'='*60}")
 
 
