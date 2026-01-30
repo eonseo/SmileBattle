@@ -48,10 +48,23 @@ docker exec jenkins cat /var/jenkins_home/secrets/initialAdminPassword
 ## 🔐 3. 필수 Credentials 등록
 Jenkins 관리자 페이지(`Manage Jenkins` > `Credentials`)에서 다음 ID로 Secret을 등록해야 파이프라인이 정상 동작합니다.
 
+### 3.1 소스코드 및 레지스트리 접근
 | ID | Type | 설명 |
 | :--- | :--- | :--- |
 | `gitlab-credentials` | Username with password | GitLab ID / Access Token |
 | `docker-hub-credentials` | Username with password | (선택) Docker Hub ID / Access Token |
+
+### 3.2 환경변수 파일 (`.env`) 등록 🌟
+보안을 위해 `.env` 파일 내용은 Git에 포함되지 않으므로, Jenkins에 **Secret File** 형태로 등록해야 합니다.
+
+1. `Add Credentials` 클릭.
+2. **Kind**: `Secret file` 선택.
+3. **File**: 
+    - `env-dev`: 로컬의 `.env.dev` 파일 업로드 (+ `DOCKER_GID` 확인)
+    - `env-prod`: 로컬의 `.env.prod` 파일 업로드 (+ `DOCKER_GID` 확인)
+4. **ID**: 각각 `env-dev`, `env-prod` 입력.
+
+> **Note**: `.env` 파일 내용이 변경되면 Jenkins에서 해당 Credential을 업데이트(재업로드) 해야 합니다.
 
 ---
 
@@ -75,8 +88,9 @@ Jenkins 관리자 페이지(`Manage Jenkins` > `Credentials`)에서 다음 ID로
 
 ### Production Stage (`main`)
 1. **Checkout**: `main` 브랜치 코드 다운로드.
-2. **Build**: `./gradlew build -Pprofile=prod` 실행.
-3. **Deploy**: `make deploy-prod` 명령어를 호출하여 **Blue/Green 무중단 배포** 수행.
+2. **Build (Prod)**: Backend(`dev-was`)를 테스트 없이 빌드합니다. (테스트는 Develop 단계에서 완료 가정)
+3. **Deploy Frontend**: `make deploy-frontend`를 호출하여 프론트엔드를 배포합니다. (`.env.prod` 주입)
+4. **Deploy Backend**: `make deploy-prod` 명령어를 호출하여 **Blue/Green 무중단 배포** 수행.
    - Nginx 설정을 확인하고 Traffic을 전환합니다.
 
 ---

@@ -45,12 +45,17 @@ pipeline {
                 stage('Deploy (Dev)') {
                     steps {
                         script {
-                            // dev-net 네트워크 기반 배포
-                            // Makefile의 dev-app-up 타겟 활용 가능 여부 확인 필요
-                            // 여기서는 docker compose 직접 호출 예시
                             dir('backend') {
+                                // Jenkins Secret File에서 .env.dev 복원
+                                withCredentials([file(credentialsId: 'env-dev', variable: 'ENV_FILE')]) {
+                                    sh 'cp $ENV_FILE ../.env.dev'
+                                }
+
+                                // dev-net 네트워크 기반 배포
+                                // Makefile의 dev-app-up 타겟 활용 가능 여부 확인 필요
+                                // 여기서는 docker compose 직접 호출 예시
                                 sh "docker compose -f docker-compose.dev.yml down || true"
-                                sh "docker compose -f docker-compose.dev.yml up -d --build"
+                                sh "docker compose --env-file ../.env.dev -f docker-compose.dev.yml up -d --build"
                             }
                         }
                     }
@@ -75,26 +80,29 @@ pipeline {
                     }
                 }
 
-                stage('Deploy (Prod - Blue/Green)') {
+                stage('Deploy Frontend') {
                     steps {
                         script {
-                            // Makefile의 배포 스크립트 활용
-                            // make deploy-prod (Blue/Green 로직 포함)
-                            // Jenkins Agent가 호스트의 connect 되어 있으므로 make 명령 실행 가능
-                            // 단, make가 설치되어 있어야 함. 없다면 쉘 스크립트 직접 호출.
+                            // Jenkins Secret File에서 .env.prod 복원
+                            withCredentials([file(credentialsId: 'env-prod', variable: 'ENV_FILE')]) {
+                                sh 'cp $ENV_FILE .env.prod'
+                            }
+                            
+                            // Frontend 배포 (Env 주입 포함)
+                            sh "make deploy-frontend"
+                        }
+                    }
+                }
 
-                            // 1. 현재 Active 환경 확인 (Blue/Green)
-                            // 2. New 환경 배포
-                            // 3. Health Check
-                            // 4. Traffic Switch
-                            
-                            // 예시: deploy-blue.sh 또는 deploy-green.sh 호출 로직 가정을 위해 
-                            // Makefile 명령어를 사용하는 것이 가장 깔끔함.
-                            // Jenkins 컨테이너 내부에는 make가 없을 수 있으므로 설치하거나 쉘 직접 실행.
-                            
-                            // 여기서는 인프라에 정의된 Makefile을 사용한다고 가정 (Docker in Docker)
-                            // Makefile이 프로젝트 루트에 존재함.
-                            
+                stage('Deploy Backend (Blue/Green)') {
+                    steps {
+                        script {
+                            // Jenkins Secret File에서 .env.prod 복원
+                            withCredentials([file(credentialsId: 'env-prod', variable: 'ENV_FILE')]) {
+                                sh 'cp $ENV_FILE .env.prod'
+                            }
+
+                            // Backend Blue/Green 자동 배포
                             sh "make deploy-prod" 
                         }
                     }
