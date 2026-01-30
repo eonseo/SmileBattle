@@ -5,6 +5,8 @@ import Room from '../pages/Room';
 import NotFound from '../pages/NotFound';
 import MainLayout from '../components/layouts/MainLayout';
 import OAuthCallback from '../pages/oauth/OAuthCallback';
+import MatchLoad from '../pages/MatchLoad';
+import MatchingScreen from '../pages/MatchingScreen';
 
 export const router = createBrowserRouter([
   {
@@ -17,6 +19,8 @@ export const router = createBrowserRouter([
         children: [
           { index: true, element: <Random /> },
           { path: 'room', element: <Room /> },
+          { path: 'match-load', element: <MatchLoad /> },
+          { path: 'matching-screen', element: <MatchingScreen /> },
         ],
       },
     ],
