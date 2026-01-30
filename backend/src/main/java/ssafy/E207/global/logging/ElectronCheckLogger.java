@@ -1,4 +1,4 @@
-package ssafy.E207.global.interceptor;
+package ssafy.E207.global.logging;
 
 import java.nio.file.AccessDeniedException;
 
@@ -9,7 +9,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
 @Component
-public class ElectronCheckInterceptor implements HandlerInterceptor {
+public class ElectronCheckLogger implements HandlerInterceptor {
 	@Override
 	public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) throws
 		AccessDeniedException {
