@@ -22,6 +22,7 @@ services:
     environment:
       - SPRING_PROFILES_ACTIVE=dev
       - SERVER_PORT=8080
+      - SERVER_SSL_ENABLED=false
       - JAVA_OPTS=-Xms512m -Xmx1024m
       - LOG_LEVEL=DEBUG
 

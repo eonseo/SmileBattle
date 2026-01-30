@@ -41,8 +41,12 @@ if [ "$CONFIRM" != "yes" ]; then
     exit 0
 fi
 
-# MySQL 컨테이너 이름 확인
-MYSQL_CONTAINER="mysql"
+# MySQL 컨테이너 이름 (환경에 따라 다름)
+if [ "$ENV" == "prod" ]; then
+    MYSQL_CONTAINER="prod-mysql"
+else
+    MYSQL_CONTAINER="dev-mysql"
+fi
 
 if ! docker ps | grep -q "$MYSQL_CONTAINER"; then
     echo "✗ MySQL container not running!"
@@ -51,9 +55,9 @@ fi
 
 # 환경 변수 파일 로드
 if [ "$ENV" == "prod" ]; then
-    ENV_FILE="$PROJECT_ROOT/backend/.env.prod"
+    ENV_FILE="$PROJECT_ROOT/.env.prod"
 else
-    ENV_FILE="$PROJECT_ROOT/backend/.env.dev"
+    ENV_FILE="$PROJECT_ROOT/.env.dev"
 fi
 
 if [ ! -f "$ENV_FILE" ]; then

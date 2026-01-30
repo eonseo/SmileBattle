@@ -22,7 +22,7 @@ pipeline {
         SCRIPTS_DIR = 'scripts'
 
         // Docker Compose 파일
-        COMPOSE_FILE = 'docker-compose.prod.yml'
+        COMPOSE_FILES = '-f docker-compose.yml -f docker-compose.prod.yml'
     }
 
     options {
@@ -122,9 +122,9 @@ pipeline {
                 echo "🐳 Building Docker image for ${DEPLOY_TARGET}..."
                 dir("${BACKEND_DIR}") {
                     script {
-                        def serviceName = "was-${DEPLOY_TARGET}"
+                        def serviceName = "prod-was-${DEPLOY_TARGET}"
                         sh """
-                            docker compose -f ${COMPOSE_FILE} build ${serviceName}
+                            docker compose ${COMPOSE_FILES} build ${serviceName}
                         """
                     }
                 }
@@ -139,16 +139,16 @@ pipeline {
                 echo "🚀 Deploying to ${DEPLOY_TARGET}..."
                 dir("${BACKEND_DIR}") {
                     script {
-                        def serviceName = "was-${DEPLOY_TARGET}"
+                        def serviceName = "prod-was-${DEPLOY_TARGET}"
 
                         // 기존 컨테이너 중지
                         sh """
-                            docker compose -f ${COMPOSE_FILE} stop ${serviceName} || true
+                            docker compose ${COMPOSE_FILES} stop ${serviceName} || true
                         """
 
                         // 새 컨테이너 시작
                         sh """
-                            docker compose -f ${COMPOSE_FILE} up -d ${serviceName}
+                            docker compose ${COMPOSE_FILES} up -d ${serviceName}
                         """
                     }
                 }

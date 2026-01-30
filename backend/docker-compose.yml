@@ -26,6 +26,7 @@ services:
     environment:
       - SPRING_PROFILES_ACTIVE=${SPRING_PROFILES_ACTIVE:-prod}
       - SERVER_PORT=8081
+      - SERVER_SSL_ENABLED=false
 
       # JWT
       - JWT_SECRET_KEY=${JWT_SECRET_KEY}
@@ -87,6 +88,7 @@ services:
     environment:
       - SPRING_PROFILES_ACTIVE=${SPRING_PROFILES_ACTIVE:-prod}
       - SERVER_PORT=8082
+      - SERVER_SSL_ENABLED=false
 
       # JWT
       - JWT_SECRET_KEY=${JWT_SECRET_KEY}
