@@ -37,6 +37,13 @@ public class ControllerAdvice {
 		return createErrorResponse(e, HttpStatus.BAD_REQUEST);
 	}
 
+	// 400, ElectronNeededException
+	@ExceptionHandler({ ElectronNeededException.class })
+	@ResponseStatus(HttpStatus.BAD_REQUEST)
+	public ResTemplate<?> handleElectronNeeded(RuntimeException e, HttpServletRequest request) {
+		return ResTemplate.error(HttpStatus.BAD_REQUEST, e.getMessage());
+	}
+
     // 401, AuthGroupException
     @ExceptionHandler({ AuthGroupException.class })
     @ResponseStatus(HttpStatus.UNAUTHORIZED)
@@ -79,14 +86,6 @@ public class ControllerAdvice {
 	public ResTemplate<?> handleNotFoundRoom(RuntimeException e, HttpServletRequest request) {
 		return ResTemplate.error(HttpStatus.BAD_REQUEST, e.getMessage());
 	}
-
-	// 404, ElectronNeededException
-	@ExceptionHandler({ ElectronNeededException.class })
-	@ResponseStatus(HttpStatus.NOT_FOUND)
-	public ResTemplate<?> handleElectronNeeded(RuntimeException e, HttpServletRequest request) {
-		return ResTemplate.error(HttpStatus.BAD_REQUEST, e.getMessage());
-	}
-
 
     // 408, REQUEST_TIMEOUT
     @ExceptionHandler({ TimeoutGroupException.class })
