@@ -7,6 +7,7 @@ import MainLayout from '../components/layouts/MainLayout';
 import OAuthCallback from '../pages/oauth/OAuthCallback';
 import MatchLoad from '../pages/MatchLoad';
 import MatchingScreen from '../pages/MatchingScreen';
+import CheckLayout from '../components/layouts/CheckLayout';
 
 export const router = createBrowserRouter([
   {
@@ -17,8 +18,13 @@ export const router = createBrowserRouter([
       {
         element: <MainLayout />,
         children: [
-          { index: true, element: <Random /> },
-          { path: 'room', element: <Room /> },
+          { 
+            element: <CheckLayout />,
+            children: [
+              { index: true, element: <Random /> },
+              { path: 'room', element: <Room /> },
+            ]
+          },
           { path: 'match-load', element: <MatchLoad /> },
           { path: 'matching-screen', element: <MatchingScreen /> },
         ],
