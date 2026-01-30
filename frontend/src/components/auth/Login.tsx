@@ -1,6 +1,9 @@
 import { userStore } from "../../stores/userStore"
 import { useModalRouter } from "../../hooks/useModalRouter"
-import { initiateOAuthLogin } from "../../utils/oauth-utils" 
+import { initiateOAuthLogin } from "../../utils/oauth-utils"
+import { RiKakaoTalkFill } from "react-icons/ri"
+import { SiNaver } from "react-icons/si"
+import googleLogo from "../../assets/brand/google-logo.png.png"
 
 function Login() {
   const { accessToken } = userStore()
@@ -33,46 +36,54 @@ function Login() {
         </button>
 
         <div className="flex-1 flex flex-col items-center justify-center">
-          <p className="text-gray-300 text-sm mb-4">
+          <p className="text-gray-300 text-lg font-bold mb-4">
             친구들과 즐기는 웃음배틀
           </p>
-          
-          {/* 로고 - 임시 박스 */}
-          <div className="flex items-center gap-3 mb-12">
-            <div className="w-16 h-16 bg-white rounded-2xl"></div>
-            <div className="w-32 h-12 bg-[#00ff88] rounded-lg"></div>
+
+          {/* 로고 */}
+          <div className="mb-12">
+            <span
+              className="text-7xl font-bold text-[#00FF88]"
+              style={{ fontFamily: 'SBAggroB, sans-serif', letterSpacing: '-0.2em' }}
+            >
+              ㅇㅈㅁ
+            </span>
           </div>
         </div>
 
         {/* 로그인 버튼들 */}
         <div className="w-full px-4 space-y-3 mb-8">
+          {/* 카카오 로그인 - 공식 가이드: 배경 #FEE500, 텍스트 #000000 85%, radius 12px */}
           <button
             onClick={handleKakaoLogin}
-            className="w-full bg-[#fee500] hover:bg-[#fdd835] py-3 rounded-xl flex items-center justify-center gap-2 transition-colors"
+            className="w-full h-12 bg-[#FEE500] hover:brightness-95 rounded-[12px] flex items-center justify-center gap-2 transition-all"
           >
-            <div className="w-5 h-5 bg-black/20 rounded"></div>
-            <span className="text-[#3c1e1e] font-medium text-sm">
+            <RiKakaoTalkFill className="text-xl text-black" />
+            <span className="text-black/85 font-medium text-sm">
               카카오 로그인
             </span>
           </button>
 
+          {/* 네이버 로그인 - 공식 가이드: 배경 #03C75A, 텍스트/아이콘 흰색 */}
           <button
             onClick={handleNaverLogin}
-            className="w-full bg-[#03c75a] hover:bg-[#02b350] py-3 rounded-xl flex items-center justify-center gap-2 transition-colors"
+            className="w-full h-12 bg-[#03C75A] hover:brightness-95 rounded-[12px] flex items-center justify-center gap-2 transition-all"
           >
-            <div className="w-5 h-5 bg-white/20 rounded"></div>
+            <SiNaver className="text-sm text-white" />
             <span className="text-white font-medium text-sm">
               네이버 로그인
             </span>
           </button>
 
+          {/* 구글 로그인 - 공식 가이드: 배경 #FFFFFF, 테두리 #747775, 텍스트 #1F1F1F, 폰트 Roboto Medium 14px */}
           <button
             onClick={handleGoogleLogin}
-            className="w-full bg-white hover:bg-gray-100 py-3 rounded-xl flex items-center justify-center gap-2 transition-colors"
+            className="w-full h-12 bg-white hover:bg-gray-50 rounded-[12px] flex items-center justify-center gap-2 transition-colors border border-[#747775]"
+            style={{ fontFamily: 'Roboto, sans-serif' }}
           >
-            <div className="w-5 h-5 bg-gray-300 rounded-full"></div>
-            <span className="text-gray-700 font-medium text-sm">
-              구글 로그인
+            <img src={googleLogo} alt="Google" className="w-5 h-5" />
+            <span className="text-[#1F1F1F] font-medium text-sm">
+              Google로 로그인
             </span>
           </button>
         </div>
