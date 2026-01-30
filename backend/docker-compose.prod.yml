@@ -1,76 +1,15 @@
-# ============================================
-# 운영 환경 설정
-# ============================================
-# 사용법: docker-compose -f docker-compose.yml -f docker-compose.prod.yml up -d
-#
-# 특징:
-# - 실제 서비스 운영용
-# - SSL/HTTPS 지원
-# - 리소스 제한 (안정성)
-# - Grafana/Loki 모니터링
-# - 무중단 배포 (Blue-Green)
+# =============================================================================
+# Production Override - WAS Configuration
+# =============================================================================
+# 사용법: docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+# =============================================================================
 
 services:
-  mysql:
-    environment:
-      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
-      MYSQL_DATABASE: ${MYSQL_DATABASE}
-      MYSQL_USER: ${MYSQL_USER}
-      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
-    deploy:
-      resources:
-        limits:
-          cpus: '2.0'
-          memory: 4G
-        reservations:
-          cpus: '1.0'
-          memory: 2G
-    logging:
-      driver: "json-file"
-      options:
-        max-size: "100m"
-        max-file: "5"
-
-  redis:
-    command: redis-server --appendonly yes --maxmemory 1gb --maxmemory-policy allkeys-lru
-    deploy:
-      resources:
-        limits:
-          cpus: '1.0'
-          memory: 2G
-        reservations:
-          cpus: '0.5'
-          memory: 1G
-    logging:
-      driver: "json-file"
-      options:
-        max-size: "50m"
-        max-file: "3"
-
-  minio:
-    environment:
-      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
-      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
-    deploy:
-      resources:
-        limits:
-          cpus: '1.0'
-          memory: 2G
-        reservations:
-          cpus: '0.5'
-          memory: 1G
-    logging:
-      driver: "json-file"
-      options:
-        max-size: "50m"
-        max-file: "3"
-
-  was-blue:
+  prod-was-blue:
     environment:
       - SPRING_PROFILES_ACTIVE=prod
       - JAVA_OPTS=-Xms1024m -Xmx2048m -XX:+UseG1GC -XX:MaxGCPauseMillis=200
       - LOG_LEVEL=INFO
-      - JWT_SECRET_KEY=${JWT_SECRET_KEY}
     deploy:
       resources:
         limits:
@@ -85,12 +24,11 @@ services:
         max-size: "100m"
         max-file: "10"
 
-  was-green:
+  prod-was-green:
     environment:
       - SPRING_PROFILES_ACTIVE=prod
       - JAVA_OPTS=-Xms1024m -Xmx2048m -XX:+UseG1GC -XX:MaxGCPauseMillis=200
       - LOG_LEVEL=INFO
-      - JWT_SECRET_KEY=${JWT_SECRET_KEY}
     deploy:
       resources:
         limits:
@@ -104,59 +42,3 @@ services:
       options:
         max-size: "100m"
         max-file: "10"
-
-  # 운영 환경: Nginx 리버스 프록시 + SSL
-  nginx:
-    image: nginx:alpine
-    container_name: nginx-prod
-    restart: always
-    ports:
-      - "80:80"
-      - "443:443"
-    volumes:
-      - ../infra/nginx-proxy/nginx.conf:/etc/nginx/nginx.conf:ro
-      - ../infra/nginx-proxy/conf.d:/etc/nginx/conf.d:ro
-      - ../infra/nginx-proxy/ssl:/etc/nginx/ssl:ro  # SSL 인증서
-      - ../logs/nginx:/var/log/nginx
-    networks:
-      - app-network
-    depends_on:
-      - was-blue
-      - was-green
-    logging:
-      driver: "json-file"
-      options:
-        max-size: "100m"
-        max-file: "10"
-
-  # 운영 환경 전용: Loki (로그 수집)
-  loki:
-    image: grafana/loki:latest
-    container_name: loki
-    restart: always
-    volumes:
-      - loki-data:/loki
-    networks:
-      - app-network
-    command: -config.file=/etc/loki/local-config.yaml
-
-  # 운영 환경 전용: Grafana (모니터링)
-  grafana:
-    image: grafana/grafana:latest
-    container_name: grafana
-    restart: always
-    environment:
-      - GF_SECURITY_ADMIN_USER=${GRAFANA_ADMIN_USER:-admin}
-      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD}
-    ports:
-      - "8300:3000"
-    volumes:
-      - grafana-data:/var/lib/grafana
-    networks:
-      - app-network
-    depends_on:
-      - loki
-
-volumes:
-  loki-data:
-  grafana-data:

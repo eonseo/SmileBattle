@@ -1,64 +1,20 @@
+# =============================================================================
+# Backend Application Services - Stateless (배포 시마다 재시작)
+# =============================================================================
+# 사용법:
+#   Production: docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+#   Development: docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d
+#   Local: docker compose -f docker-compose.yml -f docker-compose.local.yml up -d
+#
+# ⚠️ 주의: DB 서비스는 infra/docker-compose.data.*.yml에서 관리합니다.
+#         먼저 data 서비스가 실행 중이어야 합니다.
+# =============================================================================
+
 services:
-  # ============================================
-  # 인프라 서비스 (공통)
-  # ============================================
-  mysql:
-    image: mysql:8.0
-    container_name: mysql
-    restart: always
-    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
-    environment:
-      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
-      MYSQL_DATABASE: ${MYSQL_DATABASE}
-      MYSQL_USER: ${MYSQL_USER}
-      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
-    volumes:
-      - mysql-data:/var/lib/mysql
-    networks:
-      - app-network
-    healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-
-  redis:
-    image: redis:alpine
-    container_name: redis
-    restart: always
-    command: redis-server --appendonly yes
-    volumes:
-      - redis-data:/data
-    networks:
-      - app-network
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-
-  minio:
-    image: minio/minio:latest
-    container_name: minio
-    restart: always
-    environment:
-      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
-      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
-    volumes:
-      - minio-data:/data
-    networks:
-      - app-network
-    command: server /data --console-address ":9001"
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
-      interval: 30s
-      timeout: 20s
-      retries: 3
-
-  # ============================================
-  # WAS 서비스 (블루그린 배포용)
-  # ============================================
-  was-blue:
+  # ===========================================================================
+  # WAS Blue (Production Blue/Green 배포)
+  # ===========================================================================
+  prod-was-blue:
     build:
       context: .
       dockerfile: Dockerfile
@@ -68,30 +24,47 @@ services:
     expose:
       - "8081"
     environment:
-      - SPRING_PROFILES_ACTIVE=${SPRING_PROFILES_ACTIVE:-local}
+      - SPRING_PROFILES_ACTIVE=${SPRING_PROFILES_ACTIVE:-prod}
+      - SERVER_PORT=8081
 
-      # MySQL (팀 표준 env)
-      - MYSQL_HOST=mysql
+      # JWT
+      - JWT_SECRET_KEY=${JWT_SECRET_KEY}
+
+      # MySQL (prod-net의 prod-mysql 컨테이너)
+      - MYSQL_HOST=prod-mysql
       - MYSQL_PORT=3306
       - MYSQL_DATABASE=${MYSQL_DATABASE}
       - MYSQL_USER=${MYSQL_USER}
       - MYSQL_PASSWORD=${MYSQL_PASSWORD}
 
-      - REDIS_HOST=redis
+      # Redis (prod-net의 prod-redis 컨테이너)
+      - REDIS_HOST=prod-redis
       - REDIS_PORT=6379
-      - SERVER_PORT=8081
-      - MINIO_ENDPOINT=http://minio:9000
+
+      # MinIO (prod-net의 prod-minio 컨테이너)
+      - MINIO_ENDPOINT=http://prod-minio:9000
       - MINIO_ACCESS_KEY=${MINIO_ROOT_USER}
       - MINIO_SECRET_KEY=${MINIO_ROOT_PASSWORD}
+
+      # OAuth
+      - KAKAO_REST_API_KEY=${KAKAO_REST_API_KEY}
+      - KAKAO_REDIRECT_URL=${KAKAO_REDIRECT_URL}
+      - KAKAO_CLIENT_SECRET=${KAKAO_CLIENT_SECRET}
+      - NAVER_REST_API_KEY=${NAVER_REST_API_KEY}
+      - NAVER_REDIRECT_URL=${NAVER_REDIRECT_URL}
+      - NAVER_CLIENT_SECRET=${NAVER_CLIENT_SECRET}
+      - GOOGLE_REST_API_KEY=${GOOGLE_REST_API_KEY}
+      - GOOGLE_REDIRECT_URL=${GOOGLE_REDIRECT_URL}
+      - GOOGLE_CLIENT_SECRET=${GOOGLE_CLIENT_SECRET}
+
+      # OpenVidu
       - OPENVIDU_URL=${OPENVIDU_URL}
       - OPENVIDU_SECRET=${OPENVIDU_SECRET}
     networks:
-      - app-network
-    depends_on:
-      mysql:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
+      prod-net:
+        ipv4_address: 172.20.0.21
+    volumes:
+      - ./logs:/app/logs
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8081/actuator/health"]
       interval: 10s
@@ -99,7 +72,10 @@ services:
       retries: 5
       start_period: 40s
 
-  was-green:
+  # ===========================================================================
+  # WAS Green (Production Blue/Green 배포)
+  # ===========================================================================
+  prod-was-green:
     build:
       context: .
       dockerfile: Dockerfile
@@ -109,30 +85,47 @@ services:
     expose:
       - "8082"
     environment:
-      - SPRING_PROFILES_ACTIVE=${SPRING_PROFILES_ACTIVE:-local}
+      - SPRING_PROFILES_ACTIVE=${SPRING_PROFILES_ACTIVE:-prod}
+      - SERVER_PORT=8082
 
-      # MySQL (팀 표준 env)
-      - MYSQL_HOST=mysql
+      # JWT
+      - JWT_SECRET_KEY=${JWT_SECRET_KEY}
+
+      # MySQL
+      - MYSQL_HOST=prod-mysql
       - MYSQL_PORT=3306
       - MYSQL_DATABASE=${MYSQL_DATABASE}
       - MYSQL_USER=${MYSQL_USER}
       - MYSQL_PASSWORD=${MYSQL_PASSWORD}
 
-      - REDIS_HOST=redis
+      # Redis
+      - REDIS_HOST=prod-redis
       - REDIS_PORT=6379
-      - SERVER_PORT=8082
-      - MINIO_ENDPOINT=http://minio:9000
+
+      # MinIO
+      - MINIO_ENDPOINT=http://prod-minio:9000
       - MINIO_ACCESS_KEY=${MINIO_ROOT_USER}
       - MINIO_SECRET_KEY=${MINIO_ROOT_PASSWORD}
+
+      # OAuth
+      - KAKAO_REST_API_KEY=${KAKAO_REST_API_KEY}
+      - KAKAO_REDIRECT_URL=${KAKAO_REDIRECT_URL}
+      - KAKAO_CLIENT_SECRET=${KAKAO_CLIENT_SECRET}
+      - NAVER_REST_API_KEY=${NAVER_REST_API_KEY}
+      - NAVER_REDIRECT_URL=${NAVER_REDIRECT_URL}
+      - NAVER_CLIENT_SECRET=${NAVER_CLIENT_SECRET}
+      - GOOGLE_REST_API_KEY=${GOOGLE_REST_API_KEY}
+      - GOOGLE_REDIRECT_URL=${GOOGLE_REDIRECT_URL}
+      - GOOGLE_CLIENT_SECRET=${GOOGLE_CLIENT_SECRET}
+
+      # OpenVidu
       - OPENVIDU_URL=${OPENVIDU_URL}
       - OPENVIDU_SECRET=${OPENVIDU_SECRET}
     networks:
-      - app-network
-    depends_on:
-      mysql:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
+      prod-net:
+        ipv4_address: 172.20.0.22
+    volumes:
+      - ./logs:/app/logs
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8082/actuator/health"]
       interval: 10s
@@ -140,11 +133,9 @@ services:
       retries: 5
       start_period: 40s
 
+# =============================================================================
+# Networks - prod-net은 data compose에서 생성, 여기서는 외부 참조
+# =============================================================================
 networks:
-  app-network:
-    driver: bridge
-
-volumes:
-  mysql-data:
-  redis-data:
-  minio-data:
+  prod-net:
+    external: true
