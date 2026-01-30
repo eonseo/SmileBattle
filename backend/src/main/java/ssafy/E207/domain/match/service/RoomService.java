@@ -331,7 +331,7 @@ public class RoomService {
 		OpenViduHttpException {
 		User user = userRepository.findById(userId)
 			.orElseThrow(() -> new NotFoundUserException("사용자를 찾을 수 없습니다."));
-		Room room = roomRepository.findById(roomJoinRequest.getId())
+		Room room = roomRepository.findByIdWithLock(roomJoinRequest.getId())
 			.orElseThrow(() -> new NotFoundRoomException("존재하지 않는 방입니다."));
 		List<RoomParticipant> participants = roomParticipantRepository.findAllByRoomId(room.getId());
 
@@ -385,6 +385,7 @@ public class RoomService {
 				.role(ParticipantRole.PARTICIPANT)
 				.build();
 			roomParticipantRepository.save(chatParticipant);
+
 			// 자신도 들어가게
 			ParticipantDetailDto participantInfo = ParticipantDetailDto.builder()
 				.isReady(chatParticipant.isReady())
@@ -408,6 +409,8 @@ public class RoomService {
 			.token(token)
 			.participants(participantInfos)
 			.build();
+
+		//try { Thread.sleep(10000); } catch (InterruptedException e) {}
 
 		return response;
 
