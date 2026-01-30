@@ -141,6 +141,8 @@ infra-up:
 	@echo "=============================================="
 	@# 네트워크 확인 (prod-net이 있어야 nginx가 정상 작동)
 	@docker network inspect prod-net >/dev/null 2>&1 || (echo "❌ Error: prod-net not found. Run 'make data-prod-up' first!" && exit 1)
+	@# dev-net이 없으면 생성 (개발 환경 미사용 시에도 infra 실행 가능)
+	@docker network inspect dev-net >/dev/null 2>&1 || docker network create --driver bridge --subnet 172.21.0.0/16 dev-net
 	cd infra && docker compose $(ENV_PROD) up -d
 	@echo ""
 	@echo "✅ Infrastructure started!"
