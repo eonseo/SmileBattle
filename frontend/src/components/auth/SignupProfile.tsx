@@ -1,5 +1,7 @@
 // components/SignupProfileModal.tsx
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
+import axios from 'axios'
+import { api } from '../../lib/axios'
 import { signupStore } from '../../stores/signupStore'
 import { useModalRouter } from '../../hooks/useModalRouter'
 
@@ -8,15 +10,22 @@ function SignupProfile() {
         nickname,
         isNicknameComplete,
         profileImage,
+        profileImageObjectKey,
         setProfileImage,
-        completeProfile
+        setProfileImageObjectKey,
+        completeProfile,
+        reset
     } = signupStore()
     const { openModal, closeModal } = useModalRouter()
     const [preview, setPreview] = useState<string | null>(null)
     const [fileError, setFileError] = useState(false)
+    const [isUploading, setIsUploading] = useState(false)
+    const [uploadError, setUploadError] = useState<string | null>(null)
+    const isClosingRef = useRef(false)
 
     // 권한 검증
     useEffect(() => {
+        if (isClosingRef.current) return
         if (!isNicknameComplete) {
             openModal('signup-nickname')
         }
@@ -55,16 +64,103 @@ function SignupProfile() {
         }
     }
 
-    const handleNext = () => {
+    const handleNext = async () => {
+        if (!profileImage) return
+
+        setIsUploading(true)
+        setUploadError(null)
+
+        const registerToken = sessionStorage.getItem('registerToken')
+        if (!registerToken) {
+            setUploadError('회원가입 정보가 만료되었습니다.')
+            setIsUploading(false)
+            return
+        }
+
+        try {
+            // 1. presigned URL 요청
+            console.log(1)
+            const response = await api.post('/user/upload/profileImage', {
+                contentType: profileImage.type,
+                fileSize: profileImage.size,
+                originalFileName: profileImage.name,
+                registerToken
+            })
+
+            console.log(response)
+
+            const { uploadUrl, objectKey } = response.data.data
+
+            // 2. MinIO에 이미지 업로드
+            await axios.put(uploadUrl, profileImage, {
+                headers: {
+                    'Content-Type': profileImage.type
+                }
+            })
+
+            // 3. objectKey 저장 (confirm은 회원가입 시 수행)
+            setProfileImageObjectKey(objectKey)
+
+            completeProfile()
+            openModal('signup-terms')
+        } catch (error) {
+            if (axios.isAxiosError(error)) {
+                const status = error.response?.status
+                if (status === 401) {
+                    setUploadError('인증이 만료되었습니다. 다시 로그인해주세요.')
+                } else if (status === 400) {
+                    setUploadError('잘못된 요청입니다.')
+                } else {
+                    setUploadError('이미지 업로드에 실패했습니다.')
+                }
+            } else {
+                setUploadError('이미지 업로드에 실패했습니다.')
+            }
+            console.error('이미지 업로드 실패:', error)
+        } finally {
+            setIsUploading(false)
+        }
+    }
+
+    // MinIO에 업로드된 이미지 삭제
+    const deleteUploadedImage = async () => {
+        if (!profileImageObjectKey) return
+
+        const registerToken = sessionStorage.getItem('registerToken')
+        if (!registerToken) return
+
+        try {
+            await api.post('/user/delete/profileImage', {
+                objectKey: profileImageObjectKey,
+                registerToken
+            })
+            console.log('업로드된 이미지 삭제 완료')
+        } catch (error) {
+            console.error('이미지 삭제 실패:', error)
+        }
+    }
+
+    const handleSkip = async () => {
+        // MinIO에 업로드된 이미지가 있으면 삭제
+        await deleteUploadedImage()
+
+        setProfileImage(null)
+        setProfileImageObjectKey(null)
+        setPreview(null)
         completeProfile()
         openModal('signup-terms')
     }
 
-    const handleSkip = () => {
-        setProfileImage(null)
-        setPreview(null)
-        completeProfile()
-        openModal('signup-terms')
+    const handleClose = async () => {
+        isClosingRef.current = true
+
+        // MinIO에 업로드된 이미지가 있으면 삭제
+        await deleteUploadedImage()
+
+        // 회원가입 상태 초기화
+        reset()
+        sessionStorage.removeItem('registerToken')
+        closeModal()
     }
 
     if (!isNicknameComplete) return null
@@ -75,7 +171,7 @@ function SignupProfile() {
 
                 <button
                     className="absolute top-6 right-6 text-white text-2xl"
-                    onClick={closeModal}
+                    onClick={handleClose}
                 >
                     ✕
                 </button>
@@ -97,6 +193,11 @@ function SignupProfile() {
                         {fileError && (
                             <p className="text-sm text-[#ff6b6b]">
                                 jpg, jpeg, png, webp 형식만 사용 가능합니다.
+                            </p>
+                        )}
+                        {uploadError && (
+                            <p className="text-sm text-[#ff6b6b]">
+                                {uploadError}
                             </p>
                         )}
                     </div>
@@ -137,33 +238,37 @@ function SignupProfile() {
                         <>
                             <button
                                 onClick={handleSkip}
-                                className="
+                                disabled={isUploading}
+                                className={`
                                     w-full
                                     py-3
                                     rounded-full
                                     font-medium
-                                    bg-gray-600
-                                    text-white
-                                    hover:bg-gray-500
                                     transition-colors
-                                "
+                                    ${isUploading
+                                        ? 'bg-gray-700 text-gray-400 cursor-not-allowed'
+                                        : 'bg-gray-600 text-white hover:bg-gray-500'
+                                    }
+                                `}
                             >
                                 건너뛰기
                             </button>
                             <button
                                 onClick={handleNext}
-                                className="
+                                disabled={isUploading}
+                                className={`
                                     w-full
                                     py-3
                                     rounded-full
                                     font-medium
-                                    bg-[#00d9a3]
-                                    text-white
-                                    hover:bg-[#00c090]
                                     transition-colors
-                                "
+                                    ${isUploading
+                                        ? 'bg-gray-600 text-gray-400 cursor-not-allowed'
+                                        : 'bg-[#00d9a3] text-white hover:bg-[#00c090]'
+                                    }
+                                `}
                             >
-                                다음
+                                {isUploading ? '업로드 중...' : '다음'}
                             </button>
                         </>
                     ) : (

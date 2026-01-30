@@ -26,4 +26,12 @@ public interface UserRepository extends JpaRepository<User, UUID> {
      * @return 중복 시 true, 사용 가능 시 false
      */
     boolean existsByNickname(String nickname);
+
+    /**
+     * 프로필 이미지 URL(objectKey)이 DB에 등록되어 있는지 확인.
+     *
+     * @param profileImage MinIO objectKey
+     * @return 등록 시 true
+     */
+    boolean existsByProfileImage(String profileImage);
 }
