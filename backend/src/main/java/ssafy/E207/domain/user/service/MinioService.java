@@ -31,6 +31,7 @@ import java.util.concurrent.TimeUnit;
 public class MinioService {
 
     private final MinioClient minioClient;
+    private final MinioClient minioExternalClient; // 외부용 클라이언트 주입
     private final MinioConfig minioConfig;
     private final JwtTokenProvider jwtTokenProvider;
 
@@ -70,7 +71,8 @@ public class MinioService {
 
         // 5. Presigned PUT URL 생성
         try {
-            String presignedUrl = minioClient.getPresignedObjectUrl(
+            // 외부 접근 가능한 URL 생성을 위해 minioExternalClient 사용
+            String presignedUrl = minioExternalClient.getPresignedObjectUrl(
                     GetPresignedObjectUrlArgs.builder()
                             .method(Method.PUT)
                             .bucket(minioConfig.getBucket())

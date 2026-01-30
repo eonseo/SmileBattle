@@ -14,6 +14,7 @@ import org.springframework.context.annotation.Configuration;
 public class MinioConfig {
 
     private String endpoint;
+    private String externalEndpoint; // 외부 접근용 (Presigned URL)
     private String accessKey;
     private String secretKey;
     private String bucket;
@@ -23,6 +24,14 @@ public class MinioConfig {
     public MinioClient minioClient() {
         return MinioClient.builder()
                 .endpoint(endpoint)
+                .credentials(accessKey, secretKey)
+                .build();
+    }
+
+    @Bean
+    public MinioClient minioExternalClient() {
+        return MinioClient.builder()
+                .endpoint(externalEndpoint)
                 .credentials(accessKey, secretKey)
                 .build();
     }
