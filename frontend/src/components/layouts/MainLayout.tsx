@@ -7,7 +7,7 @@ function MainLayout() {
     return (
         <>
             <Navigation />
-            <div className='flex-1 flex justify-center items-center gap-[2.5vw] px-[2.5vw]'>
+            <div className='flex-1 flex justify-center items-center gap-[2.5vw] px-[2.5vw] pt-10 pb-48'>
                 <Outlet />
             </div>
             <Footer />

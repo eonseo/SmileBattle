@@ -1,5 +1,6 @@
 // Navigation.tsx
 import { Link } from "react-router-dom"
+import wootjimaLogo from "../assets/brand/wootjima-logo.png.png"
 import { useModalRouter } from "../hooks/useModalRouter"
 import { userStore } from "../stores/userStore"
 import { useEffect, useRef, useState } from "react"
@@ -47,22 +48,29 @@ function Navigation() {
     return (
         <nav className="bg-black border-b border-gray-800">
             <div className="max-w-7xl mx-auto px-6">
-                <div className="flex h-16 items-center justify-between">
+                <div className="flex h-[64px] items-center justify-between">
                     {/* 왼쪽 - 로고 + 메뉴 */}
-                    <div className="flex items-center gap-8">
+                    <div className="flex items-center gap-6">
                         {/* 로고 */}
                         <div className="flex items-center gap-2">
-                            <div className="w-10 h-10 bg-white rounded-lg"></div>
-                            <span className="text-[#ff6b6b] text-xl font-bold">
-                                웃지마
+                            <img
+                                src={wootjimaLogo}
+                                alt="웃지마 로고"
+                                className="w-9 h-9 rounded-lg object-cover"
+                            />
+                            <span
+                                className="text-[#00FF88] text-lg font-bold"
+                                style={{ fontFamily: 'SBAggroB, sans-serif', letterSpacing: '-0.2em' }}
+                            >
+                                ㅇㅈㅁ
                             </span>
                         </div>
 
                         {/* 메뉴 */}
-                        <div className="flex gap-6">
+                        <div className="flex gap-5">
                             <Link 
                                 to='/' 
-                                className={` font-medium transition-colors ${
+                                className={` text-sm font-medium transition-colors ${
                                     location.pathname === '/' 
                                         ? 'text-white'  // active 상태 - 빨간색
                                         : 'text-gray-400 hover:text-white'  // 비활성 상태
@@ -72,7 +80,7 @@ function Navigation() {
                             </Link>
                             <Link 
                                 to='/room' 
-                                className={` font-medium transition-colors ${
+                                className={` text-sm font-medium transition-colors ${
                                     location.pathname === '/room' 
                                         ? 'text-white'  // active 상태 - 빨간색
                                         : 'text-gray-400 hover:text-white'  // 비활성 상태
@@ -87,13 +95,13 @@ function Navigation() {
                     {accessToken ? (
                         <div className="relative" ref={menuRef}>
                             <button
-                                className="w-10 h-10 bg-gray-700 rounded-full flex items-center justify-center hover:bg-gray-600 transition-colors overflow-hidden"
+                                className="w-9 h-9 bg-gray-700 rounded-full flex items-center justify-center hover:bg-gray-600 transition-colors overflow-hidden"
                                 onClick={() => setShowProfileMenu(!showProfileMenu)}
                             >
                                 {profileImage ? (
                                     <img src={profileImage} alt="프로필" className="w-full h-full object-cover" />
                                 ) : (
-                                    <svg className="w-6 h-6 text-white" fill="currentColor" viewBox="0 0 20 20">
+                                    <svg className="w-5 h-5 text-white" fill="currentColor" viewBox="0 0 20 20">
                                         <path fillRule="evenodd" d="M10 9a3 3 0 100-6 3 3 0 000 6zm-7 9a7 7 0 1114 0H3z" clipRule="evenodd" />
                                     </svg>
                                 )}
@@ -150,7 +158,7 @@ function Navigation() {
                     ) : (
                         <button
                             onClick={() => openModal('login')}
-                            className="px-6 py-2 bg-white text-black rounded-full font-medium hover:bg-gray-100 transition-colors"
+                            className="px-4 py-1.5 bg-white text-black rounded-full text-xs font-medium hover:bg-gray-100 transition-colors"
                         >
                             로그인
                         </button>
