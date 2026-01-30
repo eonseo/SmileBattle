@@ -139,6 +139,8 @@ infra-up:
 	@echo "  Starting Infrastructure..."
 	@echo "  (Jenkins + Nginx Proxy)"
 	@echo "=============================================="
+	@# 네트워크 확인 (prod-net이 있어야 nginx가 정상 작동)
+	@docker network inspect prod-net >/dev/null 2>&1 || (echo "❌ Error: prod-net not found. Run 'make data-prod-up' first!" && exit 1)
 	cd infra && docker compose $(ENV_PROD) up -d
 	@echo ""
 	@echo "✅ Infrastructure started!"
