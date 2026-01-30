@@ -1,6 +1,7 @@
 package ssafy.E207.domain.game.service;
 
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import ssafy.E207.domain.auth.entity.User;
@@ -18,12 +19,14 @@ import java.util.UUID;
 /**
  * 신고 관련 비즈니스 로직을 처리하는 서비스.
  */
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class ReportService {
 
     private final ReportRepository reportRepository;
     private final UserRepository userRepository;
+    private final GoogleSheetsService googleSheetsService;
 
     /**
      * 신고를 접수한다.
@@ -56,6 +59,16 @@ public class ReportService {
             .build();
 
         Report savedReport = reportRepository.save(report);
+
+        // Google Sheets 기록 — 실패해도 신고 접수는 정상 처리
+        try {
+            String reporterNickname = userRepository.findById(reporterId)
+                .map(User::getNickname)
+                .orElse(reporterId.toString());
+            googleSheetsService.appendReport(savedReport, reporterNickname);
+        } catch (Exception e) {
+            log.error("[Report] Google Sheets 기록 실패 — 신고 접수는 정상 처리됨: reportId={}", savedReport.getId(), e);
+        }
 
         return ReportResponse.from(savedReport);
     }
