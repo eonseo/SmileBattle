@@ -27,7 +27,7 @@ public class MatchmakingController {
 	private final MatchmakingService matchmakingService;
 
 	// 매칭을 시작하고, 클라이언트에게 매칭 시작되었다는 메세지 보냄
-	// /api/matchmaking/start
+	// /matchmaking/start
 	@PostMapping("/start")
 	public ResTemplate<Void> startMatchmaking(@AuthenticationPrincipal UserPrincipal principal) throws
 		OpenViduJavaClientException,

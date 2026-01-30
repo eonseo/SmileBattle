@@ -22,13 +22,47 @@ const addRefreshSubscriber = (callback: (token: string) => void) => {
   refreshSubscribers.push(callback);
 };
 
+// 회원가입 시 registerToken을 사용하는 엔드포인트 (Authorization 헤더 제외)
+const REGISTER_TOKEN_ENDPOINTS = [
+  '/user/upload/profileImage',
+  '/user/confirm/profileImage',
+  '/user/delete/profileImage',
+  '/auth/regist',
+];
+
 // Request interceptor
 api.interceptors.request.use(
   (config) => {
-    // 토큰이 있다면 헤더에 추가
-    const token = localStorage.getItem('accessToken');
-    if (token) {
-      config.headers.Authorization = `Bearer ${token}`;
+    // 회원가입 관련 API이고 registerToken이 body에 있으면 Authorization 헤더 사용 안함
+    const isRegisterTokenEndpoint = REGISTER_TOKEN_ENDPOINTS.some(
+      (endpoint) => config.url?.includes(endpoint)
+    );
+
+    // config.data가 문자열일 수 있으므로 파싱 시도
+    let hasRegisterToken = false;
+    if (config.data) {
+      if (typeof config.data === 'string') {
+        try {
+          const parsed = JSON.parse(config.data);
+          hasRegisterToken = !!parsed.registerToken;
+        } catch {
+          hasRegisterToken = false;
+        }
+      } else {
+        hasRegisterToken = !!config.data.registerToken;
+      }
+    }
+
+    // registerToken을 사용하는 회원가입 요청인 경우 Authorization 헤더 제거
+    if (isRegisterTokenEndpoint && hasRegisterToken) {
+      delete config.headers.Authorization;
+      console.log('회원가입 요청 - Authorization 헤더 제외:', config.url);
+    } else {
+      // 일반 요청은 토큰 추가
+      const token = localStorage.getItem('accessToken');
+      if (token) {
+        config.headers.Authorization = `Bearer ${token}`;
+      }
     }
     return config;
   },

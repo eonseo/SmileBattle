@@ -1,10 +1,12 @@
 // Random.tsx
 import { useEffect } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { mediaDeviceStore } from '../stores/mediaDeviceStore'
 import { userStore } from '../stores/userStore'
 import { useModalRouter } from '../hooks/useModalRouter'
 
 function Random() {
+    const navigate = useNavigate()
     const {
         currentCameraId,
         currentMicId,
@@ -35,6 +37,10 @@ function Random() {
 
     // 승률 계산
     const winningRate = totalGames > 0 ? Math.round((totalWins / totalGames) * 100 * 10) / 10 : 0
+
+    const handleStartBattle = () => {
+        navigate('/match-load')
+    }
 
     return (
         <div className='w-[46vw] aspect-[4/3] flex flex-col justify-between'>
@@ -133,6 +139,7 @@ function Random() {
                     {/* 하단 - 시작 버튼 */}
                     <div className="pb-6">
                         <button
+                            onClick={handleStartBattle}
                             disabled={!currentCameraId || !currentMicId}
                             className={`w-full py-3 rounded-full font-bold transition-all ${currentCameraId && currentMicId
                                     ? 'bg-white text-black hover:bg-gray-100'

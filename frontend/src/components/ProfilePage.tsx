@@ -44,10 +44,22 @@ function ProfilePage() {
     setNicknameError(null)
   }
 
-  // userStore의 isMarketing이 변경되면 로컬 상태 동기화
+  // userStore 값이 변경되면 로컬 상태 동기화
   useEffect(() => {
     setMarketingConsent(isMarketing)
   }, [isMarketing])
+
+  useEffect(() => {
+    if (currentNickname) {
+      setNickname(currentNickname)
+    }
+  }, [currentNickname])
+
+  useEffect(() => {
+    if (currentProfileImage) {
+      setProfileImage(currentProfileImage)
+    }
+  }, [currentProfileImage])
 
   useEffect(() => {
     if (nickname.length > maxLength) {
@@ -110,8 +122,10 @@ function ProfilePage() {
       setProfileImage(newProfileImageUrl)
       setImageSuccess(true)
     } catch (error) {
+      console.error('이미지 업로드 실패:', error)
       if (axios.isAxiosError(error)) {
         const status = error.response?.status
+        console.error('에러 상태 코드:', status, '응답:', error.response?.data)
         if (status === 401) {
           alert('인증이 만료되었습니다. 다시 로그인해주세요.')
           closeModal()
