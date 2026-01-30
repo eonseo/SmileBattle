@@ -142,8 +142,7 @@ const MatchingScreen: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-black text-white flex flex-col">
-      <main className="flex-1 flex flex-col items-center justify-center p-5 relative">
+    <>
         {/* 플레이어 화면 컨테이너 */}
         <div className="flex flex-col lg:flex-row gap-6 mb-10 max-w-[1400px] w-full">
           {/* 내 화면 */}
@@ -204,8 +203,7 @@ const MatchingScreen: React.FC = () => {
             </h1>
           </div>
         )}
-      </main>
-    </div>
+    </>
   );
 };
 

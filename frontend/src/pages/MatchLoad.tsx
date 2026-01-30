@@ -1,14 +1,31 @@
 import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 
-const LoadingPage: React.FC = () => {
+const MatchLoad: React.FC = () => {
   const [seconds, setSeconds] = useState<number>(0);
+  const navigate = useNavigate();
 
+  // 5초 후에 매칭 화면으로 이동
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      navigate('/matching-screen');
+    }, 5000);
+
+    // 컴포넌트 언마운트 시 타이머 클리어
+    return () => clearTimeout(timer);
+  }, [navigate]);
+
+  // 경과 시간 표시용
   useEffect(() => {
     const interval = setInterval(() => {
       setSeconds((s) => s + 1);
     }, 1000);
     return () => clearInterval(interval);
   }, []);
+
+  const handleCancel = () => {
+    navigate('/'); // 메인 페이지 또는 이전 페이지로 이동
+  };
 
   const formatTime = (totalSeconds: number): string => {
     const mins = Math.floor(totalSeconds / 60);
@@ -45,7 +62,7 @@ const LoadingPage: React.FC = () => {
       {/* 매칭 취소 버튼 */}
       <button 
         className="px-6 py-2.5 bg-white text-black rounded-full font-semibold hover:bg-gray-200 transition-all hover:scale-105 active:scale-95 flex items-center gap-2 text-sm"
-        onClick={() => console.log('Matching cancelled')}
+        onClick={handleCancel}
       >
         <span className="text-base font-light">✕</span>
         <span>매칭 취소</span>
@@ -90,4 +107,4 @@ const LoadingPage: React.FC = () => {
   );
 };
 
-export default LoadingPage;
+export default MatchLoad;
