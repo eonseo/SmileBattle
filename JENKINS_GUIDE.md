@@ -84,7 +84,7 @@ Jenkins 관리자 페이지(`Manage Jenkins` > `Credentials`)에서 다음 ID로
 ### Develop Stage (`develop`)
 1. **Checkout**: `develop` 브랜치 코드 다운로드.
 2. **Build**: `./gradlew build -Pprofile=dev` 실행.
-3. **Deploy**: `docker-compose.dev.yml`을 사용하여 `dev-net`에 컨테이너 재배포.
+3. **Deploy**: `make dev-app-up`을 호출하여 **Backend(`dev-was`)와 Frontend**를 모두 배포합니다. (`.env.dev` 주입)
 
 ### Production Stage (`main`)
 1. **Checkout**: `main` 브랜치 코드 다운로드.

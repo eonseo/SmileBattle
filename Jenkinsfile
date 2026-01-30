@@ -45,18 +45,14 @@ pipeline {
                 stage('Deploy (Dev)') {
                     steps {
                         script {
-                            dir('backend') {
-                                // Jenkins Secret File에서 .env.dev 복원
-                                withCredentials([file(credentialsId: 'env-dev', variable: 'ENV_FILE')]) {
-                                    sh 'cp $ENV_FILE ../.env.dev'
-                                }
-
-                                // dev-net 네트워크 기반 배포
-                                // Makefile의 dev-app-up 타겟 활용 가능 여부 확인 필요
-                                // 여기서는 docker compose 직접 호출 예시
-                                sh "docker compose -f docker-compose.dev.yml down || true"
-                                sh "docker compose --env-file ../.env.dev -f docker-compose.dev.yml up -d --build"
+                            // Makefile의 dev-app-up 타겟 활용 (Backend + Frontend)
+                            // Jenkins Secret File에서 .env.dev 복원 (루트 디렉토리)
+                            withCredentials([file(credentialsId: 'env-dev', variable: 'ENV_FILE')]) {
+                                sh 'cp $ENV_FILE .env.dev'
                             }
+
+                            // dev-app-up 실행: Backend, Frontend 모두 배포
+                            sh "make dev-app-up"
                         }
                     }
                 }
