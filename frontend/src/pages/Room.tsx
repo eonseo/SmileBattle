@@ -11,14 +11,28 @@ function Room() {
 
     const {
         accessToken,
-        winningRate,
-        totalWin,
-        totalDraw,
-        totalLose,
-        maxWinningStreak,
-        winningStreak,
-        fiveResult,
+        totalWins,
+        totalGames,
+        totalDraws,
+        totalLosses,
+        currentWinStreak,
+        maxWinStreak,
+        recentResults,
     } = userStore()
+
+    // UI용 파생 데이터 계산
+    const winningRate = totalGames > 0 ? Math.round((totalWins / totalGames) * 100) : 0
+    const winningStreak = currentWinStreak
+    const maxWinningStreak = maxWinStreak
+    const totalWin = totalWins
+    const totalDraw = totalDraws
+    const totalLose = totalLosses
+
+    const fiveResult = recentResults.map(res => {
+        if (res === 'WIN') return 0
+        if (res === 'DRAW') return 1
+        return 2 // LOSE
+    })
 
     const { openModal } = useModalRouter()
 

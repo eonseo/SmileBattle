@@ -11,10 +11,10 @@ const BattleGame = () => {
   });
 
   const [showQuitModal, setShowQuitModal] = useState(false);
-  const localVideoRef = useRef(null);
-  const remoteVideoRef = useRef(null);
-  const timerIntervalRef = useRef(null);
-  const localStreamRef = useRef(null);
+  const localVideoRef = useRef<HTMLVideoElement>(null);
+  const remoteVideoRef = useRef<HTMLVideoElement>(null);
+  const timerIntervalRef = useRef<number | null>(null);
+  const localStreamRef = useRef<MediaStream | null>(null);
 
   // 카메라 초기화
   useEffect(() => {
@@ -22,7 +22,7 @@ const BattleGame = () => {
     return () => {
       // 컴포넌트 언마운트 시 스트림 정리
       if (localStreamRef.current) {
-        localStreamRef.current.getTracks().forEach(track => track.stop());
+        localStreamRef.current.getTracks().forEach((track: MediaStreamTrack) => track.stop());
       }
       if (timerIntervalRef.current) {
         window.clearInterval(timerIntervalRef.current);
@@ -58,7 +58,7 @@ const BattleGame = () => {
   };
 
   // 새 턴 시작 (카운트다운과 함께)
-  const startNewTurn = (type, isMyTurn) => {
+  const startNewTurn = (type: string, isMyTurn: boolean) => {
     // 카운트다운 표시
     setGameState(prev => ({
       ...prev,
@@ -156,7 +156,7 @@ const BattleGame = () => {
       window.clearInterval(timerIntervalRef.current);
     }
     if (localStreamRef.current) {
-      localStreamRef.current.getTracks().forEach(track => track.stop());
+      localStreamRef.current.getTracks().forEach((track: MediaStreamTrack) => track.stop());
     }
     alert('게임이 종료되었습니다.');
   };
@@ -300,8 +300,8 @@ const BattleGame = () => {
           onClick={handleEndTurn}
           disabled={!gameState.isMyTurn || gameState.timeRemaining <= 0}
           className={`px-6 py-3 rounded-lg text-sm font-bold transition-colors ${gameState.isMyTurn && gameState.timeRemaining > 0
-              ? 'bg-green-500 hover:bg-green-600 text-black'
-              : 'bg-gray-600 text-white opacity-50 cursor-not-allowed'
+            ? 'bg-green-500 hover:bg-green-600 text-black'
+            : 'bg-gray-600 text-white opacity-50 cursor-not-allowed'
             }`}
         >
           턴 넘기기
