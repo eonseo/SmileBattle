@@ -78,9 +78,9 @@ public class RoomController {
 
 	@PostMapping("/room/join-by-code")
 	public ResTemplate<?> joinRoom(@AuthenticationPrincipal UserPrincipal principal,
-		@RequestBody RoomJoinByCodeRequest request) {
+		@RequestBody RoomJoinByCodeRequest roomJoinByCodeRequest, HttpServletRequest request) {
 		try {
-			RoomJoinResponse response = roomService.joinRoomByCode(principal.getUserId(), request);
+			RoomJoinResponse response = roomService.joinRoomByCode(principal.getUserId(), roomJoinByCodeRequest, request);
 			return ResTemplate.success(HttpStatus.OK, "초대코드로 방 참여 성공", response);
 		} catch (Exception e) {
 			return ResTemplate.error(HttpStatus.BAD_REQUEST, e.getMessage());

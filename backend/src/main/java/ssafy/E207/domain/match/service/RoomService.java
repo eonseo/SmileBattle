@@ -435,14 +435,24 @@ public class RoomService {
 
 	}
 
-	public RoomJoinResponse joinRoomByCode(UUID userId, RoomJoinByCodeRequest request) throws
+	public RoomJoinResponse joinRoomByCode(UUID userId, RoomJoinByCodeRequest roomJoinByCodeRequest, HttpServletRequest request) throws
 		OpenViduJavaClientException,
 		OpenViduHttpException {
 		User user = userRepository.findById(userId)
 			.orElseThrow(() -> new NotFoundUserException("사용자를 찾을 수 없습니다."));
-		Room room = roomRepository.findByRoomCode(request.roomCode())
+		Room room = roomRepository.findByRoomCode(roomJoinByCodeRequest.roomCode())
 			.orElseThrow(() -> new NotFoundRoomException("존재하지 않는 방입니다."));
 		List<RoomParticipant> participants = roomParticipantRepository.findAllByRoomId(room.getId());
+
+		// 일렉트론 앱이 필요한지 검사
+		if(room.isElectronNeeded()){
+			String userAgent = request.getHeader("User-Agent");
+			if (userAgent == null || !userAgent.contains("Electron")) {
+				throw new ElectronNeededException("현재 방에 들어가려면 일렉트론 앱이 필요합니다.");
+			}else{
+				System.out.println("is electron app");
+			}
+		}
 
 		// 인원수 제한 검사
 		if (participants.size() >= room.getMaxParticipants()) {
