@@ -1,5 +1,6 @@
 package ssafy.E207.domain.game.controller;
 
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -31,7 +32,7 @@ public class ReportController {
     @ResponseStatus(HttpStatus.CREATED)
     public ResTemplate<ReportResponse> createReport(
             @AuthenticationPrincipal UserPrincipal principal,
-            @RequestBody ReportRequest request) {
+            @Valid @RequestBody ReportRequest request) {
 
         ReportResponse response = reportService.createReport(principal.getUserId(), request);
 
