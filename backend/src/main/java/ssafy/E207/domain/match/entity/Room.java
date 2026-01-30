@@ -105,6 +105,8 @@ public class Room extends BaseEntity {
 		this.turnStartedAt = time;
 	}
 
+	private boolean isElectronNeeded;
+
 	public boolean isPrivate() {
 		return this.password != null && !this.password.isEmpty();
 	}

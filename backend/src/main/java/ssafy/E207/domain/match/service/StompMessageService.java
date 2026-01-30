@@ -13,6 +13,7 @@ import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import ssafy.E207.domain.auth.entity.User;
+import ssafy.E207.global.error.exception.NotFoundUserException;
 import ssafy.E207.domain.user.repository.UserRepository;
 import ssafy.E207.domain.match.dto.request.StompRequest;
 import ssafy.E207.domain.match.dto.response.StompResponse;
@@ -24,7 +25,6 @@ import ssafy.E207.global.common.enums.RoomStatus;
 import ssafy.E207.global.common.enums.RoomType;
 import ssafy.E207.domain.match.repository.RoomParticipantRepository;
 import ssafy.E207.domain.match.repository.RoomRepository;
-import ssafy.E207.global.error.exception.NotFoundUserException;
 import ssafy.E207.domain.user.service.UserBattleService;
 
 @Slf4j

@@ -18,6 +18,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import io.openvidu.java.client.OpenViduHttpException;
 import io.openvidu.java.client.OpenViduJavaClientException;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import ssafy.E207.domain.match.dto.request.RoomCreateRequest;
@@ -55,20 +56,20 @@ public class RoomController {
 	// 방 개설
 	@PostMapping("/api/room/create")
 	public ResTemplate<RoomCreateResponse> createRoom(@AuthenticationPrincipal UserPrincipal principal,
-		@RequestBody RoomCreateRequest roomCreateRequest) throws
+		@RequestBody RoomCreateRequest roomCreateRequest, HttpServletRequest request) throws
 		OpenViduJavaClientException,
 		OpenViduHttpException {
-		RoomCreateResponse response = roomService.createRoom(principal.getUserId(), roomCreateRequest);
+		RoomCreateResponse response = roomService.createRoom(principal.getUserId(), roomCreateRequest, request);
 		return ResTemplate.success(HttpStatus.OK, "방 개설 성공", response);
 	}
 
 	@PostMapping("/api/room/join")
 	public ResTemplate<?> joinRoom(@AuthenticationPrincipal UserPrincipal principal,
-		@RequestBody RoomJoinRequest roomJoinRequest) throws
+		@RequestBody RoomJoinRequest roomJoinRequest, HttpServletRequest request) throws
 		OpenViduJavaClientException,
 		OpenViduHttpException {
 		try {
-			RoomJoinResponse response = roomService.joinRoom(principal.getUserId(), roomJoinRequest);
+			RoomJoinResponse response = roomService.joinRoom(principal.getUserId(), roomJoinRequest, request);
 			return ResTemplate.success(HttpStatus.OK, "방 참여 성공", response);
 		} catch (Exception e) {
 			return ResTemplate.error(HttpStatus.BAD_REQUEST, e.getMessage());

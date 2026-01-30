@@ -9,6 +9,10 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import ssafy.E207.domain.auth.dto.response.NeedRegistrationResponse;
 import ssafy.E207.domain.auth.exception.NeedRegistrationException;
+import ssafy.E207.domain.match.exception.ElectronNeededException;
+import ssafy.E207.domain.match.exception.InvalidRoomException;
+import ssafy.E207.domain.match.exception.NotFoundRoomException;
+import ssafy.E207.global.error.exception.NotFoundUserException;
 import ssafy.E207.global.common.template.ResTemplate;
 import ssafy.E207.global.error.exception.*;
 
@@ -73,6 +77,13 @@ public class ControllerAdvice {
 	@ExceptionHandler({ NotFoundRoomException.class })
 	@ResponseStatus(HttpStatus.NOT_FOUND)
 	public ResTemplate<?> handleNotFoundRoom(RuntimeException e, HttpServletRequest request) {
+		return ResTemplate.error(HttpStatus.BAD_REQUEST, e.getMessage());
+	}
+
+	// 404, ElectronNeededException
+	@ExceptionHandler({ ElectronNeededException.class })
+	@ResponseStatus(HttpStatus.NOT_FOUND)
+	public ResTemplate<?> handleElectronNeeded(RuntimeException e, HttpServletRequest request) {
 		return ResTemplate.error(HttpStatus.BAD_REQUEST, e.getMessage());
 	}
 

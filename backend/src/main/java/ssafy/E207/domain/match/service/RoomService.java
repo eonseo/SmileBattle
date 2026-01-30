@@ -25,10 +25,12 @@ import io.openvidu.java.client.OpenViduRole;
 import io.openvidu.java.client.Session;
 import io.openvidu.java.client.SessionProperties;
 import jakarta.annotation.PostConstruct;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import ssafy.E207.domain.auth.entity.User;
 import ssafy.E207.domain.match.dto.request.RoomJoinByCodeRequest;
+import ssafy.E207.domain.match.exception.ElectronNeededException;
 import ssafy.E207.domain.user.repository.UserRepository;
 import ssafy.E207.domain.match.dto.response.MatchmakingResultDto;
 import ssafy.E207.domain.match.dto.response.ParticipantDetailDto;
@@ -46,8 +48,8 @@ import ssafy.E207.global.common.enums.RoomStatus;
 import ssafy.E207.global.common.enums.RoomType;
 import ssafy.E207.domain.match.repository.RoomParticipantRepository;
 import ssafy.E207.domain.match.repository.RoomRepository;
-import ssafy.E207.global.error.exception.InvalidRoomException;
-import ssafy.E207.global.error.exception.NotFoundRoomException;
+import ssafy.E207.domain.match.exception.InvalidRoomException;
+import ssafy.E207.domain.match.exception.NotFoundRoomException;
 import ssafy.E207.global.error.exception.NotFoundUserException;
 
 @Transactional
@@ -215,11 +217,20 @@ public class RoomService {
 		return roomList;
 	}
 
-	public RoomCreateResponse createRoom(UUID userId, RoomCreateRequest roomCreateRequest) throws
+	public RoomCreateResponse createRoom(UUID userId, RoomCreateRequest roomCreateRequest, HttpServletRequest request) throws
 		OpenViduJavaClientException,
 		OpenViduHttpException {
 		User user = userRepository.findById(userId)
 			.orElseThrow(() -> new NotFoundUserException("해당 유저를 찾을 수 없습니다."));
+
+		if(roomCreateRequest.isElectronNeeded()){
+			String userAgent = request.getHeader("User-Agent");
+			if (userAgent == null || !userAgent.contains("Electron")) {
+				throw new ElectronNeededException("일렉트론 앱 전용 방을 생성하려면 일렉트론으로 접속해야 합니다.");
+			}else{
+				System.out.println("is electron app");
+			}
+		}
 
 		// 1. DB에 방 정보 저장
 		Room savedRoom = Room.builder()
@@ -228,6 +239,7 @@ public class RoomService {
 			.password(roomCreateRequest.getPassword())
 			.hostId(userId)
 			.roomType(RoomType.CASUAL)
+			.isElectronNeeded(roomCreateRequest.isElectronNeeded())
 			.build();
 		roomRepository.save(savedRoom);
 		Long roomId = savedRoom.getId();
@@ -326,7 +338,7 @@ public class RoomService {
 			.build();
 	}
 
-	public RoomJoinResponse joinRoom(UUID userId, RoomJoinRequest roomJoinRequest) throws
+	public RoomJoinResponse joinRoom(UUID userId, RoomJoinRequest roomJoinRequest, HttpServletRequest request) throws
 		OpenViduJavaClientException,
 		OpenViduHttpException {
 		User user = userRepository.findById(userId)
@@ -334,6 +346,16 @@ public class RoomService {
 		Room room = roomRepository.findById(roomJoinRequest.getId())
 			.orElseThrow(() -> new NotFoundRoomException("존재하지 않는 방입니다."));
 		List<RoomParticipant> participants = roomParticipantRepository.findAllByRoomId(room.getId());
+
+		// 일렉트론 앱이 필요한지 검사
+		if(room.isElectronNeeded()){
+			String userAgent = request.getHeader("User-Agent");
+			if (userAgent == null || !userAgent.contains("Electron")) {
+				throw new ElectronNeededException("현재 방에 들어가려면 일렉트론 앱이 필요합니다.");
+			}else{
+				System.out.println("is electron app");
+			}
+		}
 
 		// 인원수 제한 검사
 		if (participants.size() >= room.getMaxParticipants()) {
