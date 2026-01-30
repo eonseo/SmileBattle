@@ -1,6 +1,6 @@
 import { userStore } from "../../stores/userStore"
 import { useModalRouter } from "../../hooks/useModalRouter"
-import { initiateOAuthLogin } from "../../utils/oauth-utils" 
+import { initiateOAuthLogin } from "../../utils/oauth-utils"
 
 function Login() {
   const { accessToken } = userStore()
@@ -24,7 +24,7 @@ function Login() {
   return (
     <div className="fixed inset-0 bg-black/60 flex items-center justify-center">
       <div className="relative bg-[#2b2b2b] w-[90vw] max-w-96 h-[600px] rounded-3xl flex flex-col p-8">
-        
+
         <button
           className="absolute top-6 right-6 text-white text-2xl"
           onClick={closeModal}
@@ -36,7 +36,7 @@ function Login() {
           <p className="text-gray-300 text-sm mb-4">
             친구들과 즐기는 웃음배틀
           </p>
-          
+
           {/* 로고 - 임시 박스 */}
           <div className="flex items-center gap-3 mb-12">
             <div className="w-16 h-16 bg-white rounded-2xl"></div>

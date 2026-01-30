@@ -98,8 +98,8 @@ function Room() {
                                     <div
                                         key={index}
                                         className={`flex-1 text-center py-1.5 rounded-lg text-sm font-bold ${res === 0 ? 'bg-gray-700 text-white' :
-                                                res === 1 ? 'bg-gray-800 text-white' :
-                                                    res === 2 ? 'bg-gray-800 text-gray-500' : ''
+                                            res === 1 ? 'bg-gray-800 text-white' :
+                                                res === 2 ? 'bg-gray-800 text-gray-500' : ''
                                             }`}
                                     >
                                         {res === 0 && 'W'}
@@ -116,8 +116,8 @@ function Room() {
                         <button
                             disabled={!currentCameraId || !currentMicId}
                             className={`w-full py-3 rounded-full font-bold transition-all ${currentCameraId && currentMicId
-                                    ? 'bg-white text-black hover:bg-gray-100'
-                                    : 'bg-gray-700 text-gray-400 cursor-not-allowed text-sm'
+                                ? 'bg-white text-black hover:bg-gray-100'
+                                : 'bg-gray-700 text-gray-400 cursor-not-allowed text-sm'
                                 }`}
                         >
                             {currentCameraId && currentMicId ? (
