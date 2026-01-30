@@ -32,7 +32,9 @@ services:
       # JVM 옵션
       - JAVA_OPTS=-Djava.awt.headless=true -Xmx2048m -Xms512m -Duser.timezone=Asia/Seoul
       # Jenkins URL (EC2 배포시 실제 도메인으로 변경)
-      - JENKINS_URL=${JENKINS_URL:-http://localhost:8080}
+      - JENKINS_URL=${JENKINS_URL:-http://localhost:8080/jenkins}
+      # Jenkins Context Path 설정 (Nginx Reverse Proxy 하위 경로)
+      - JENKINS_OPTS=--httpPort=8080 --prefix=/jenkins
     deploy:
       resources:
         limits:
