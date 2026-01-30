@@ -184,7 +184,7 @@ prod-app-up:
 	@echo "=============================================="
 	@# 네트워크 확인
 	@docker network inspect prod-net >/dev/null 2>&1 || (echo "❌ Error: prod-net not found. Run 'make data-prod-up' first!" && exit 1)
-	cd backend && docker compose $(ENV_PROD) up -d --build
+	cd backend && docker compose -f docker-compose.yml -f docker-compose.prod.yml $(ENV_PROD) up -d --build
 	cd frontend && docker compose -f docker-compose.prod.yml $(ENV_PROD) up -d --build
 	@echo ""
 	@echo "✅ Production App started!"
