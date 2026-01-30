@@ -130,13 +130,8 @@ function Room() {
                         <button
                             disabled={!currentCameraId || !currentMicId}
                             className={`w-full py-3 rounded-full font-bold transition-all ${currentCameraId && currentMicId
-<<<<<<< HEAD
-                                ? 'bg-white text-black hover:bg-gray-100'
-                                : 'bg-gray-700 text-gray-400 cursor-not-allowed text-sm'
-=======
                                     ? 'bg-white text-black hover:bg-gray-100'
                                     : 'bg-gray-700 text-gray-400 cursor-not-allowed text-sm opacity-70'
->>>>>>> 7021871aadb61bea6689444f3a01e7ac19f9b580
                                 }`}
                         >
                             {currentCameraId && currentMicId ? (

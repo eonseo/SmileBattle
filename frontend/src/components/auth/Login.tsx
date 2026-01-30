@@ -25,10 +25,6 @@ function Login() {
   return (
     <div className="fixed inset-0 bg-black/60 flex items-center justify-center">
       <div className="relative bg-[#2b2b2b] w-[90vw] max-w-96 h-[600px] rounded-3xl flex flex-col p-8">
-<<<<<<< HEAD
-
-=======
->>>>>>> 7021871aadb61bea6689444f3a01e7ac19f9b580
         <button
           className="absolute top-6 right-6 text-white text-2xl"
           onClick={closeModal}
@@ -41,12 +37,6 @@ function Login() {
             친구들과 즐기는 웃음배틀
           </p>
 
-<<<<<<< HEAD
-          {/* 로고 - 임시 박스 */}
-          <div className="flex items-center gap-3 mb-12">
-            <div className="w-16 h-16 bg-white rounded-2xl"></div>
-            <div className="w-32 h-12 bg-[#00ff88] rounded-lg"></div>
-=======
           <div className="mb-12">
             <span
               className="text-7xl font-bold text-[#00FF88]"
@@ -54,7 +44,6 @@ function Login() {
             >
               ㅇㅈㅁ
             </span>
->>>>>>> 7021871aadb61bea6689444f3a01e7ac19f9b580
           </div>
         </div>
 
