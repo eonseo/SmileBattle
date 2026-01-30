@@ -9,6 +9,9 @@ WORKDIR /app
 COPY build.gradle settings.gradle gradlew ./
 COPY gradle ./gradle
 
+# gradlew 실행 권한 부여 (Windows에서 권한이 누락될 수 있음)
+RUN chmod +x gradlew
+
 # 의존성 다운로드 (캐시 레이어)
 RUN ./gradlew dependencies --no-daemon || true
 
