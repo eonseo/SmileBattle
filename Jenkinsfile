@@ -57,7 +57,7 @@ pipeline {
                     // 빌드 시작 알림
                     def branchName = env.BRANCH_NAME ?: 'unknown'
                     sendMattermostNotification(
-                        "🚀 **${PROJECT_NAME}** 빌드 시작\\n- 브랜치: ${branchName}\\n- 빌드: #${env.BUILD_NUMBER}\\n- 시작: ${BUILD_START_TIME}",
+                        "🚀 **${PROJECT_NAME}** 빌드 시작\\n- 브랜치: ${branchName}\\n- 빌드: #${env.BUILD_NUMBER}\\n- 시작: ${env.BUILD_START_TIME}",
                         '#439FE0'
                     )
                 }
@@ -287,17 +287,17 @@ pipeline {
                             
                             // 배포 대상 결정 (현재 비활성인 서버로 배포)
                             if (blueRunning == 'true' && greenRunning == 'false') {
-                                DEPLOY_TARGET = 'green'
+                                env.DEPLOY_TARGET = 'green'
                             } else if (greenRunning == 'true' && blueRunning == 'false') {
-                                DEPLOY_TARGET = 'blue'
+                                env.DEPLOY_TARGET = 'blue'
                             } else {
                                 // 둘 다 실행 중이거나 둘 다 중지된 경우 blue로 배포
-                                DEPLOY_TARGET = 'blue'
+                                env.DEPLOY_TARGET = 'blue'
                             }
                             
-                            echo "📌 배포 대상: ${DEPLOY_TARGET}"
+                            echo "📌 배포 대상: ${env.DEPLOY_TARGET}"
                             sendMattermostNotification(
-                                "🎯 **[Prod]** 배포 대상: **${DEPLOY_TARGET.toUpperCase()}**",
+                                "🎯 **[Prod]** 배포 대상: **${env.DEPLOY_TARGET.toUpperCase()}**",
                                 '#439FE0'
                             )
                         }
@@ -360,7 +360,7 @@ pipeline {
                         script {
                             echo '🚀 Prod 환경에 배포 중...'
                             sendMattermostNotification(
-                                "🚀 **[Prod]** ${DEPLOY_TARGET.toUpperCase()} 배포 중...",
+                                "🚀 **[Prod]** ${env.DEPLOY_TARGET.toUpperCase()} 배포 중...",
                                 '#FFA500'
                             )
                             
@@ -382,7 +382,7 @@ pipeline {
                         failure {
                             script {
                                 sendMattermostNotification(
-                                    "❌ **[Prod]** 배포 실패!\\n- 대상: ${DEPLOY_TARGET}\\n- 로그: ${env.BUILD_URL}console",
+                                    "❌ **[Prod]** 배포 실패!\\n- 대상: ${env.DEPLOY_TARGET}\\n- 로그: ${env.BUILD_URL}console",
                                     '#FF0000'
                                 )
                             }
@@ -393,9 +393,9 @@ pipeline {
                 stage('Health Check (Prod)') {
                     steps {
                         script {
-                            echo "🏥 prod-was-${DEPLOY_TARGET} 헬스체크 진행 중..."
-                            def containerName = "prod-was-${DEPLOY_TARGET}"
-                            def port = DEPLOY_TARGET == 'blue' ? '8081' : '8082'
+                            echo "🏥 prod-was-${env.DEPLOY_TARGET} 헬스체크 진행 중..."
+                            def containerName = "prod-was-${env.DEPLOY_TARGET}"
+                            def port = env.DEPLOY_TARGET == 'blue' ? '8081' : '8082'
                             def maxRetries = 30
                             def healthy = false
                             
@@ -417,7 +417,7 @@ pipeline {
                             
                             if (!healthy) {
                                 sendMattermostNotification(
-                                    "❌ **[Prod]** Health Check 실패!\\n- 대상: ${DEPLOY_TARGET}\\n- 로그: ${env.BUILD_URL}console",
+                                    "❌ **[Prod]** Health Check 실패!\\n- 대상: ${env.DEPLOY_TARGET}\\n- 로그: ${env.BUILD_URL}console",
                                     '#FF0000'
                                 )
                                 error "❌ 헬스체크 실패 (${maxRetries}회 시도)"
@@ -429,10 +429,10 @@ pipeline {
                 stage('Switch Traffic') {
                     steps {
                         script {
-                            echo "🔄 트래픽 전환 중: ${DEPLOY_TARGET}..."
-                            sh "./scripts/switch-upstream.sh ${DEPLOY_TARGET}"
+                            echo "🔄 트래픽 전환 중: ${env.DEPLOY_TARGET}..."
+                            sh "./scripts/switch-upstream.sh ${env.DEPLOY_TARGET}"
                             sendMattermostNotification(
-                                "🔄 **[Prod]** 트래픽 전환 완료: **${DEPLOY_TARGET.toUpperCase()}**",
+                                "🔄 **[Prod]** 트래픽 전환 완료: **${env.DEPLOY_TARGET.toUpperCase()}**",
                                 '#36a64f'
                             )
                         }
@@ -484,7 +484,7 @@ pipeline {
                             ).trim()
                             
                             sendMattermostNotification(
-                                "📊 **[Prod] 배포 5분 후 상태 확인**\\n- 대상: ${DEPLOY_TARGET.toUpperCase()}\\n```\\n${status}\\n```",
+                                "📊 **[Prod] 배포 5분 후 상태 확인**\\n- 대상: ${env.DEPLOY_TARGET.toUpperCase()}\\n```\\n${status}\\n```",
                                 '#36a64f'
                             )
                         }
@@ -533,8 +533,8 @@ pipeline {
                 )
                 
                 // Production 배포 실패 시 자동 롤백
-                if (branchName == 'main' && DEPLOY_TARGET) {
-                    def rollbackTarget = DEPLOY_TARGET == 'blue' ? 'green' : 'blue'
+                if (branchName == 'main' && env.DEPLOY_TARGET) {
+                    def rollbackTarget = env.DEPLOY_TARGET == 'blue' ? 'green' : 'blue'
                     echo "🔄 자동 롤백: ${rollbackTarget}로 전환 중..."
                     
                     try {

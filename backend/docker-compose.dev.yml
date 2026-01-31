@@ -48,8 +48,7 @@ services:
       - OPENVIDU_URL=${OPENVIDU_URL}
       - OPENVIDU_SECRET=${OPENVIDU_SECRET}
     networks:
-      dev-net:
-        ipv4_address: 172.21.0.20
+      - dev-net
     volumes:
       - ./logs:/app/logs
     deploy:

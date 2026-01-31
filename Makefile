@@ -108,7 +108,7 @@ data-prod-up:
 	cd infra && docker compose -f docker-compose.data.prod.yml $(ENV_PROD) up -d
 	@echo ""
 	@echo "✅ Production Data Services started!"
-	@echo "   Network: prod-net (172.20.0.0/16)"
+	@echo "   Network: prod-net (Dynamic IP - Use Hostnames)"
 
 data-prod-down:
 	@echo "=============================================="
@@ -126,7 +126,7 @@ data-dev-up:
 	cd infra && docker compose -f docker-compose.data.dev.yml $(ENV_DEV) up -d
 	@echo ""
 	@echo "✅ Development Data Services started!"
-	@echo "   Network: dev-net (172.21.0.0/16)"
+	@echo "   Network: dev-net (Dynamic IP - Use Hostnames)"
 
 data-dev-down:
 	@echo "Stopping Development Data Services..."
@@ -160,7 +160,7 @@ infra-up: copy-certs
 	@# 네트워크 확인 (prod-net이 있어야 nginx가 정상 작동)
 	@docker network inspect prod-net >/dev/null 2>&1 || (echo "❌ Error: prod-net not found. Run 'make data-prod-up' first!" && exit 1)
 	@# dev-net이 없으면 생성 (개발 환경 미사용 시에도 infra 실행 가능)
-	@docker network inspect dev-net >/dev/null 2>&1 || docker network create --driver bridge --subnet 172.21.0.0/16 dev-net
+	@docker network inspect dev-net >/dev/null 2>&1 || docker network create --driver bridge dev-net
 	cd infra && docker compose $(ENV_PROD) up -d
 	@# Nginx가 실행 중이면 설정/인증서 리로드 (중단 없이 적용)
 	@docker exec nginx-proxy nginx -s reload 2>/dev/null || true
