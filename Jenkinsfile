@@ -294,19 +294,26 @@ pipeline {
                                 returnStdout: true
                             ).trim()
                             
+                            echo "🔎 상태 확인 - Blue: ${blueRunning}, Green: ${greenRunning}"
+                            
+                            def target = 'blue' // Default fallback
+                            
                             // 배포 대상 결정 (현재 비활성인 서버로 배포)
                             if (blueRunning == 'true' && greenRunning == 'false') {
-                                env.DEPLOY_TARGET = 'green'
+                                target = 'green'
                             } else if (greenRunning == 'true' && blueRunning == 'false') {
-                                env.DEPLOY_TARGET = 'blue'
+                                target = 'blue'
                             } else {
                                 // 둘 다 실행 중이거나 둘 다 중지된 경우 blue로 배포
-                                env.DEPLOY_TARGET = 'blue'
+                                echo "⚠️ 상태 모호함 (둘다 켜짐/꺼짐) -> Blue로 배포 진행"
+                                target = 'blue'
                             }
                             
-                            echo "📌 배포 대상: ${env.DEPLOY_TARGET}"
+                            env.DEPLOY_TARGET = target
+                            echo "📌 배포 대상 확정: ${env.DEPLOY_TARGET}"
+                            
                             sendMattermostNotification(
-                                "🎯 **[Prod]** 배포 대상: **${env.DEPLOY_TARGET.toUpperCase()}**",
+                                "🎯 **[Prod]** 배포 대상: **${target.toUpperCase()}**",
                                 '#439FE0'
                             )
                         }
