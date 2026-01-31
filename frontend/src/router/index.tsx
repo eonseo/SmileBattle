@@ -11,6 +11,7 @@ import Countdown from '../pages/CountDown';
 import CheckLayout from '../components/layouts/CheckLayout';
 import WebsocketLayout from '../components/layouts/WebsocketLayout';
 import BattleGame from '../pages/battleScreen1';
+import BattleResult from '../pages/battleResult';
 
 export const router = createBrowserRouter([
   {
@@ -38,6 +39,7 @@ export const router = createBrowserRouter([
               { path: 'matching-screen/:roomId', element: <MatchingScreen /> },
               { path: 'countdown/:roomId', element: <Countdown /> },
               { path: 'battle/:roomId', element: <BattleGame /> },
+              { path: 'battle-result', element: <BattleResult /> },
             ],
           },
         ],
