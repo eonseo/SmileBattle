@@ -1,0 +1,15 @@
+# SSL 인증서 디렉토리
+# Let's Encrypt 또는 자체 서명 인증서를 여기에 배치
+
+# 필요 파일:
+# - fullchain.pem : 전체 인증서 체인
+# - privkey.pem   : 개인 키
+
+# Let's Encrypt 사용 시:
+# certbot certonly --webroot -w /var/www/certbot -d your-domain.com
+
+# 자체 서명 인증서 생성 (테스트용):
+# openssl req -x509 -nodes -days 365 -newkey rsa:2048 \
+#   -keyout privkey.pem -out fullchain.pem \
+#   -subj "/CN=localhost"
+
