@@ -168,6 +168,11 @@ infra-up: copy-certs
 	@echo "✅ Infrastructure started (and reloaded)!"
 	@echo "   Jenkins: http://localhost:8080"
 
+infra-all-up: data-prod-up infra-up
+	@echo "=============================================="
+	@echo "  ✅ All Infrastructure Services Started!"
+	@echo "=============================================="
+
 infra-down:
 	@echo "Stopping Infrastructure..."
 	cd infra && docker compose down
