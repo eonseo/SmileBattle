@@ -24,7 +24,8 @@ export default defineConfig(({ mode }) => {
           secure: false,
           rewrite: (path: string) => {
             // Local Backend (localhost:8081) doesn't have /api prefix, so remove it
-            if (mode === 'local' && path.startsWith('/api')) {
+            const isLocalTarget = env.VITE_PROXY_TARGET && env.VITE_PROXY_TARGET.includes('localhost')
+            if (isLocalTarget && path.startsWith('/api')) {
               return path.replace(/^\/api/, '')
             }
             return path
