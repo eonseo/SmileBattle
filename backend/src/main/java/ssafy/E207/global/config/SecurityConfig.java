@@ -89,14 +89,17 @@ public class SecurityConfig {
 		CorsConfiguration configuration = new CorsConfiguration();
 
 		// 1. 허용할 Origin 설정 (application.yml 참고)
-		// NOTE: setAllowedOrigins는 호출할 때마다 값을 "덮어쓰기" 하므로 한 번만 설정합니다.
-		// application.yml(app.cors.allowed-origins) + 로컬 테스트(3000/5173) 모두 허용
+		// setAllowedOriginPatterns를 사용하여 와일드카드 매칭 지원
 		java.util.List<String> origins = new java.util.ArrayList<>();
 		if (corsProperties.getAllowedOrigins() != null) {
 			origins.addAll(corsProperties.getAllowedOrigins());
 		}
-		origins.addAll(java.util.List.of("http://localhost:3000", "https://localhost:3000", "http://localhost:5173"));
-		configuration.setAllowedOrigins(origins);
+		// 로컬 개발 환경 허용
+		origins.add("http://localhost:3000");
+		origins.add("http://localhost:5173");
+		
+		configuration.setAllowedOriginPatterns(Collections.singletonList("*")); // 개발용 전체 허용 (운영 시 제한 필요)
+		// configuration.setAllowedOrigins(origins); // Credentials=true일 경우 * 사용 불가하므로 Patterns 사용 권장
 
 		// 2. 허용할 HTTP Method 명시
 		configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"));

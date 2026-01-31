@@ -20,9 +20,7 @@ public class StompWebSocketConfig implements WebSocketMessageBrokerConfigurer {
 	@Override
 	public void registerStompEndpoints(StompEndpointRegistry registry) {
 		registry.addEndpoint("/connect")
-			.setAllowedOrigins(
-				"http://localhost:3000", "https://localhost:3000", "http://localhost:5174",
-				"https://localhost:5174")
+			.setAllowedOriginPatterns("*") // 개발 편의성을 위해 와일드카드 패턴 허용 (보안 요건에 따라 구체적 명시 필요)
 			// ws:// 말고 http:// 엔드포인트를 사용할 수 있게 해 주는 sockjs 라이브러리를 통한 요청을 허용.
 			.withSockJS();
 	}
