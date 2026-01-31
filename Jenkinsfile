@@ -51,7 +51,7 @@ pipeline {
         stage('Checkout') {
             steps {
                 script {
-                    BUILD_START_TIME = new Date().format('yyyy-MM-dd HH:mm:ss')
+                    env.BUILD_START_TIME = new Date().format('yyyy-MM-dd HH:mm:ss')
                     echo '📥 소스 코드 체크아웃 중...'
                     
                     // 빌드 시작 알림
@@ -183,7 +183,7 @@ pipeline {
                     steps {
                         script {
                             echo '🏥 dev-was 헬스체크 진행 중...'
-                            def maxRetries = 20
+                            def maxRetries = 30
                             def healthy = false
                             
                             for (int i = 1; i <= maxRetries; i++) {
