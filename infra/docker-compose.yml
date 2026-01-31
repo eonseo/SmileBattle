@@ -18,6 +18,7 @@ services:
         - DOCKER_GID=${DOCKER_GID:-999}
     container_name: jenkins
     restart: unless-stopped
+    user: root
     ports:
       - "8080:8080"       # Jenkins Web UI
       - "50000:50000"     # Jenkins Agent (JNLP)
