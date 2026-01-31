@@ -1,5 +1,24 @@
-import React, { useState, useEffect } from 'react';
-import { FaUserCircle, FaSignal, FaArrowRight } from 'react-icons/fa';
+import React, { useState, useEffect, useContext, useCallback } from 'react';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
+import { FaUserCircle, FaSignal } from 'react-icons/fa';
+import { userStore } from '../stores/userStore';
+import { WebSocketContext } from '../context/WebsocketContext';
+
+interface Participant {
+  userId: string;
+  nickname: string;
+  ready: boolean;
+  host: boolean;
+  totalWins?: number;
+  totalLosses?: number;
+  profileImageUrl?: string | null;
+}
+
+interface LocationState {
+  token: string;
+  roomName: string;
+  participants: Participant[];
+}
 
 interface PlayerData {
   nickname: string;
@@ -90,64 +109,117 @@ const PlayerScreen: React.FC<PlayerScreenProps> = ({
  * 메인 매칭 화면
  */
 const MatchingScreen: React.FC = () => {
-  const [myData, setMyData] = useState<PlayerData>({
-    nickname: '닉네임',
-    wins: 12,
-    losses: 5
-  });
+  const location = useLocation();
+  const navigate = useNavigate();
+  const { roomId } = useParams<{ roomId: string }>();
+  const { participants, token, roomName } = (location.state as LocationState) || {};
+  const { id: myId, nickname, totalWins, totalLosses, profileImage } = userStore();
 
-  const [opponentData, setOpponentData] = useState<PlayerData>({
-    nickname: '닉네임',
-    wins: 8,
-    losses: 10
-  });
+  // WebSocket
+  const wsContext = useContext(WebSocketContext);
+  const stompClient = wsContext?.stompClient;
+  const isConnected = wsContext?.isConnected ?? false;
+
+  // 내 데이터 (userStore에서)
+  const myData: PlayerData = {
+    nickname: nickname || '나',
+    wins: totalWins,
+    losses: totalLosses,
+    profileImageUrl: profileImage,
+  };
+
+  // 상대방 찾기 (participants에서 내가 아닌 사람)
+  const opponent = participants?.find(p => p.userId !== myId);
+  const opponentData: PlayerData = {
+    nickname: opponent?.nickname || '상대방',
+    wins: opponent?.totalWins ?? 0,
+    losses: opponent?.totalLosses ?? 0,
+    profileImageUrl: opponent?.profileImageUrl ?? null,
+  };
 
   const [isMyReady, setIsMyReady] = useState<boolean>(false);
   const [isOpponentReady, setIsOpponentReady] = useState<boolean>(false);
 
-  // 양쪽 모두 준비 완료 감지
-  useEffect(() => {
-    if (isMyReady && isOpponentReady) {
-      console.log("Both players ready! Starting game in 3 seconds...");
-      
-      const timer = setTimeout(() => {
-        handleGameStart();
-      }, 3000);
-
-      return () => clearTimeout(timer);
+  // 게임 이벤트 전송
+  const sendGameEvent = useCallback((type: string, extraMessage: string | null = null, data: unknown = null) => {
+    if (stompClient?.current?.connected && roomId) {
+      console.log('sending:', type);
+      stompClient.current.send(
+        `/publish/${roomId}`,
+        JSON.stringify({ type, message: extraMessage, data }),
+      );
     }
-  }, [isMyReady, isOpponentReady]);
+  }, [roomId, stompClient]);
 
+  // WebSocket 메세지 처리
+  const handleSocketMessage = useCallback((payload: { type: string; message: string; data: Record<string, unknown> | null }) => {
+    console.log('매칭 화면 메세지 수신:', payload);
+
+    switch (payload.type) {
+      case 'RESPONSE_READY_CHANGE': {
+        if (payload.data) {
+          const { userId, isReady: ready } = payload.data as { userId: string; isReady: boolean };
+          if (userId === myId) {
+            setIsMyReady(ready);
+          } else {
+            setIsOpponentReady(ready);
+          }
+        }
+        break;
+      }
+      case 'RESPONSE_BATTLE_START': {
+        // 게임 시작 → CountDown으로 이동
+        navigate(`/countdown/${roomId}`, {
+          state: {
+            token,
+            roomName,
+            participants,
+            battleStartData: payload.data,
+          },
+        });
+        break;
+      }
+      case 'RESPONSE_ROOM_DESTROYED': {
+        alert(payload.message);
+        navigate('/');
+        break;
+      }
+      default:
+        console.log('알 수 없는 메세지:', payload);
+        break;
+    }
+  }, [myId, roomId, token, roomName, participants, navigate]);
+
+  // /topic/${roomId} 구독
+  useEffect(() => {
+    if (!isConnected || !stompClient?.current?.connected || !roomId) return;
+
+    console.log(`매칭 화면: ${roomId}번 방 구독 시작`);
+    const subscription = stompClient.current.subscribe(`/topic/${roomId}`, (msg) =>
+      handleSocketMessage(JSON.parse(msg.body)),
+    );
+
+    const errorSubscription = stompClient.current.subscribe(
+      `/user/queue/errors/${roomId}`,
+      (message) => {
+        const errorData = JSON.parse(message.body);
+        console.error('오류:', errorData.message);
+      },
+    );
+
+    return () => {
+      if (stompClient.current?.connected) {
+        subscription.unsubscribe();
+        errorSubscription.unsubscribe();
+      }
+    };
+  }, [isConnected, roomId, stompClient, handleSocketMessage]);
+
+  // 준비 토글
   const handleReady = () => {
-    setIsMyReady((prev) => !prev);
-    console.log("My ready status:", !isMyReady);
-    // socket.emit('ready', { ready: !isMyReady });
-  };
-
-  // WebSocket으로 상대방 준비 상태 수신 (예시)
-  // useEffect(() => {
-  //   socket.on('opponent_ready', (data) => {
-  //     setIsOpponentReady(data.ready);
-  //   });
-  //   return () => socket.off('opponent_ready');
-  // }, []);
-
-  // 테스트용: 상대방 준비 상태 토글
-  const handleOpponentReadyTest = () => {
-    setIsOpponentReady((prev) => !prev);
-    console.log("Opponent ready status (test):", !isOpponentReady);
-  };
-
-  const handleGameStart = () => {
-    console.log("Game starting!");
-    // navigate('/game');
-  };
-
-  const handleNextMatch = () => {
-    console.log("Finding next match...");
-    setIsMyReady(false);
-    setIsOpponentReady(false);
-    // socket.emit('next_match');
+    const next = !isMyReady;
+    setIsMyReady(next);
+    sendGameEvent('REQUEST_READY_CHANGE', null, { isReady: next });
   };
 
   return (
@@ -157,42 +229,33 @@ const MatchingScreen: React.FC = () => {
         {/* 플레이어 화면 컨테이너 */}
         <div className="flex flex-col lg:flex-row gap-6 mb-8">
           {/* 내 화면 */}
-          <PlayerScreen 
-            nickname={myData.nickname} 
-            wins={myData.wins} 
+          <PlayerScreen
+            nickname={myData.nickname}
+            wins={myData.wins}
             losses={myData.losses}
+            profileImageUrl={myData.profileImageUrl}
             isReady={isMyReady}
           />
-          
+
           {/* 상대 화면 */}
-          <PlayerScreen 
-            nickname={opponentData.nickname} 
-            wins={opponentData.wins} 
-            losses={opponentData.losses} 
+          <PlayerScreen
+            nickname={opponentData.nickname}
+            wins={opponentData.wins}
+            losses={opponentData.losses}
+            profileImageUrl={opponentData.profileImageUrl}
             isOpponent={true}
             isReady={isOpponentReady}
           />
         </div>
 
-        {/* 컨트롤 바 - 캠 레이아웃 바로 아래 배치 */}
-        <div className="relative flex items-center justify-center gap-4">
-          {/* 좌측: 테스트용 버튼 (필요 없으면 제거) */}
-          <div className="hidden lg:flex absolute left-0">
-            <button 
-              className="py-2 px-4 bg-neutral-600 border-none rounded cursor-pointer text-white hover:bg-neutral-500 transition-colors"
-              onClick={handleOpponentReadyTest}
-            >
-              [테스트] 상대 준비
-            </button>
-          </div>
-
-          {/* 중앙: READY 버튼 */}
-          <button 
+        {/* 컨트롤 바 */}
+        <div className="flex items-center justify-center">
+          <button
             className={`
               py-3.5 px-10 text-lg font-bold rounded-lg cursor-pointer
               transition-all duration-300 hover:scale-105
-              ${isMyReady 
-                ? 'border-[3px] border-[#00ff88] bg-[#00ff88] text-black hover:bg-[#00dd77]' 
+              ${isMyReady
+                ? 'border-[3px] border-[#00ff88] bg-[#00ff88] text-black hover:bg-[#00dd77]'
                 : 'border-[3px] border-[#00ff88] bg-transparent text-[#00ff88]'
               }
             `}
@@ -200,36 +263,10 @@ const MatchingScreen: React.FC = () => {
           >
             {isMyReady ? '취소' : 'READY'}
           </button>
-
-          {/* 우측: 다음 매칭 */}
-          <div className="hidden lg:flex absolute right-0">
-            <button 
-              className="bg-neutral-200 text-black border-none py-2.5 px-5 text-sm rounded-lg cursor-pointer flex items-center transition-all hover:bg-neutral-300"
-              onClick={handleNextMatch}
-            >
-              다음 매칭 <FaArrowRight className="ml-2" />
-            </button>
-          </div>
-        </div>
-
-        {/* 모바일용 버튼 정렬 */}
-        <div className="mt-4 flex flex-wrap items-center justify-center gap-3 lg:hidden">
-          <button 
-            className="py-2 px-4 bg-neutral-600 border-none rounded cursor-pointer text-white hover:bg-neutral-500 transition-colors"
-            onClick={handleOpponentReadyTest}
-          >
-            [테스트] 상대 준비
-          </button>
-          <button 
-            className="bg-neutral-200 text-black border-none py-2.5 px-5 text-sm rounded-lg cursor-pointer flex items-center transition-all hover:bg-neutral-300"
-            onClick={handleNextMatch}
-          >
-            다음 매칭 <FaArrowRight className="ml-2" />
-          </button>
         </div>
       </div>
 
-      {/* 양쪽 모두 준비 완료 시 카운트다운 표시 */}
+      {/* 양쪽 모두 준비 완료 시 표시 */}
       {isMyReady && isOpponentReady && (
         <div className="fixed inset-0 bg-black/80 flex items-center justify-center z-[1000] animate-fadeIn">
           <h1 className="text-[#00ff88] text-7xl animate-pulse">
