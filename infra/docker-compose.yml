@@ -97,8 +97,7 @@ services:
       - loki-data:/loki
       - ./monitoring/loki.yml:/etc/loki/local-config.yaml:ro
     networks:
-      prod-net:
-        ipv4_address: 172.20.0.60
+      - prod-net
     command: -config.file=/etc/loki/local-config.yaml
     healthcheck:
       test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:3100/ready"]
@@ -137,8 +136,7 @@ services:
       - grafana-data:/var/lib/grafana
       - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
     networks:
-      prod-net:
-        ipv4_address: 172.20.0.61
+      - prod-net
     depends_on:
       - loki
 
