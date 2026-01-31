@@ -1,8 +1,8 @@
-import React, { useState, useEffect, useContext, useCallback } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { FaUserCircle, FaSignal } from 'react-icons/fa';
 import { userStore } from '../stores/userStore';
-import { WebSocketContext } from '../context/WebsocketContext';
+import { useWebSocket } from '../context/WebsocketContext';
 
 interface Participant {
   userId: string;
@@ -116,9 +116,7 @@ const MatchingScreen: React.FC = () => {
   const { id: myId, nickname, totalWins, totalLosses, profileImage } = userStore();
 
   // WebSocket
-  const wsContext = useContext(WebSocketContext);
-  const stompClient = wsContext?.stompClient;
-  const isConnected = wsContext?.isConnected ?? false;
+  const { stompClient, isConnected } = useWebSocket();
 
   // 내 데이터 (userStore에서)
   const myData: PlayerData = {
