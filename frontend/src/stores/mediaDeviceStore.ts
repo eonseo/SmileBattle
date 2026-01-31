@@ -4,6 +4,7 @@ interface DeviceState {
   cameras: MediaDeviceInfo[]
   cameraStream: MediaStream | null
   currentCameraId: string | null
+  cameraError: string | null
 
   loadCameras: () => Promise<void>
   startCamera: (deviceId: string) => Promise<void>
@@ -12,6 +13,7 @@ interface DeviceState {
   mics: MediaDeviceInfo[]
   micStream: MediaStream | null
   currentMicId: string | null
+  micError: string | null
 
   loadMics: () => Promise<void>
   startMic: (deviceId: string) => Promise<void>
@@ -19,35 +21,58 @@ interface DeviceState {
   setMicId: (deviceId: string) => void
 };
 
+const getMediaErrorMessage = (error: unknown, deviceLabel: '카메라' | '마이크') => {
+  if (error instanceof DOMException) {
+    if (error.name === 'NotAllowedError') {
+      return `${deviceLabel} 권한이 필요합니다`
+    }
+    if (error.name === 'NotFoundError') {
+      return `${deviceLabel} 장치를 찾을 수 없습니다`
+    }
+    if (error.name === 'NotReadableError') {
+      return `다른 앱에서 ${deviceLabel}를 사용 중입니다`
+    }
+    if (error.name === 'SecurityError') {
+      return 'HTTPS 환경에서만 장치 사용이 가능합니다'
+    }
+  }
+  return `${deviceLabel} 접근 실패`
+}
+
 export const mediaDeviceStore = create<DeviceState>((set, get) => ({
   cameras: [],
   cameraStream: null,
   currentCameraId: null,
+  cameraError: null,
 
   loadCameras: async() => {
     try {
       await navigator.mediaDevices.getUserMedia({ video: true })
-  
+
       const devices = await navigator.mediaDevices.enumerateDevices()
-  
+
       const videoDevices = devices.filter(
         device => device.kind === 'videoinput'
       )
-  
-      set({ cameras: videoDevices })
+
+      set({ cameras: videoDevices, cameraError: null })
     } catch (error) {
       console.error('카메라 로드 실패', error)
+      set({
+        cameras: [],
+        cameraError: getMediaErrorMessage(error, '카메라'),
+      })
     }
   },
 
   startCamera: async (deviceId: string) => {
     try {
       const { cameraStream } = get()
-  
+
       if (cameraStream) {
         cameraStream.getTracks().forEach(track => track.stop())
       }
-  
+
       const stream = await navigator.mediaDevices.getUserMedia({
         video: {
           deviceId: { exact: deviceId },
@@ -56,9 +81,11 @@ export const mediaDeviceStore = create<DeviceState>((set, get) => ({
       set({
         cameraStream: stream,
         currentCameraId: deviceId,
+        cameraError: null,
       })
     } catch (error) {
       console.error('카메라 시작 실패', error)
+      set({ cameraError: '카메라 시작에 실패했습니다' })
     }
   },
 
@@ -78,31 +105,36 @@ export const mediaDeviceStore = create<DeviceState>((set, get) => ({
   mics: [],
   micStream: null,
   currentMicId: null,
+  micError: null,
 
   loadMics: async() => {
     try {
       await navigator.mediaDevices.getUserMedia({ audio: true })
-  
+
       const devices = await navigator.mediaDevices.enumerateDevices()
-  
+
       const audioDevices = devices.filter(
         device => device.kind === 'audioinput'
       )
-  
-      set({ mics: audioDevices })
+
+      set({ mics: audioDevices, micError: null })
     } catch (error) {
       console.error('마이크 로드 실패', error)
+      set({
+        mics: [],
+        micError: getMediaErrorMessage(error, '마이크'),
+      })
     }
   },
 
   startMic: async (deviceId: string) => {
     try {
       const { micStream } = get()
-  
+
       if (micStream) {
         micStream.getTracks().forEach(track => track.stop())
       }
-  
+
       const stream = await navigator.mediaDevices.getUserMedia({
         audio: {
           deviceId: { exact: deviceId },
@@ -110,9 +142,11 @@ export const mediaDeviceStore = create<DeviceState>((set, get) => ({
       })
       set({
         micStream: stream,
+        micError: null,
       })
     } catch (error) {
       console.error('마이크 시작 실패', error)
+      set({ micError: '마이크 시작에 실패했습니다' })
     }
   },
 
