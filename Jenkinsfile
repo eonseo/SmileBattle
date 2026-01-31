@@ -13,6 +13,9 @@
 //   - mattermost-webhook (Secret Text): Mattermost Incoming Webhook URL
 // =============================================================================
 
+// Global variable for deployment target state
+def deployTarget = ""
+
 pipeline {
     agent any
 
@@ -20,8 +23,10 @@ pipeline {
         // 공통 환경변수
         PROJECT_NAME = "smile-battle"
         
-        // 배포 대상 (Blue/Green 전환용)
-        DEPLOY_TARGET = ''
+        
+        // 배포 대상 (Blue/Green 전환용) - Global Variable deployTarget 사용
+        // DEPLOY_TARGET removed from environment to avoid immutability issues
+
         
         // 빌드 시작 시간
         BUILD_START_TIME = ''
@@ -55,12 +60,14 @@ pipeline {
                     env.BUILD_START_TIME = new Date().format('yyyy-MM-dd HH:mm:ss')
                     echo '📥 소스 코드 체크아웃 중...'
                     
-                    // 빌드 시작 알림
+                    // 빌드 시작 알림 (develop, main 브랜치만 전송)
                     def branchName = env.BRANCH_NAME ?: 'unknown'
-                    sendMattermostNotification(
-                        "🚀 **${PROJECT_NAME}** 빌드 시작\\n- 브랜치: ${branchName}\\n- 빌드: #${env.BUILD_NUMBER}\\n- 시작: ${env.BUILD_START_TIME}",
-                        '#439FE0'
-                    )
+                    if (branchName == 'develop' || branchName == 'main') {
+                        sendMattermostNotification(
+                            "🚀 **${PROJECT_NAME}** 빌드 시작\\n- 브랜치: ${branchName}\\n- 빌드: #${env.BUILD_NUMBER}\\n- 시작: ${env.BUILD_START_TIME}",
+                            '#439FE0'
+                        )
+                    }
                 }
                 checkout scm
             }
@@ -298,19 +305,24 @@ pipeline {
                             
                             def target = 'blue' // Default fallback
                             
-                            // 배포 대상 결정 (현재 비활성인 서버로 배포)
+                            // 배포 대상 결정
                             if (blueRunning == 'true' && greenRunning == 'false') {
                                 target = 'green'
                             } else if (greenRunning == 'true' && blueRunning == 'false') {
                                 target = 'blue'
+                            } else if (blueRunning == 'true' && greenRunning == 'true') {
+                                // 둘 다 실행 중인 경우 Nginx 설정 확인 (Live Container Check - Strict Regex)
+                                def isBlueActive = sh(script: "docker exec nginx-proxy cat /etc/nginx/nginx.conf | grep -E '^\\s*server prod-was-blue:8081;' && echo 'yes' || echo 'no'", returnStdout: true).trim()
+                                echo "🔎 Nginx Active Check: Blue Active? ${isBlueActive}"
+                                target = (isBlueActive == 'yes') ? 'green' : 'blue'
                             } else {
-                                // 둘 다 실행 중이거나 둘 다 중지된 경우 blue로 배포
-                                echo "⚠️ 상태 모호함 (둘다 켜짐/꺼짐) -> Blue로 배포 진행"
+                                // 둘 다 중지된 경우 Blue로 배포
+                                echo "⚠️ 초기 상태 (둘다 꺼짐) -> Blue로 배포 진행"
                                 target = 'blue'
                             }
                             
-                            env.DEPLOY_TARGET = target
-                            echo "📌 배포 대상 확정: ${env.DEPLOY_TARGET}"
+                            deployTarget = target
+                            echo "📌 배포 대상 확정: ${deployTarget}"
                             
                             sendMattermostNotification(
                                 "🎯 **[Prod]** 배포 대상: **${target.toUpperCase()}**",
@@ -382,7 +394,7 @@ pipeline {
                         script {
                             echo '🚀 Prod 환경에 배포 중...'
                             sendMattermostNotification(
-                                "🚀 **[Prod]** ${env.DEPLOY_TARGET.toUpperCase()} 배포 중...",
+                                "🚀 **[Prod]** ${deployTarget.toUpperCase()} 배포 중...",
                                 '#FFA500'
                             )
                             
@@ -404,7 +416,7 @@ pipeline {
                         failure {
                             script {
                                 sendMattermostNotification(
-                                    "❌ **[Prod]** 배포 실패!\\n- 대상: ${env.DEPLOY_TARGET}\\n- 로그: ${env.BUILD_URL}console",
+                                    "❌ **[Prod]** 배포 실패!\\n- 대상: ${deployTarget}\\n- 로그: ${env.BUILD_URL}console",
                                     '#FF0000'
                                 )
                             }
@@ -415,15 +427,15 @@ pipeline {
                 stage('Health Check (Prod)') {
                     steps {
                         script {
-                            echo "🏥 prod-was-${env.DEPLOY_TARGET} 헬스체크 진행 중..."
-                            def containerName = "prod-was-${env.DEPLOY_TARGET}"
-                            def port = env.DEPLOY_TARGET == 'blue' ? '8081' : '8082'
+                            echo "🏥 prod-was-${deployTarget} 헬스체크 진행 중..."
+                            def containerName = "prod-was-${deployTarget}"
+                            def port = deployTarget == 'blue' ? '8081' : '8082'
                             def maxRetries = 30
                             def healthy = false
                             
                             for (int i = 1; i <= maxRetries; i++) {
                                 def result = sh(
-                                    script: "docker exec ${containerName} curl -sf http://localhost:${port}/actuator/health || echo 'failed'",
+                                    script: "docker exec ${containerName} sh -c 'curl -sf http://localhost:${port}/actuator/health || wget -qO- http://localhost:${port}/actuator/health' || echo 'failed'",
                                     returnStdout: true
                                 ).trim()
                                 
@@ -439,7 +451,7 @@ pipeline {
                             
                             if (!healthy) {
                                 sendMattermostNotification(
-                                    "❌ **[Prod]** Health Check 실패!\\n- 대상: ${env.DEPLOY_TARGET}\\n- 로그: ${env.BUILD_URL}console",
+                                    "❌ **[Prod]** Health Check 실패!\\n- 대상: ${deployTarget}\\n- 로그: ${env.BUILD_URL}console",
                                     '#FF0000'
                                 )
                                 error "❌ 헬스체크 실패 (${maxRetries}회 시도)"
@@ -451,10 +463,10 @@ pipeline {
                 stage('Switch Traffic') {
                     steps {
                         script {
-                            echo "🔄 트래픽 전환 중: ${env.DEPLOY_TARGET}..."
-                            sh "./scripts/switch-upstream.sh ${env.DEPLOY_TARGET}"
+                            echo "🔄 트래픽 전환 중: ${deployTarget}..."
+                            sh "./scripts/switch-upstream.sh ${deployTarget}"
                             sendMattermostNotification(
-                                "🔄 **[Prod]** 트래픽 전환 완료: **${env.DEPLOY_TARGET.toUpperCase()}**",
+                                "🔄 **[Prod]** 트래픽 전환 완료: **${deployTarget.toUpperCase()}**",
                                 '#36a64f'
                             )
                         }
@@ -506,7 +518,7 @@ pipeline {
                             ).trim()
                             
                             sendMattermostNotification(
-                                "📊 **[Prod] 배포 5분 후 상태 확인**\\n- 대상: ${env.DEPLOY_TARGET.toUpperCase()}\\n```\\n${status}\\n```",
+                                "📊 **[Prod] 배포 5분 후 상태 확인**\\n- 대상: ${deployTarget.toUpperCase()}\\n```\\n${status}\\n```",
                                 '#36a64f'
                             )
                         }
@@ -533,43 +545,51 @@ pipeline {
         success {
             script {
                 def branchName = env.BRANCH_NAME ?: 'unknown'
-                def environment = branchName == 'main' ? 'Production' : 'Development'
-                def endTime = new Date().format('yyyy-MM-dd HH:mm:ss')
-                def targetUrl = branchName == 'main' ? PROD_URL : DEV_URL
                 
-                sendMattermostNotification(
-                    "✅ **${PROJECT_NAME}** 배포 성공!\\n- 환경: ${environment}\\n- 브랜치: ${branchName}\\n- 빌드: #${env.BUILD_NUMBER}\\n- 완료: ${endTime}\\n- URL: ${targetUrl}",
-                    '#36a64f'
-                )
+                // develop, main 브랜치만 알림 및 처리
+                if (branchName == 'develop' || branchName == 'main') {
+                    def environment = branchName == 'main' ? 'Production' : 'Development'
+                    def endTime = new Date().format('yyyy-MM-dd HH:mm:ss')
+                    def targetUrl = branchName == 'main' ? PROD_URL : DEV_URL
+                    
+                    sendMattermostNotification(
+                        "✅ **${PROJECT_NAME}** 배포 성공!\\n- 환경: ${environment}\\n- 브랜치: ${branchName}\\n- 빌드: #${env.BUILD_NUMBER}\\n- 완료: ${endTime}\\n- URL: ${targetUrl}",
+                        '#36a64f'
+                    )
+                }
             }
         }
         
         failure {
             script {
                 def branchName = env.BRANCH_NAME ?: 'unknown'
-                def environment = branchName == 'main' ? 'Production' : 'Development'
                 
-                sendMattermostNotification(
-                    "❌ **${PROJECT_NAME}** 배포 실패!\\n- 환경: ${environment}\\n- 브랜치: ${branchName}\\n- 빌드: #${env.BUILD_NUMBER}\\n- 로그: ${env.BUILD_URL}console",
-                    '#FF0000'
-                )
-                
-                // Production 배포 실패 시 자동 롤백
-                if (branchName == 'main' && env.DEPLOY_TARGET) {
-                    def rollbackTarget = env.DEPLOY_TARGET == 'blue' ? 'green' : 'blue'
-                    echo "🔄 자동 롤백: ${rollbackTarget}로 전환 중..."
+                // develop, main 브랜치만 알림 및 처리
+                if (branchName == 'develop' || branchName == 'main') {
+                    def environment = branchName == 'main' ? 'Production' : 'Development'
                     
-                    try {
-                        sh "./scripts/switch-upstream.sh ${rollbackTarget}"
-                        sendMattermostNotification(
-                            "🔄 **자동 롤백 완료!**\\n- 트래픽이 **${rollbackTarget.toUpperCase()}**로 전환되었습니다.",
-                            '#FFA500'
-                        )
-                    } catch (Exception e) {
-                        sendMattermostNotification(
-                            "⚠️ **자동 롤백 실패!**\\n- 수동 롤백 필요: `make switch-${rollbackTarget}`",
-                            '#FF0000'
-                        )
+                    sendMattermostNotification(
+                        "❌ **${PROJECT_NAME}** 배포 실패!\\n- 환경: ${environment}\\n- 브랜치: ${branchName}\\n- 빌드: #${env.BUILD_NUMBER}\\n- 로그: ${env.BUILD_URL}console",
+                        '#FF0000'
+                    )
+                    
+                    // Production 배포 실패 시 자동 롤백 (Main Check는 이미 위에서 수행됨)
+                    if (branchName == 'main' && deployTarget) {
+                        def rollbackTarget = deployTarget == 'blue' ? 'green' : 'blue'
+                        echo "🔄 자동 롤백: ${rollbackTarget}로 전환 중..."
+                        
+                        try {
+                            sh "./scripts/switch-upstream.sh ${rollbackTarget}"
+                            sendMattermostNotification(
+                                "🔄 **자동 롤백 완료!**\\n- 트래픽이 **${rollbackTarget.toUpperCase()}**로 전환되었습니다.",
+                                '#FFA500'
+                            )
+                        } catch (Exception e) {
+                            sendMattermostNotification(
+                                "⚠️ **자동 롤백 실패!**\\n- 수동 롤백 필요: `make switch-${rollbackTarget}`",
+                                '#FF0000'
+                            )
+                        }
                     }
                 }
             }
