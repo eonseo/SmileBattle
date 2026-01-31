@@ -25,6 +25,9 @@ RUN curl -fsSL https://deb.nodesource.com/setup_22.x | bash - \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/*
 
+# Git Safe Directory 설정 (Root 권한 실행 시 필수)
+RUN git config --global --add safe.directory '*'
+
 # Jenkins 사용자를 docker 그룹에 추가 (호스트의 docker.sock 접근용)
 # DOCKER_GID를 빌드 인자로 받아서 유동적으로 설정 (Default: 999)
 ARG DOCKER_GID=988
