@@ -311,7 +311,7 @@ pipeline {
                                 target = 'blue'
                             } else if (blueRunning == 'true' && greenRunning == 'true') {
                                 // 둘 다 실행 중인 경우 Nginx 설정 확인 (Live Container Check - Strict Regex)
-                                def isBlueActive = sh(script: "docker exec nginx-proxy cat /etc/nginx/nginx.conf | grep -E '^\\s*server prod-was-blue:8081;' && echo 'yes' || echo 'no'", returnStdout: true).trim()
+                                def isBlueActive = sh(script: "docker exec nginx-proxy cat /etc/nginx/nginx.conf | grep -q 'server prod-was-blue:8081;' && echo 'yes' || echo 'no'", returnStdout: true).trim()
                                 echo "🔎 Nginx Active Check: Blue Active? ${isBlueActive}"
                                 target = (isBlueActive == 'yes') ? 'green' : 'blue'
                             } else {
@@ -593,8 +593,8 @@ pipeline {
             }
         }
         
-        always {
-            // 워크스페이스 정리
+        cleanup {
+            // 워크스페이스 정리 (모든 스테이지 종료 후 실행)
             cleanWs()
         }
     }
