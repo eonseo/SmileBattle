@@ -59,7 +59,7 @@ public class GoogleAuthClient implements SocialAuthClient {
 		body.add("grant_type", "authorization_code");
 		body.add("client_id", googleProperties.getClientId());
 		body.add("client_secret", googleProperties.getClientSecret());
-		body.add("redirect_uri", redirectUri); // Dynamic Redirect URI
+		body.add("redirect_uri", redirectUri);
 		body.add("code", decodedCode);
 
 		HttpEntity<MultiValueMap<String, String>> request = new HttpEntity<>(body, headers);

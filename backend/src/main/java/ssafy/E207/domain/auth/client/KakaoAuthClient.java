@@ -56,7 +56,7 @@ public class KakaoAuthClient implements SocialAuthClient {
 		MultiValueMap<String, String> body = new LinkedMultiValueMap<>();
 		body.add("grant_type", "authorization_code");
 		body.add("client_id", kakaoProperties.getClientId());
-		body.add("redirect_uri", redirectUri); // Dynamic Redirect URI
+		body.add("redirect_uri", redirectUri);
 		body.add("code", code);
 		if (kakaoProperties.getClientSecret() != null) {
 			body.add("client_secret", kakaoProperties.getClientSecret());
