@@ -121,7 +121,7 @@ export const userStore = create<UserState>((set, get) => ({
                 totalLosses: userData.totalLosses,
                 currentWinStreak: userData.currentWinStreak,
                 maxWinStreak: userData.maxWinStreak,
-                recentResults: userData.recentResults,
+                recentResults: userData.recentResults ?? [],
             })
         } catch (error) {
             console.error('유저 정보 조회 실패:', error)
