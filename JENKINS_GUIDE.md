@@ -102,7 +102,7 @@ File: frontend/.env.prod 파일 업로드
 Kind: Secret text
 ID: mattermost-webhook
 Description: Mattermost Incoming Webhook URL
-Secret: https://meeting.ssafy.com/hooks/cx11yhhmxpgh8mbmgw8dzt51hr
+Secret: https://meeting.ssafy.com/hooks/61zb1ee7ijds5cdbwjfnjcfkty
 ```
 
 ---
