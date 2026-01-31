@@ -5,6 +5,6 @@ import ssafy.E207.global.common.enums.OAuthProvider;
 
 public interface SocialAuthClient {
 	OAuthProvider getProvider();
-	String requestAccessToken(String code);
+	String requestAccessToken(String code, String redirectUri);
 	SocialUserInfo getUserInfo(String accessToken);
 }
