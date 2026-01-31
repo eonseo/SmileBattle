@@ -207,6 +207,7 @@ prod-app-up:
 	@echo "  Starting Production Application..."
 	@echo "  (WAS Blue/Green + Frontend)"
 	@echo "=============================================="
+	@mkdir -p backend/logs && chmod 777 backend/logs
 	cd backend && docker compose -f docker-compose.yml -f docker-compose.prod.yml $(ENV_PROD) up -d --build
 	cd frontend && docker compose -f docker-compose.prod.yml $(ENV_PROD) up -d --build
 	@echo ""

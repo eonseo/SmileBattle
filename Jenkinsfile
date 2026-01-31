@@ -1,4 +1,4 @@
-// =============================================================================
+﻿// =============================================================================
 // Jenkinsfile - 통합 CI/CD Pipeline (Root Level)
 // =============================================================================
 // 📋 개요:
@@ -113,7 +113,7 @@ pipeline {
                                 sh 'cp $APP_YML src/main/resources/application.yml'
                             }
                             
-                            sh "./gradlew clean build -Pprofile=dev -x test --no-daemon"
+                            sh "echo '🚫 로컬 빌드 생략: 배포 과정에서 Docker 내부 빌드가 수행됩니다.'"
                         }
                     }
                     post {
@@ -142,8 +142,7 @@ pipeline {
                         }
                         dir('frontend') {
                             echo '🔨 Frontend 빌드 중...'
-                            sh "npm ci"
-                            sh "npm run build || true"  // Vite dev 서버 사용시 빌드 스킵 가능
+                            sh "echo '🚫 로컬 빌드 생략: 배포 과정에서 Docker 내부 빌드가 수행됩니다.'"
                         }
                     }
                     post {
@@ -348,7 +347,7 @@ pipeline {
                                 sh 'cp $APP_YML src/main/resources/application.yml'
                             }
                             
-                            sh "./gradlew clean build -Pprofile=prod -x test --no-daemon"
+                            sh "echo '🚫 로컬 빌드 생략: 배포 과정에서 Docker 내부 빌드가 수행됩니다.'"
                         }
                     }
                     post {
@@ -373,8 +372,7 @@ pipeline {
                         }
                         dir('frontend') {
                             echo '🔨 Frontend 빌드 중 (Prod 환경)...'
-                            sh "npm ci"
-                            sh "npm run build"
+                            sh "echo '🚫 로컬 빌드 생략: 배포 과정에서 Docker 내부 빌드가 수행됩니다.'"
                         }
                     }
                     post {

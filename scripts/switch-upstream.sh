@@ -111,8 +111,8 @@ echo "  Found: $NGINX_CONTAINER"
 # -----------------------------------------------------------------------
 # Step 3.5: 설정 파일 컨테이너로 복사
 # -----------------------------------------------------------------------
-echo "  -> Copying config to $NGINX_CONTAINER:/etc/nginx/nginx.conf"
-docker cp "$NGINX_CONF" "$NGINX_CONTAINER:/etc/nginx/nginx.conf"
+echo "  -> Streaming config to $NGINX_CONTAINER:/etc/nginx/nginx.conf (Bind Mount Safe)"
+cat "$NGINX_CONF" | docker exec -i "$NGINX_CONTAINER" sh -c 'cat > /etc/nginx/nginx.conf'
 
 # -----------------------------------------------------------------------
 # Step 4: Nginx 설정 검증
