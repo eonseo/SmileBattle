@@ -42,23 +42,49 @@ cp .env.example .env
 # .env 파일을 열어 필요한 값 수정
 ```
 
-### 3. 로컬 개발 환경 실행 (Dev 모드)
+### 3. 개발 환경 실행 (워크플로우 선택)
+
+개발 목적에 따라 아래 **두 가지 모드 중 하나**를 선택하세요.
+
+#### 🅰️ Frontend 개발자 (권장)
+백엔드/DB 실행 없이 **EC2 개발 서버**에 바로 연결합니다. 가장 가볍고 빠릅니다.
 
 ```bash
-# 프로젝트 루트에서
-make dev-up
+# Frontend만 실행 (EC2 연결)
+cd frontend
+npm run dev
+# 접속: http://localhost:5173
 ```
 
-### 4. 접속 확인
+#### 🅱️ Backend/Full-Stack 개발자
+로컬 PC에 **모든 인프라(DB, WAS)**를 띄우고 개발합니다.
 
-| 서비스 | URL |
-|--------|-----|
-| Backend API | http://localhost:8081 |
-| MySQL | localhost:3307 |
-| Redis | localhost:6380 |
-| MinIO Console | http://localhost:9001 |
+```bash
+# 1. 로컬 백엔드 전체 실행 (DB + WAS)
+# 프로젝트 루트에서
+make local-up
+
+# 2. Frontend 실행 (로컬 백엔드 연결)
+cd frontend
+npm run local
+```
+
+### 4. 접속 정보
+
+| 환경 | 서비스 | URL | 비고 |
+|------|--------|-----|------|
+| **🅰️ (EC2)** | Frontend | http://localhost:5173 | EC2 API 사용 |
+| **🅱️ (Local)** | Frontend | http://localhost:5173 | Local API 사용 |
+| All | Server API | http://localhost:8081 | `make local-up` 시 |
+| All | MySQL | localhost:3307 | `make local-up` 시 |
+| All | Redis | localhost:6380 | `make local-up` 시 |
 
 ### 5. 개발 환경 중지
+
+```bash
+# 🅱️ 모드 사용 시
+make local-down
+```
 
 ```bash
 make dev-app-down   # 앱만 중지 (DB 유지)
