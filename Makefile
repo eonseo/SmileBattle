@@ -56,10 +56,14 @@ help:
 	@echo "    make infra-down      - Infrastructure 중지"
 	@echo "    make jenkins-password - Jenkins 초기 비밀번호 확인"
 	@echo ""
+	@echo "  🏠 Local Development (All-in-One):"
+	@echo "    make local-up        - 로컬 개발 환경 시작 (DB+WAS)"
+	@echo "    make local-down      - 로컬 개발 환경 중지"
+	@echo ""
 	@echo "  🚀 Application Services (Stateless - 배포 시 재시작):"
 	@echo "    make prod-app-up     - Production App 배포 (WAS + Frontend)"
 	@echo "    make prod-app-down   - Production App 중지 (DB 영향 없음 ✅)"
-	@echo "    make dev-app-up      - Development App 배포"
+	@echo "    make dev-app-up      - Development App 배포 (AWS/DevServer용)"
 	@echo "    make dev-app-down    - Development App 중지"
 	@echo ""
 	@echo "  📊 Monitoring (Production Only):"
@@ -230,6 +234,25 @@ dev-app-down:
 	cd frontend && docker compose -f docker-compose.dev.yml $(ENV_DEV) down
 
 # =============================================================================
+# Local Development (Full Stack - for Developers)
+# =============================================================================
+local-up:
+	@echo "=============================================="
+	@echo "  Starting Local Full Stack Environment..."
+	@echo "  (MySQL, Redis, MinIO, WAS all-in-one)"
+	@echo "=============================================="
+	cd backend && docker compose -f docker-compose.local.yml up -d --build
+	@echo ""
+	@echo "✅ Local Environment started!"
+	@echo "   WAS: http://localhost:8081"
+	@echo "   Ready to run frontend: 'npm run local'"
+
+local-down:
+	@echo "Stopping Local Environment..."
+	cd backend && docker compose -f docker-compose.local.yml down
+	@echo "✅ Local Environment stopped."
+
+# =============================================================================
 # Monitoring (Production Only)
 # =============================================================================
 
@@ -345,6 +368,10 @@ status:
 	@echo "🚀 Applications:"
 	@docker ps --filter "name=prod-was" --filter "name=dev-was" \
 		--filter "name=prod-frontend" --filter "name=dev-frontend" \
+		--format "table {{.Names}}\t{{.Status}}\t{{.Ports}}" 2>/dev/null || echo "  (none)"
+	@echo ""
+	@echo "📈 Monitoring:"
+	@docker ps --filter "name=grafana" --filter "name=loki" --filter "name=promtail" \
 		--format "table {{.Names}}\t{{.Status}}\t{{.Ports}}" 2>/dev/null || echo "  (none)"
 
 logs-jenkins:
