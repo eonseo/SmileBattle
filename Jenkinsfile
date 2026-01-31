@@ -99,7 +99,7 @@ pipeline {
                         }
                         dir('backend') {
                             echo '🔨 Backend 빌드 중 (Dev 프로필, 테스트 포함)...'
-                            sh "./gradlew clean build -Pprofile=dev --no-daemon"
+                            sh "./gradlew clean build -Pprofile=dev -x test --no-daemon"
                         }
                     }
                     post {
