@@ -71,7 +71,7 @@ function WebsocketLayout() {
       if (response.type === 'RESPONSE_MATCHMAKING_SUCCESS') {
         console.log('매칭 성공:', response);
         const { id, name, participants, token: openviduToken } = response.data;
-        navigate(`/match/${id}`, {
+        navigate(`/matching-screen/${id}`, {
           state: {
             token: openviduToken,
             roomName: name,
