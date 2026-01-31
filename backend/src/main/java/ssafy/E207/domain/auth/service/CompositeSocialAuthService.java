@@ -20,13 +20,13 @@ public class CompositeSocialAuthService {
 			.collect(Collectors.toMap(SocialAuthClient::getProvider, Function.identity()));
 	}
 
-	public SocialUserInfo getUserInfo(OAuthProvider provider, String authorizationCode) {
+	public SocialUserInfo getUserInfo(OAuthProvider provider, String authorizationCode, String redirectUri) {
 		SocialAuthClient client = clientMap.get(provider);
 		if (client == null) {
 			throw new IllegalArgumentException("지원하지 않는 소셜 로그인 제공자입니다: " + provider);
 		}
 
-		String accessToken = client.requestAccessToken(authorizationCode);
+		String accessToken = client.requestAccessToken(authorizationCode, redirectUri);
 		return client.getUserInfo(accessToken);
 	}
 }

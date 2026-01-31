@@ -67,7 +67,8 @@ public class AuthService {
         // 1. 인가 코드로 소셜 플랫폼에서 사용자 정보 조회 (Strategy Pattern)
         SocialUserInfo socialUser = compositeSocialAuthService.getUserInfo(
                 request.oauthProvider(),
-                request.authorizationCode());
+                request.authorizationCode(),
+                request.redirectUri());
 
         // 2. DB에서 사용자 조회
         User user = userRepository.findByOauthProviderAndOauthId(socialUser.provider(), socialUser.id())
