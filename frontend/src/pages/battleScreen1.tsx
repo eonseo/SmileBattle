@@ -11,10 +11,10 @@ const BattleGame = () => {
   });
 
   const [showQuitModal, setShowQuitModal] = useState(false);
-  const localVideoRef = useRef(null);
-  const remoteVideoRef = useRef(null);
-  const timerIntervalRef = useRef(null);
-  const localStreamRef = useRef(null);
+  const localVideoRef = useRef<HTMLVideoElement>(null);
+  const remoteVideoRef = useRef<HTMLVideoElement>(null);
+  const timerIntervalRef = useRef<number | null>(null);
+  const localStreamRef = useRef<MediaStream | null>(null);
 
   // 카메라 초기화
   useEffect(() => {
@@ -22,7 +22,7 @@ const BattleGame = () => {
     return () => {
       // 컴포넌트 언마운트 시 스트림 정리
       if (localStreamRef.current) {
-        localStreamRef.current.getTracks().forEach(track => track.stop());
+        localStreamRef.current.getTracks().forEach((track: MediaStreamTrack) => track.stop());
       }
       if (timerIntervalRef.current) {
         window.clearInterval(timerIntervalRef.current);
@@ -33,13 +33,13 @@ const BattleGame = () => {
   const initCamera = async () => {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
-        video: { 
+        video: {
           width: { ideal: 1280 },
           height: { ideal: 720 }
         },
         audio: true
       });
-      
+
       if (localVideoRef.current) {
         localVideoRef.current.srcObject = stream;
         localStreamRef.current = stream;
@@ -58,7 +58,7 @@ const BattleGame = () => {
   };
 
   // 새 턴 시작 (카운트다운과 함께)
-  const startNewTurn = (type, isMyTurn) => {
+  const startNewTurn = (type: string, isMyTurn: boolean) => {
     // 카운트다운 표시
     setGameState(prev => ({
       ...prev,
@@ -98,7 +98,7 @@ const BattleGame = () => {
     timerIntervalRef.current = window.setInterval(() => {
       setGameState(prev => {
         const newTime = prev.timeRemaining - 1;
-        
+
         if (newTime <= 0) {
           if (timerIntervalRef.current) {
             window.clearInterval(timerIntervalRef.current);
@@ -109,7 +109,7 @@ const BattleGame = () => {
           }, 500);
           return { ...prev, timeRemaining: 0 };
         }
-        
+
         return { ...prev, timeRemaining: newTime };
       });
     }, 1000);
@@ -127,7 +127,7 @@ const BattleGame = () => {
       // (BE가 없어도 로컬 상태에서 반대로 뒤집어줌)
       const nextType = prev.turnType === 'attack' ? 'defense' : 'attack';
       const nextIsMyTurn = !prev.isMyTurn;
-      
+
       // 새 턴 시작 (항상 60초로 리셋)
       setTimeout(() => {
         startNewTurn(nextType, nextIsMyTurn);
@@ -156,7 +156,7 @@ const BattleGame = () => {
       window.clearInterval(timerIntervalRef.current);
     }
     if (localStreamRef.current) {
-      localStreamRef.current.getTracks().forEach(track => track.stop());
+      localStreamRef.current.getTracks().forEach((track: MediaStreamTrack) => track.stop());
     }
     alert('게임이 종료되었습니다.');
   };
@@ -164,7 +164,7 @@ const BattleGame = () => {
   const getTurnText = () => {
     if (!gameState.isConnected) return '연결 중...';
     if (gameState.showCountdown) return '준비';
-    
+
     // 내 턴일 때 = 공격 / 내 턴이 아닐 때 = 방어
     if (gameState.isMyTurn) return '공격';
     return '방어';
@@ -173,7 +173,7 @@ const BattleGame = () => {
   const getGameInfo = () => {
     if (!gameState.isConnected) return '상대를 기다리는 중...';
     if (gameState.showCountdown) return '곧 시작됩니다!';
-    
+
     if (gameState.isMyTurn) {
       return '공격 차례입니다! 상대를 제압하세요!';
     } else {
@@ -188,10 +188,10 @@ const BattleGame = () => {
    */
   const getMyVideoBorderStyle = () => {
     if (gameState.showCountdown) return '';
-    
+
     if (gameState.isMyTurn) {
       // 내가 공격: 빨강
-      return 'shadow-[0_0_0_4px_#ff4444]'; 
+      return 'shadow-[0_0_0_4px_#ff4444]';
     } else {
       // 내가 방어(상대가 공격): 초록
       return 'shadow-[0_0_0_4px_#44ff44]';
@@ -205,7 +205,7 @@ const BattleGame = () => {
    */
   const getOpponentVideoBorderStyle = () => {
     if (gameState.showCountdown) return '';
-    
+
     if (gameState.isMyTurn) {
       // 내가 공격 중이므로, 상대는 방어 상태: 초록
       return 'shadow-[0_0_0_4px_#44ff44]';
@@ -219,7 +219,7 @@ const BattleGame = () => {
     if (gameState.showCountdown) return 'border-gray-600 text-gray-600';
 
     // 턴 주인에 따라 색상 변경
-    return gameState.isMyTurn 
+    return gameState.isMyTurn
       ? 'border-red-500 text-red-500'   // 내 공격 턴
       : 'border-green-500 text-green-500'; // 내 방어 턴
   };
@@ -229,12 +229,12 @@ const BattleGame = () => {
       <div className="flex justify-center items-center px-10 py-10 gap-8 min-h-[calc(100vh-200px)]">
         {/* 내 비디오 */}
         <div className={`relative w-[600px] h-[450px] rounded-3xl overflow-hidden transition-all duration-300 ${getMyVideoBorderStyle()}`}
-             style={{background: 'linear-gradient(45deg, #2a2a2a 25%, #3a3a3a 25%, #3a3a3a 50%, #2a2a2a 50%, #2a2a2a 75%, #3a3a3a 75%, #3a3a3a)', backgroundSize: '40px 40px'}}>
-          <video 
-            ref={localVideoRef} 
-            autoPlay 
-            muted 
-            playsInline 
+          style={{ background: 'linear-gradient(45deg, #2a2a2a 25%, #3a3a3a 25%, #3a3a3a 50%, #2a2a2a 50%, #2a2a2a 75%, #3a3a3a 75%, #3a3a3a)', backgroundSize: '40px 40px' }}>
+          <video
+            ref={localVideoRef}
+            autoPlay
+            muted
+            playsInline
             className="w-full h-full object-cover scale-x-[-1]"
           />
           <div className="absolute bottom-5 left-5 w-12 h-12 bg-white rounded-xl flex items-center justify-center cursor-pointer">
@@ -266,11 +266,11 @@ const BattleGame = () => {
 
         {/* 상대 비디오 */}
         <div className={`relative w-[600px] h-[450px] rounded-3xl overflow-hidden transition-all duration-300 ${getOpponentVideoBorderStyle()}`}
-             style={{background: 'linear-gradient(45deg, #2a2a2a 25%, #3a3a3a 25%, #3a3a3a 50%, #2a2a2a 50%, #2a2a2a 75%, #3a3a3a 75%, #3a3a3a)', backgroundSize: '40px 40px'}}>
-          <video 
-            ref={remoteVideoRef} 
-            autoPlay 
-            playsInline 
+          style={{ background: 'linear-gradient(45deg, #2a2a2a 25%, #3a3a3a 25%, #3a3a3a 50%, #2a2a2a 50%, #2a2a2a 75%, #3a3a3a 75%, #3a3a3a)', backgroundSize: '40px 40px' }}>
+          <video
+            ref={remoteVideoRef}
+            autoPlay
+            playsInline
             className="w-full h-full object-cover"
           />
           <div className="absolute inset-0 flex items-center justify-center text-gray-600 text-lg">
@@ -286,7 +286,7 @@ const BattleGame = () => {
 
       {/* 하단 컨트롤 */}
       <div className="fixed bottom-10 left-1/2 -translate-x-1/2 flex gap-5 z-[100]">
-        <button 
+        <button
           onClick={() => setShowQuitModal(true)}
           className="px-6 py-3 bg-red-500 hover:bg-red-600 rounded-lg text-white text-sm font-bold flex items-center gap-2 transition-colors"
         >
@@ -296,14 +296,13 @@ const BattleGame = () => {
           </svg>
           게임 종료
         </button>
-        <button 
+        <button
           onClick={handleEndTurn}
           disabled={!gameState.isMyTurn || gameState.timeRemaining <= 0}
-          className={`px-6 py-3 rounded-lg text-sm font-bold transition-colors ${
-            gameState.isMyTurn && gameState.timeRemaining > 0
-              ? 'bg-green-500 hover:bg-green-600 text-black'
-              : 'bg-gray-600 text-white opacity-50 cursor-not-allowed'
-          }`}
+          className={`px-6 py-3 rounded-lg text-sm font-bold transition-colors ${gameState.isMyTurn && gameState.timeRemaining > 0
+            ? 'bg-green-500 hover:bg-green-600 text-black'
+            : 'bg-gray-600 text-white opacity-50 cursor-not-allowed'
+            }`}
         >
           턴 넘기기
         </button>
@@ -311,7 +310,7 @@ const BattleGame = () => {
 
       {/* 게임 종료 모달 */}
       {showQuitModal && (
-        <div 
+        <div
           className="fixed inset-0 bg-black/80 flex items-center justify-center z-[1000]"
           onClick={(e) => {
             if (e.target === e.currentTarget) setShowQuitModal(false);
@@ -320,17 +319,17 @@ const BattleGame = () => {
           <div className="bg-[#1a1a1a] p-10 rounded-3xl text-center max-w-md">
             <div className="text-2xl font-bold mb-4">게임을 종료하시겠습니까?</div>
             <div className="text-gray-400 mb-8 leading-relaxed">
-              게임을 종료하면 이번 매칭에서 패배하게 됩니다.<br/>
+              게임을 종료하면 이번 매칭에서 패배하게 됩니다.<br />
               정말 종료하시겠습니까?
             </div>
             <div className="flex gap-4 justify-center">
-              <button 
+              <button
                 onClick={() => setShowQuitModal(false)}
                 className="px-8 py-3 bg-[#333] hover:bg-[#444] text-white rounded-lg font-bold transition-colors"
               >
                 취소
               </button>
-              <button 
+              <button
                 onClick={handleQuit}
                 className="px-8 py-3 bg-red-500 hover:bg-red-600 text-white rounded-lg font-bold transition-colors"
               >
@@ -348,8 +347,8 @@ const BattleGame = () => {
             {gameState.countdownNumber === 0 ? '시작!' : gameState.countdownNumber}
           </div>
           <div className="text-3xl text-gray-400 mt-5">
-            {gameState.isMyTurn 
-              ? '공격 차례입니다!' 
+            {gameState.isMyTurn
+              ? '공격 차례입니다!'
               : '상대방의 공격입니다!'}
           </div>
         </div>

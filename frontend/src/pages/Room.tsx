@@ -11,14 +11,28 @@ function Room() {
 
     const {
         accessToken,
-        winningRate,
-        totalWin,
-        totalDraw,
-        totalLose,
-        maxWinningStreak,
-        winningStreak,
-        fiveResult,
+        totalWins,
+        totalGames,
+        totalDraws,
+        totalLosses,
+        currentWinStreak,
+        maxWinStreak,
+        recentResults,
     } = userStore()
+
+    // UI용 파생 데이터 계산
+    const winningRate = totalGames > 0 ? Math.round((totalWins / totalGames) * 100) : 0
+    const winningStreak = currentWinStreak
+    const maxWinningStreak = maxWinStreak
+    const totalWin = totalWins
+    const totalDraw = totalDraws
+    const totalLose = totalLosses
+
+    const fiveResult = recentResults.map(res => {
+        if (res === 'WIN') return 0
+        if (res === 'DRAW') return 1
+        return 2 // LOSE
+    })
 
     const { openModal } = useModalRouter()
 
@@ -98,8 +112,8 @@ function Room() {
                                     <div
                                         key={index}
                                         className={`flex-1 text-center py-1.5 rounded-lg text-sm font-bold ${res === 0 ? 'bg-gray-700 text-white' :
-                                                res === 1 ? 'bg-gray-800 text-white' :
-                                                    res === 2 ? 'bg-gray-800 text-gray-500' : ''
+                                            res === 1 ? 'bg-gray-800 text-white' :
+                                                res === 2 ? 'bg-gray-800 text-gray-500' : ''
                                             }`}
                                     >
                                         {res === 0 && 'W'}

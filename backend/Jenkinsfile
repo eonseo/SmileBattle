@@ -1,0 +1,269 @@
+// =============================================================================
+// Jenkinsfile - Backend CI/CD Pipeline
+// =============================================================================
+// ADR #003 기반 - Infra/App 분리 전략 적용
+//
+// 파이프라인 흐름:
+//   1. Checkout → 2. Build & Test → 3. Docker Build → 4. Deploy → 5. Health Check → 6. Switch Traffic
+// =============================================================================
+
+pipeline {
+    agent any
+
+    environment {
+        // Docker 이미지 태그
+        IMAGE_TAG = "${env.BUILD_NUMBER}"
+
+        // 배포 대상 (blue/green 자동 전환)
+        DEPLOY_TARGET = ''
+
+        // 프로젝트 경로
+        BACKEND_DIR = 'backend'
+        SCRIPTS_DIR = 'scripts'
+
+        // Docker Compose 파일
+        COMPOSE_FILES = '-f docker-compose.yml -f docker-compose.prod.yml'
+    }
+
+    options {
+        // 빌드 타임아웃
+        timeout(time: 30, unit: 'MINUTES')
+
+        // 빌드 기록 보관
+        buildDiscarder(logRotator(numToKeepStr: '10'))
+
+        // 동시 빌드 방지
+        disableConcurrentBuilds()
+
+        // 타임스탬프 출력
+        timestamps()
+    }
+
+    stages {
+        // =====================================================================
+        // Stage 1: Checkout
+        // =====================================================================
+        stage('Checkout') {
+            steps {
+                echo '📥 Checking out source code...'
+                checkout scm
+            }
+        }
+
+        // =====================================================================
+        // Stage 2: Determine Deploy Target
+        // =====================================================================
+        stage('Determine Target') {
+            steps {
+                script {
+                    echo '🎯 Determining deploy target (Blue/Green)...'
+
+                    // 현재 활성 서버 확인
+                    def blueRunning = sh(
+                        script: 'docker ps --filter "name=prod-was-blue" --filter "status=running" -q | grep -q . && echo "true" || echo "false"',
+                        returnStdout: true
+                    ).trim()
+
+                    def greenRunning = sh(
+                        script: 'docker ps --filter "name=prod-was-green" --filter "status=running" -q | grep -q . && echo "true" || echo "false"',
+                        returnStdout: true
+                    ).trim()
+
+                    // 배포 대상 결정 (현재 비활성인 서버로 배포)
+                    if (blueRunning == 'true' && greenRunning == 'false') {
+                        DEPLOY_TARGET = 'green'
+                    } else if (greenRunning == 'true' && blueRunning == 'false') {
+                        DEPLOY_TARGET = 'blue'
+                    } else {
+                        // 둘 다 실행 중이거나 둘 다 중지된 경우 blue로 배포
+                        DEPLOY_TARGET = 'blue'
+                    }
+
+                    echo "📌 Deploy target: ${DEPLOY_TARGET}"
+                }
+            }
+        }
+
+        // =====================================================================
+        // Stage 3: Build & Test
+        // =====================================================================
+        stage('Build & Test') {
+            steps {
+                echo '🔨 Building application...'
+                dir("${BACKEND_DIR}") {
+                    sh '''
+                        chmod +x gradlew
+                        ./gradlew clean build -x test --no-daemon
+                    '''
+                }
+            }
+        }
+
+        stage('Test') {
+            steps {
+                echo '🧪 Running tests...'
+                dir("${BACKEND_DIR}") {
+                    sh './gradlew test --no-daemon'
+                }
+            }
+            post {
+                always {
+                    // 테스트 결과 리포트
+                    junit allowEmptyResults: true, testResults: '**/build/test-results/test/*.xml'
+                }
+            }
+        }
+
+        // =====================================================================
+        // Stage 4: Docker Build
+        // =====================================================================
+        stage('Docker Build') {
+            steps {
+                echo "🐳 Building Docker image for ${DEPLOY_TARGET}..."
+                dir("${BACKEND_DIR}") {
+                    script {
+                        def serviceName = "prod-was-${DEPLOY_TARGET}"
+                        sh """
+                            docker compose ${COMPOSE_FILES} build ${serviceName}
+                        """
+                    }
+                }
+            }
+        }
+
+        // =====================================================================
+        // Stage 5: Deploy
+        // =====================================================================
+        stage('Deploy') {
+            steps {
+                echo "🚀 Deploying to ${DEPLOY_TARGET}..."
+                dir("${BACKEND_DIR}") {
+                    script {
+                        def serviceName = "prod-was-${DEPLOY_TARGET}"
+
+                        // 기존 컨테이너 중지
+                        sh """
+                            docker compose ${COMPOSE_FILES} stop ${serviceName} || true
+                        """
+
+                        // 새 컨테이너 시작
+                        sh """
+                            docker compose ${COMPOSE_FILES} up -d ${serviceName}
+                        """
+                    }
+                }
+            }
+        }
+
+        // =====================================================================
+        // Stage 6: Health Check
+        // =====================================================================
+        stage('Health Check') {
+            steps {
+                echo "🏥 Running health check for ${DEPLOY_TARGET}..."
+                script {
+                    def containerName = "prod-was-${DEPLOY_TARGET}"
+                    def port = DEPLOY_TARGET == 'blue' ? '8081' : '8082'
+                    def maxRetries = 30
+                    def healthy = false
+
+                    for (int i = 1; i <= maxRetries; i++) {
+                        def result = sh(
+                            script: "docker exec ${containerName} curl -sf http://localhost:${port}/actuator/health || echo 'failed'",
+                            returnStdout: true
+                        ).trim()
+
+                        if (result != 'failed' && result.contains('UP')) {
+                            healthy = true
+                            echo "✅ Health check passed! (attempt ${i}/${maxRetries})"
+                            break
+                        }
+
+                        echo "⏳ Waiting... (${i}/${maxRetries})"
+                        sleep(time: 2, unit: 'SECONDS')
+                    }
+
+                    if (!healthy) {
+                        error "❌ Health check failed after ${maxRetries} attempts"
+                    }
+                }
+            }
+        }
+
+        // =====================================================================
+        // Stage 7: Switch Traffic
+        // =====================================================================
+        stage('Switch Traffic') {
+            steps {
+                echo "🔄 Switching traffic to ${DEPLOY_TARGET}..."
+                sh """
+                    chmod +x ${SCRIPTS_DIR}/switch-upstream.sh
+                    ${SCRIPTS_DIR}/switch-upstream.sh ${DEPLOY_TARGET}
+                """
+            }
+        }
+
+        // =====================================================================
+        // Stage 8: Cleanup Old Container
+        // =====================================================================
+        stage('Cleanup') {
+            steps {
+                echo '🧹 Cleaning up old deployment...'
+                script {
+                    def oldTarget = DEPLOY_TARGET == 'blue' ? 'green' : 'blue'
+                    def oldContainer = "prod-was-${oldTarget}"
+
+                    // 이전 버전 컨테이너 중지 (선택적)
+                    // 롤백을 위해 유지할 수도 있음
+                    echo "ℹ️ Old container (${oldContainer}) kept for rollback"
+                }
+
+                // 미사용 Docker 리소스 정리
+                sh 'docker image prune -f || true'
+            }
+        }
+    }
+
+    // =========================================================================
+    // Post Actions
+    // =========================================================================
+    post {
+        success {
+            echo """
+            ✅ ============================================
+               Deployment Successful!
+               Target: ${DEPLOY_TARGET}
+               Build: #${env.BUILD_NUMBER}
+            ============================================
+            """
+
+            // Slack/Mattermost 알림 (설정 시)
+            // slackSend(color: 'good', message: "✅ Backend deployed to ${DEPLOY_TARGET}")
+        }
+
+        failure {
+            echo """
+            ❌ ============================================
+               Deployment Failed!
+               Target: ${DEPLOY_TARGET}
+               Build: #${env.BUILD_NUMBER}
+            ============================================
+            """
+
+            // 롤백 (선택적)
+            script {
+                def rollbackTarget = DEPLOY_TARGET == 'blue' ? 'green' : 'blue'
+                echo "💡 To rollback, run: make switch-${rollbackTarget}"
+            }
+
+            // Slack/Mattermost 알림 (설정 시)
+            // slackSend(color: 'danger', message: "❌ Backend deployment failed")
+        }
+
+        always {
+            // 워크스페이스 정리
+            cleanWs()
+        }
+    }
+}
+

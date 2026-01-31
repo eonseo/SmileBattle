@@ -1,0 +1,63 @@
+# =============================================================================
+# Monitoring Stack Configuration - Promtail
+# =============================================================================
+# Promtail: 로그 수집 에이전트
+# 각 서비스 로그를 수집하여 Loki로 전송
+# =============================================================================
+
+server:
+  http_listen_port: 9080
+  grpc_listen_port: 0
+
+positions:
+  filename: /tmp/positions.yaml
+
+clients:
+  - url: http://loki:3100/loki/api/v1/push
+
+scrape_configs:
+  # ===========================================================================
+  # Docker 컨테이너 로그 수집
+  # ===========================================================================
+  - job_name: docker
+    static_configs:
+      - targets:
+          - localhost
+        labels:
+          job: docker
+          __path__: /var/lib/docker/containers/*/*-json.log
+
+  # ===========================================================================
+  # WAS 애플리케이션 로그
+  # ===========================================================================
+  - job_name: was-logs
+    static_configs:
+      - targets:
+          - localhost
+        labels:
+          job: was
+          __path__: /var/log/project/backend/**/*.log
+
+  # ===========================================================================
+  # Nginx 액세스 로그
+  # ===========================================================================
+  - job_name: nginx-access
+    static_configs:
+      - targets:
+          - localhost
+        labels:
+          job: nginx
+          type: access
+          __path__: /var/log/project/nginx/access.log
+
+  # ===========================================================================
+  # Nginx 에러 로그
+  # ===========================================================================
+  - job_name: nginx-error
+    static_configs:
+      - targets:
+          - localhost
+        labels:
+          job: nginx
+          type: error
+          __path__: /var/log/project/nginx/error.log

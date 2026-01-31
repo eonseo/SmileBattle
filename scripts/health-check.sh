@@ -3,13 +3,17 @@
 # Health Check 스크립트
 # =============================================================================
 # 사용법: ./health-check.sh [서비스명] [포트]
-# 예시: ./health-check.sh prod-was-blue 8080
+#
+# 예시:
+#   ./health-check.sh prod-was-blue 8081   # Blue WAS (기본)
+#   ./health-check.sh prod-was-green 8082  # Green WAS
+#   ./health-check.sh dev-was 8080         # Dev WAS
 # =============================================================================
 
 set -e
 
 SERVICE=${1:-"prod-was-blue"}
-PORT=${2:-8080}
+PORT=${2:-8081}
 ENDPOINT=${3:-"/actuator/health"}
 MAX_RETRIES=${4:-30}
 RETRY_INTERVAL=${5:-2}
