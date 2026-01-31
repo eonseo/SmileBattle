@@ -202,8 +202,6 @@ prod-app-up:
 	@echo "  Starting Production Application..."
 	@echo "  (WAS Blue/Green + Frontend)"
 	@echo "=============================================="
-	@# 네트워크 확인
-	@docker network inspect prod-net >/dev/null 2>&1 || (echo "❌ Error: prod-net not found. Run 'make data-prod-up' first!" && exit 1)
 	cd backend && docker compose -f docker-compose.yml -f docker-compose.prod.yml $(ENV_PROD) up -d --build
 	cd frontend && docker compose -f docker-compose.prod.yml $(ENV_PROD) up -d --build
 	@echo ""
@@ -221,8 +219,6 @@ dev-app-up:
 	@echo "  Starting Development Application..."
 	@echo "  (WAS + Frontend)"
 	@echo "=============================================="
-	@# 네트워크 확인
-	@docker network inspect dev-net >/dev/null 2>&1 || (echo "❌ Error: dev-net not found. Run 'make data-dev-up' first!" && exit 1)
 	cd backend && docker compose -f docker-compose.dev.yml $(ENV_DEV) up -d --build
 	cd frontend && docker compose -f docker-compose.dev.yml $(ENV_DEV) up -d --build
 	@echo ""
