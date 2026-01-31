@@ -1,4 +1,4 @@
-FROM jenkins/jenkins:lts-jdk17
+FROM jenkins/jenkins:lts-jdk21
 
 # Root 권한으로 필요한 도구 설치
 USER root
@@ -19,7 +19,7 @@ RUN apt-get update && apt-get install -y \
 
 # Jenkins 사용자를 docker 그룹에 추가 (호스트의 docker.sock 접근용)
 # DOCKER_GID를 빌드 인자로 받아서 유동적으로 설정 (Default: 999)
-ARG DOCKER_GID=999
+ARG DOCKER_GID=988
 RUN groupadd -g ${DOCKER_GID} docker || true \
     && usermod -aG docker jenkins
 
