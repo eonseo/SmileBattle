@@ -5,7 +5,7 @@ const Countdown: React.FC = () => {
   const navigate = useNavigate();
   const { roomId } = useParams<{ roomId: string }>();
   const location = useLocation();
-  const [count, setCount] = useState<number>(5);
+  const [count, setCount] = useState<number>(3);
   const [isGameStart, setIsGameStart] = useState<boolean>(false);
 
   // 랜덤 TIP 리스트
