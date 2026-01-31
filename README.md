@@ -42,11 +42,11 @@ cp .env.example .env
 # .env 파일을 열어 필요한 값 수정
 ```
 
-### 3. 로컬 개발 환경 실행
+### 3. 로컬 개발 환경 실행 (Dev 모드)
 
 ```bash
 # 프로젝트 루트에서
-make local-up
+make dev-up
 ```
 
 ### 4. 접속 확인
@@ -61,7 +61,9 @@ make local-up
 ### 5. 개발 환경 중지
 
 ```bash
-make local-down
+make dev-app-down   # 앱만 중지 (DB 유지)
+# 또는
+make dev-down       # 전체 중지
 ```
 
 ---
@@ -98,24 +100,22 @@ S14P11E207/
 
 | 환경 | 용도 | 문서 |
 |------|------|------|
-| **Local** | 개발자 PC에서 개발 | `make local-up` |
-| **Dev** | 팀 공유 개발 서버 | [DOCKER_GUIDE.md](./DOCKER_GUIDE.md) |
-| **Prod** | 운영 서버 | [DEPLOYMENT_GUIDE.md](./DEPLOYMENT_GUIDE.md) |
+| **Local/Dev** | 개발 및 테스트 | `make dev-up` |
+| **Prod** | 운영 서버 | `make prod-up` / `make deploy-prod` |
 
 ### 주요 Make 명령어
 
 ```bash
 make help              # 전체 명령어 목록
 
-# 로컬 개발
-make local-up          # 로컬 환경 실행
-make local-down        # 로컬 환경 중지
-make local-logs        # WAS 로그 확인
+# 개발 환경 (Development)
+make dev-up            # Dev DB + App 전체 실행
+make dev-down          # Dev App 중지
+make data-dev-down     # Dev DB 중지 (데이터 삭제 주의)
 
-# 서버 배포
-make infra-all-up      # 인프라 스택 전체 실행
-make deploy-blue       # Blue 배포
-make switch-blue       # Blue로 트래픽 전환
+# 운영 환경 (Production)
+make prod-up           # Prod DB + Infra + App 전체 실행
+make deploy-prod       # Blue/Green 무중단 배포
 ```
 
 ---
