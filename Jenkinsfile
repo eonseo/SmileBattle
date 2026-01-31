@@ -9,6 +9,8 @@
 // 📦 필요 Jenkins Credentials:
 //   - env-dev (Secret File): .env.dev 파일
 //   - env-prod (Secret File): .env.prod 파일
+//   - app-yml-dev (Secret File): application.yml (Dev)
+//   - app-yml-prod (Secret File): application.yml (Prod)
 //   - mattermost-webhook (Secret Text): Mattermost Incoming Webhook URL
 // =============================================================================
 
@@ -99,6 +101,12 @@ pipeline {
                         }
                         dir('backend') {
                             echo '🔨 Backend 빌드 중 (Dev 프로필, 테스트 포함)...'
+                            
+                            // application.yml 주입
+                            withCredentials([file(credentialsId: 'app-yml-dev', variable: 'APP_YML')]) {
+                                sh 'cp $APP_YML src/main/resources/application.yml'
+                            }
+                            
                             sh "./gradlew clean build -Pprofile=dev -x test --no-daemon"
                         }
                     }
@@ -316,6 +324,12 @@ pipeline {
                         }
                         dir('backend') {
                             echo '🔨 Backend 빌드 중 (Prod 프로필)...'
+                            
+                            // application.yml 주입
+                            withCredentials([file(credentialsId: 'app-yml-prod', variable: 'APP_YML')]) {
+                                sh 'cp $APP_YML src/main/resources/application.yml'
+                            }
+                            
                             sh "./gradlew clean build -Pprofile=prod -x test --no-daemon"
                         }
                     }
