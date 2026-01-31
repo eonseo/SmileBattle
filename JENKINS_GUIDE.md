@@ -48,8 +48,10 @@ docker network ls | grep -E "(prod-net|dev-net)"
 
 | 파일 | 위치 | 용도 |
 | :--- | :--- | :--- |
-| `.env.dev` | 프로젝트 루트 | 개발 환경변수 |
-| `.env.prod` | 프로젝트 루트 | 운영 환경변수 |
+| `.env.dev` | 프로젝트 루트 | 개발 환경변수 (Backend) |
+| `.env.prod` | 프로젝트 루트 | 운영 환경변수 (Backend) |
+| `frontend/.env.dev` | frontend 폴더 | 개발 환경변수 (Frontend) |
+| `frontend/.env.prod` | frontend 폴더 | 운영 환경변수 (Frontend) |
 | `Jenkinsfile` | 프로젝트 루트 | 파이프라인 정의 |
 
 ---
@@ -76,7 +78,25 @@ Description: Production environment variables
 File: .env.prod 파일 업로드
 ```
 
-### Credential 3: mattermost-webhook (Secret Text)
+### Credential 3: frontend-env-dev (Secret File)
+
+```
+Kind: Secret file
+ID: frontend-env-dev
+Description: Frontend development environment variables
+File: frontend/.env.dev 파일 업로드
+```
+
+### Credential 4: frontend-env-prod (Secret File)
+
+```
+Kind: Secret file
+ID: frontend-env-prod
+Description: Frontend production environment variables
+File: frontend/.env.prod 파일 업로드
+```
+
+### Credential 5: mattermost-webhook (Secret Text)
 
 ```
 Kind: Secret text

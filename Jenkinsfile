@@ -157,6 +157,11 @@ pipeline {
                             withCredentials([file(credentialsId: 'env-dev', variable: 'ENV_FILE')]) {
                                 sh 'cp $ENV_FILE .env.dev'
                             }
+                            
+                            // Jenkins Secret File에서 frontend/.env.dev 복원
+                            withCredentials([file(credentialsId: 'frontend-env-dev', variable: 'FE_ENV_FILE')]) {
+                                sh 'cp $FE_ENV_FILE frontend/.env.dev'
+                            }
 
                             // dev-app-up 실행: Backend + Frontend 모두 배포
                             sh "make dev-app-up"
@@ -362,6 +367,11 @@ pipeline {
                             // Jenkins Secret File에서 .env.prod 복원
                             withCredentials([file(credentialsId: 'env-prod', variable: 'ENV_FILE')]) {
                                 sh 'cp $ENV_FILE .env.prod'
+                            }
+                            
+                            // Jenkins Secret File에서 frontend/.env.prod 복원
+                            withCredentials([file(credentialsId: 'frontend-env-prod', variable: 'FE_ENV_FILE')]) {
+                                sh 'cp $FE_ENV_FILE frontend/.env.prod'
                             }
                             
                             // prod-app-up 실행: Backend (Blue/Green) + Frontend 배포
