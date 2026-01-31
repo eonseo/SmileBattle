@@ -1,18 +1,29 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { api } from '../lib/axios';
 
 const MatchLoad: React.FC = () => {
   const [seconds, setSeconds] = useState<number>(0);
   const navigate = useNavigate();
+  const hasStarted = useRef(false);
 
-  // 5초 후에 매칭 화면으로 이동
+  // 매칭 시작 API 호출
   useEffect(() => {
-    const timer = setTimeout(() => {
-      navigate('/matching-screen');
-    }, 5000);
+    if (hasStarted.current) return;
+    hasStarted.current = true;
 
-    // 컴포넌트 언마운트 시 타이머 클리어
-    return () => clearTimeout(timer);
+    const startMatchmaking = async () => {
+      try {
+        const res = await api.post('/matchmaking/start');
+        console.log('매칭 대기열 진입 성공:', res.data);
+      } catch (error) {
+        console.error('매칭 시작 실패:', error);
+        alert('매칭을 시작할 수 없습니다.');
+        navigate('/');
+      }
+    };
+
+    startMatchmaking();
   }, [navigate]);
 
   // 경과 시간 표시용
@@ -23,8 +34,16 @@ const MatchLoad: React.FC = () => {
     return () => clearInterval(interval);
   }, []);
 
-  const handleCancel = () => {
-    navigate('/'); // 메인 페이지 또는 이전 페이지로 이동
+  // 매칭 취소
+  const handleCancel = async () => {
+    try {
+      const res = await api.post('/matchmaking/cancel');
+      console.log('매칭 취소 성공:', res.data);
+      navigate('/');
+    } catch (error) {
+      console.error('매칭 취소 실패:', error);
+      navigate('/');
+    }
   };
 
   const formatTime = (totalSeconds: number): string => {
