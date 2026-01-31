@@ -46,6 +46,7 @@ services:
       - MINIO_ACCESS_KEY=${MINIO_ROOT_USER}
       - MINIO_SECRET_KEY=${MINIO_ROOT_PASSWORD}
       - MINIO_BUCKET=profile-images
+      - MINIO_EXTERNAL_ENDPOINT=${MINIO_EXTERNAL_ENDPOINT:-http://localhost:9000}
 
       # OAuth
       - KAKAO_REST_API_KEY=${KAKAO_REST_API_KEY}
@@ -58,9 +59,12 @@ services:
       - GOOGLE_REDIRECT_URL=${GOOGLE_REDIRECT_URL}
       - GOOGLE_CLIENT_SECRET=${GOOGLE_CLIENT_SECRET}
 
+      # CORS
+      - APP_CORS_ALLOWED_ORIGINS=${APP_CORS_ALLOWED_ORIGINS}
+
       # OpenVidu (개발용 - 선택)
-      - OPENVIDU_URL=${OPENVIDU_URL:-}
-      - OPENVIDU_SECRET=${OPENVIDU_SECRET:-}
+      - OPENVIDU_URL=${OPENVIDU_URL}
+      - OPENVIDU_SECRET=${OPENVIDU_SECRET}
     networks:
       dev-net:
         ipv4_address: 172.21.0.20
