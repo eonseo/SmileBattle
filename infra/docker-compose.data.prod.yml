@@ -27,8 +27,7 @@ services:
       - prod-mysql-data:/var/lib/mysql
       - ./mysql/my.prod.cnf:/etc/mysql/conf.d/my.cnf:ro
     networks:
-      prod-net:
-        ipv4_address: 172.20.0.40
+      - prod-net
     deploy:
       resources:
         limits:
@@ -59,8 +58,7 @@ services:
     volumes:
       - prod-redis-data:/data
     networks:
-      prod-net:
-        ipv4_address: 172.20.0.41
+      - prod-net
     deploy:
       resources:
         limits:
@@ -93,8 +91,7 @@ services:
     volumes:
       - prod-minio-data:/data
     networks:
-      prod-net:
-        ipv4_address: 172.20.0.42
+      - prod-net
     command: server /data --console-address ":9001"
     deploy:
       resources:
@@ -122,10 +119,6 @@ networks:
   prod-net:
     name: prod-net
     driver: bridge
-    ipam:
-      driver: default
-      config:
-        - subnet: 172.20.0.0/16
 
 # =============================================================================
 # Volumes
