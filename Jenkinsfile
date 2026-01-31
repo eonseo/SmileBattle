@@ -203,6 +203,8 @@ pipeline {
                             }
                             
                             if (!healthy) {
+                                echo "❌ Health Check Failed. Dumping logs..."
+                                sh "docker logs --tail 100 dev-was"
                                 sendMattermostNotification(
                                     "❌ **[Dev]** Health Check 실패!\\n- 서버가 응답하지 않습니다.\\n- 로그: ${env.BUILD_URL}console",
                                     '#FF0000'
