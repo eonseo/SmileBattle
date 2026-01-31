@@ -29,9 +29,15 @@ services:
       - JAVA_OPTS=-Xms512m -Xmx1024m
       - LOG_LEVEL=DEBUG
 
-      # MySQL (Hostname override)
+      # JWT
+      - JWT_SECRET_KEY=${JWT_SECRET_KEY}
+
+      # MySQL (dev-net의 dev-mysql 컨테이너)
       - MYSQL_HOST=dev-mysql
       - MYSQL_PORT=3306
+      - MYSQL_DATABASE=${MYSQL_DATABASE}
+      - MYSQL_USER=${MYSQL_USER}
+      - MYSQL_PASSWORD=${MYSQL_PASSWORD}
       
       # Redis (Hostname override)
       - REDIS_HOST=dev-redis
