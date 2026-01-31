@@ -287,14 +287,6 @@ openvidu-logs:
 # Blue/Green Deployment
 # =============================================================================
 
-deploy-prod:
-	@echo "Auto-deploying to Production (Blue/Green)..."
-	./scripts/deploy-prod.sh
-
-deploy-frontend:
-	@echo "Deploying Frontend to Production..."
-	./scripts/deploy-frontend.sh
-
 deploy-blue:
 	@echo "Deploying to Blue environment..."
 	./scripts/deploy-blue.sh
