@@ -27,7 +27,8 @@
 project-root/
 ├── infra/                          # 인프라 스택 (상시 기동)
 │   ├── docker-compose.yml          # Jenkins, Nginx 등 기본 인프라
-│   ├── docker-compose.db.yml       # MySQL, Redis, MinIO (분리 관리)
+│   ├── docker-compose.data.dev.yml # MySQL, Redis, MinIO (Dev)
+│   ├── docker-compose.data.prod.yml # MySQL, Redis, MinIO (Prod)
 │   └── docker-compose.monitoring.yml # Grafana, Loki
 │
 ├── backend/                        # 애플리케이션 스택
@@ -99,16 +100,6 @@ docker-compose -f docker-compose.yml -f docker-compose.local.yml down
 │  └─────────────────────────────────────────────────────────┘    │
 └─────────────────────────────────────────────────────────────────┘
 ```
-└─────────────────────────────────────────────────────────────────┘
-```
-
-### Frontend 실행
-로컬 백엔드(`http://localhost:8081`)와 연결하려면 다음 명령어를 사용합니다:
-```bash
-cd frontend
-npm run local
-```
-> `npm run dev`는 EC2 개발 서버(`https://i14e207...`)와 연결되므로 주의하세요.
 
 ---
 
@@ -132,7 +123,7 @@ npm run local
 ```bash
 cd infra
 docker-compose up -d                              # Jenkins
-docker-compose -f docker-compose.db.yml up -d     # MySQL, Redis, MinIO
+docker-compose -f docker-compose.data.dev.yml up -d     # MySQL, Redis, MinIO
 ```
 
 **2단계: 애플리케이션 배포**
@@ -194,7 +185,7 @@ docker-compose restart was-blue was-green
 ```bash
 cd infra
 docker-compose up -d                                    # Jenkins, Nginx
-docker-compose -f docker-compose.db.yml up -d           # MySQL, Redis, MinIO
+docker-compose -f docker-compose.data.prod.yml up -d           # MySQL, Redis, MinIO
 docker-compose -f docker-compose.monitoring.yml up -d   # Grafana, Loki
 ```
 
@@ -360,10 +351,10 @@ make local-down         # 중지
 make local-logs         # 로그
 
 # 인프라 스택 (서버)
-make infra-db-up        # DB 스택 실행
-make infra-jenkins-up   # Jenkins 실행
-make infra-all-up       # 전체 인프라 실행
-make infra-status       # 상태 확인
+make data-prod-up       # DB 스택 실행 (MySQL, Redis, MinIO)
+make jenkins-up         # Jenkins 실행
+make infra-all-up       # 전체 인프라 실행 (Data + Jenkins + Nginx)
+make status             # 상태 확인
 
 # 개발/운영 환경 (서버)
 make dev-up             # 개발 WAS 실행

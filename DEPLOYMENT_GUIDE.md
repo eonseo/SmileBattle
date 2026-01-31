@@ -47,24 +47,26 @@
 
 ### 1.2 네트워크 구조
 
-| 네트워크 | CIDR | 용도 |
+| 네트워크 | 용도 | 비고 |
 |----------|------|------|
-| prod-net | 172.20.0.0/16 | Production 환경 |
-| dev-net | 172.21.0.0/16 | Development 환경 |
-| infra-net | 자동 할당 | Jenkins, Nginx Proxy |
+| prod-net | Production 환경 | Bridge (Dynamic IP) |
+| dev-net | Development 환경 | Bridge (Dynamic IP) |
+| infra-net | Jenkins, Nginx Proxy | Bridge |
 
-### 1.3 서비스 IP 할당 (Production)
+### 1.3 서비스 호스트네임 (Production)
 
-| 서비스 | IP | 포트 |
+Docker 네트워크 내부에서는 IP 대신 **호스트네임**을 사용합니다.
+
+| 서비스 | 호스트네임 | 포트 |
 |--------|-----|------|
-| prod-frontend | 172.20.0.10 | 80 |
-| prod-was-blue | 172.20.0.21 | 8081 |
-| prod-was-green | 172.20.0.22 | 8082 |
-| prod-mysql | 172.20.0.40 | 3306 |
-| prod-redis | 172.20.0.41 | 6379 |
-| prod-minio | 172.20.0.42 | 9000 |
-| loki | 172.20.0.60 | 3100 |
-| grafana | 172.20.0.61 | 3000 |
+| prod-frontend | `prod-frontend` | 80 |
+| prod-was-blue | `prod-was-blue` | 8081 |
+| prod-was-green | `prod-was-green` | 8082 |
+| prod-mysql | `prod-mysql` | 3306 |
+| prod-redis | `prod-redis` | 6379 |
+| prod-minio | `prod-minio` | 9000 |
+| loki | `loki` | 3100 |
+| grafana | `grafana` | 3000 |
 
 ---
 
@@ -72,9 +74,7 @@
 
 ### 2.1 EC2 인스턴스
 
-- **권장 사양**: t3.xlarge (4 vCPU, 16GB RAM)
-- **최소 사양**: t3.large (2 vCPU, 8GB RAM)
-- **스토리지**: 50GB SSD (gp3)
+- **사양**: t3.xlarge (4 vCPU, 16GB RAM)
 
 ### 2.2 Security Group 설정
 
@@ -169,7 +169,7 @@ grep ".env.prod" .gitignore
 │   Step 1: Data 서비스 시작 ────────────────────────────────────────────────▶│
 │   ┌─────────────────────────────────────────────────────────────────────┐  │
 │   │  make data-prod-up                                                   │  │
-│   │  • prod-net 네트워크 생성 (172.20.0.0/16)                            │  │
+│   │  • prod-net 네트워크 생성 (Dynamic IP)                               │  │
 │   │  • MySQL, Redis, MinIO 컨테이너 시작                                 │  │
 │   │  • ⚠️ 이후 거의 재시작하지 않음                                       │  │
 │   └─────────────────────────────────────────────────────────────────────┘  │

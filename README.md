@@ -42,54 +42,56 @@ cp .env.example .env
 # .env 파일을 열어 필요한 값 수정
 ```
 
-### 3. 개발 환경 실행 (워크플로우 선택)
-
-개발 목적에 따라 아래 **두 가지 모드 중 하나**를 선택하세요.
-
-#### 🅰️ Frontend 개발자 (권장)
-백엔드/DB 실행 없이 **EC2 개발 서버**에 바로 연결합니다. 가장 가볍고 빠릅니다.
+### 3. 로컬 개발 환경 실행
 
 ```bash
-# Frontend만 실행 (EC2 연결)
-cd frontend
-npm run dev
-# 접속: http://localhost:5173
-```
-
-#### 🅱️ Backend/Full-Stack 개발자
-로컬 PC에 **모든 인프라(DB, WAS)**를 띄우고 개발합니다.
-
-```bash
-# 1. 로컬 백엔드 전체 실행 (DB + WAS)
 # 프로젝트 루트에서
 make local-up
-
-# 2. Frontend 실행 (로컬 백엔드 연결)
-cd frontend
-npm run local
 ```
 
-### 4. 접속 정보
+### 4. 접속 확인
 
-| 환경 | 서비스 | URL | 비고 |
-|------|--------|-----|------|
-| **🅰️ (EC2)** | Frontend | http://localhost:5173 | EC2 API 사용 |
-| **🅱️ (Local)** | Frontend | http://localhost:5173 | Local API 사용 |
-| All | Server API | http://localhost:8081 | `make local-up` 시 |
-| All | MySQL | localhost:3307 | `make local-up` 시 |
-| All | Redis | localhost:6380 | `make local-up` 시 |
+| 서비스 | URL |
+|--------|-----|
+| Backend API | http://localhost:8081 |
+| MySQL | localhost:3307 |
+| Redis | localhost:6380 |
+| MinIO Console | http://localhost:9001 |
 
 ### 5. 개발 환경 중지
 
 ```bash
-# 🅱️ 모드 사용 시
 make local-down
 ```
 
-```bash
-make dev-app-down   # 앱만 중지 (DB 유지)
-# 또는
-make dev-down       # 전체 중지
+---
+
+## 🏗️ System Architecture
+
+```
+┌─────────────────────────────────────────────────────────────────────────┐
+│                           production-network                            │
+│                                                                         │
+│   ┌─────────────┐      ┌─────────────┐      ┌─────────────┐             │
+│   │    MySQL    │      │    Redis    │      │    MinIO    │             │
+│   │   Primary   │      │   Cluster   │      │   Storage   │             │
+│   └──────┬──────┘      └──────┬──────┘      └──────┬──────┘             │
+│          │                    │                    │                    │
+│          └──────────┬─────────┼────────────────────┘                    │
+│                     │         │                                         │
+│                     ▼         ▼                                         │
+│              ┌───────────────────────┐                                  │
+│              │      WAS Cluster      │                                  │
+│              │   (Blue / Green)      │                                  │
+│              └──────────┬────────────┘                                  │
+│                         │                                               │
+│                         ▼                                               │
+│                  ┌─────────────┐                                        │
+│                  │    Nginx    │◀──────────────User                    │
+│                  │    Proxy    │               (Web)                    │
+│                  └─────────────┘                                        │
+│                                                                         │
+└─────────────────────────────────────────────────────────────────────────┘
 ```
 
 ---
@@ -109,8 +111,9 @@ S14P11E207/
 │   └── Jenkinsfile        # CI/CD 파이프라인
 ├── frontend/              # React 프론트엔드
 ├── infra/                 # 인프라 설정
-│   ├── docker-compose.yml         # Jenkins
-│   ├── docker-compose.db.yml      # MySQL, Redis, MinIO
+│   ├── docker-compose.yml         # Jenkins / nginx
+│   ├── docker-compose.data.dev.yml # MySQL, Redis, MinIO (Dev)
+│   ├── docker-compose.data.prod.yml # MySQL, Redis, MinIO (Prod)
 │   ├── docker-compose.monitoring.yml  # Grafana, Loki
 │   ├── jenkins/
 │   └── nginx-proxy/
@@ -126,22 +129,24 @@ S14P11E207/
 
 | 환경 | 용도 | 문서 |
 |------|------|------|
-| **Local/Dev** | 개발 및 테스트 | `make dev-up` |
-| **Prod** | 운영 서버 | `make prod-up` / `make deploy-prod` |
+| **Local** | 개발자 PC에서 개발 | `make local-up` |
+| **Dev** | 팀 공유 개발 서버 | [DOCKER_GUIDE.md](./DOCKER_GUIDE.md) |
+| **Prod** | 운영 서버 | [DEPLOYMENT_GUIDE.md](./DEPLOYMENT_GUIDE.md) |
 
 ### 주요 Make 명령어
 
 ```bash
 make help              # 전체 명령어 목록
 
-# 개발 환경 (Development)
-make dev-up            # Dev DB + App 전체 실행
-make dev-down          # Dev App 중지
-make data-dev-down     # Dev DB 중지 (데이터 삭제 주의)
+# 로컬 개발
+make local-up          # 로컬 환경 실행
+make local-down        # 로컬 환경 중지
+make local-logs        # WAS 로그 확인
 
-# 운영 환경 (Production)
-make prod-up           # Prod DB + Infra + App 전체 실행
-make deploy-prod       # Blue/Green 무중단 배포
+# 서버 배포
+make infra-all-up      # 인프라 스택 전체 실행
+make deploy-blue       # Blue 배포
+make switch-blue       # Blue로 트래픽 전환
 ```
 
 ---

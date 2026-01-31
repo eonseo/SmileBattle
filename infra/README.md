@@ -16,7 +16,7 @@
 ```
 infra/
 ├── docker-compose.yml              # Jenkins (CI/CD)
-├── docker-compose.db.yml           # MySQL, Redis, MinIO (데이터 계층)
+├── docker-compose.data.prod.yml    # MySQL, Redis, MinIO (데이터 계층)
 ├── docker-compose.monitoring.yml   # Grafana, Loki (모니터링)
 ├── README.md                       # 이 파일
 │
@@ -47,7 +47,7 @@ infra/
 | 스택 | 파일 | 포함 서비스 | 용도 |
 |------|------|-------------|------|
 | **CI/CD** | `docker-compose.yml` | Jenkins | 빌드/배포 자동화 |
-| **Database** | `docker-compose.db.yml` | MySQL, Redis, MinIO | 데이터 계층 |
+| **Database** | `docker-compose.data.prod.yml` | MySQL, Redis, MinIO | 데이터 계층 |
 | **Monitoring** | `docker-compose.monitoring.yml` | Grafana, Loki, Promtail | 모니터링 |
 
 ---
@@ -60,7 +60,7 @@ infra/
 cd infra
 
 # 1. DB 스택 실행 (MySQL, Redis, MinIO)
-docker compose -f docker-compose.db.yml up -d
+docker compose -f docker-compose.data.prod.yml up -d
 
 # 2. Jenkins 실행
 docker compose up -d
@@ -76,7 +76,7 @@ docker compose -f docker-compose.monitoring.yml up -d
 docker ps --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}"
 
 # 특정 스택 상태
-docker compose -f docker-compose.db.yml ps
+docker compose -f docker-compose.data.prod.yml ps
 ```
 
 ### 3. 접속 URL
@@ -136,7 +136,7 @@ Jenkins 관리 → Credentials 에서 다음 항목 추가:
 │       └────────────┼────────────┘                               │
 │                    │                                            │
 └────────────────────┼────────────────────────────────────────────┘
-                     │ external network
+                     │ external network connection
 ┌────────────────────┼────────────────────────────────────────────┐
 │                    │           app-network                       │
 │              ┌─────┴─────┐                                       │
@@ -177,20 +177,20 @@ networks:
 
 ```bash
 # 로그 확인
-docker compose -f docker-compose.db.yml logs -f mysql
+docker compose -f docker-compose.data.prod.yml logs -f mysql
 
 # 서비스 재시작 (데이터 유지)
-docker compose -f docker-compose.db.yml restart mysql
+docker compose -f docker-compose.data.prod.yml restart mysql
 
 # 상태 확인
-docker compose -f docker-compose.db.yml ps
+docker compose -f docker-compose.data.prod.yml ps
 ```
 
 ### ❌ 금지된 작업 (운영 환경)
 
 ```bash
 # 절대 하지 말 것!
-docker compose -f docker-compose.db.yml down    # DB 중단
+docker compose -f docker-compose.data.prod.yml down    # DB 중단
 docker volume rm mysql-data                      # 데이터 삭제
 docker system prune -a                           # 볼륨 포함 정리
 ```
@@ -213,13 +213,13 @@ sudo chown -R 1000:1000 ../logs/jenkins
 
 ```bash
 # 컨테이너 상태 확인
-docker compose -f docker-compose.db.yml ps mysql
+docker compose -f docker-compose.data.prod.yml ps mysql
 
 # 헬스체크 상태 확인
 docker inspect mysql --format='{{.State.Health.Status}}'
 
 # 로그 확인
-docker compose -f docker-compose.db.yml logs mysql
+docker compose -f docker-compose.data.prod.yml logs mysql
 ```
 
 ### 네트워크 연결 문제
