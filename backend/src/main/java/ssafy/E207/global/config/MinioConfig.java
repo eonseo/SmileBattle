@@ -14,6 +14,7 @@ import org.springframework.context.annotation.Configuration;
 public class MinioConfig {
 
     private String endpoint;
+    private String externalEndpoint; // 외부 접근용 (Presigned URL)
     private String accessKey;
     private String secretKey;
     private String bucket;
@@ -23,6 +24,25 @@ public class MinioConfig {
     public MinioClient minioClient() {
         return MinioClient.builder()
                 .endpoint(endpoint)
+                .credentials(accessKey, secretKey)
+                .build();
+    }
+
+    @Bean
+    public MinioClient minioExternalClient() {
+        // MinIO Client는 endpoint에 Path(예: /objects)가 들어가는 것을 허용하지 않음
+        // 따라서 scheme://domain:port 만 추출해서 설정해야 함
+        String baseUrl = externalEndpoint;
+        try {
+            java.net.URI uri = new java.net.URI(externalEndpoint);
+            baseUrl = uri.getScheme() + "://" + uri.getAuthority();
+        } catch (Exception e) {
+            // URI 파싱 실패 시 원래 값 사용 (로그만 남김)
+            System.err.println("[MinioConfig] URL parsing failed: " + e.getMessage());
+        }
+
+        return MinioClient.builder()
+                .endpoint(baseUrl)
                 .credentials(accessKey, secretKey)
                 .build();
     }

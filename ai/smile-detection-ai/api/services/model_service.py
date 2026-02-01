@@ -32,7 +32,7 @@ class ModelService:
         self.config = None
         self.face_detection = None
         self.settings = {
-            "smile_threshold": 0.18,
+            "smile_threshold": 0.2820,  # 10 Epochs 모델 최적 threshold
             "max_faces": 4
         }
         self._initialized = True

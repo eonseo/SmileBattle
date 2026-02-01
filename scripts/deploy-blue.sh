@@ -18,17 +18,17 @@ cd "$BACKEND_DIR"
 # 2. Blue 컨테이너 중지
 echo ""
 echo "[1/5] Stopping Blue container..."
-docker compose -f docker-compose.yml -f docker-compose.prod.yml stop was-blue || true
+docker compose -f docker-compose.yml -f docker-compose.prod.yml stop prod-was-blue || true
 
 # 3. 최신 코드로 이미지 빌드
 echo ""
 echo "[2/5] Building new Blue image..."
-docker compose -f docker-compose.yml -f docker-compose.prod.yml build was-blue
+docker compose -f docker-compose.yml -f docker-compose.prod.yml build prod-was-blue
 
 # 4. Blue 컨테이너 시작
 echo ""
 echo "[3/5] Starting Blue container..."
-docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d was-blue
+docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d prod-was-blue
 
 # 5. Health Check 대기
 echo ""
@@ -49,7 +49,7 @@ done
 
 if [ $RETRY_COUNT -eq $MAX_RETRIES ]; then
     echo "✗ Blue health check failed!"
-    echo "Deployment failed. Check logs with: docker compose logs was-blue"
+    echo "Deployment failed. Check logs with: docker compose logs prod-was-blue"
     exit 1
 fi
 

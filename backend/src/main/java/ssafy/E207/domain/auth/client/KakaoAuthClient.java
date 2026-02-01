@@ -48,7 +48,7 @@ public class KakaoAuthClient implements SocialAuthClient {
 	 * @throws RuntimeException 토큰 발급 실패 시
 	 */
 	@Override
-	public String requestAccessToken(String code) {
+	public String requestAccessToken(String code, String redirectUri) {
 		HttpHeaders headers = new HttpHeaders();
 		headers.setContentType(MediaType.APPLICATION_FORM_URLENCODED);
 		headers.setAcceptCharset(Collections.singletonList(StandardCharsets.UTF_8));
@@ -56,7 +56,7 @@ public class KakaoAuthClient implements SocialAuthClient {
 		MultiValueMap<String, String> body = new LinkedMultiValueMap<>();
 		body.add("grant_type", "authorization_code");
 		body.add("client_id", kakaoProperties.getClientId());
-		body.add("redirect_uri", kakaoProperties.getRedirectUri());
+		body.add("redirect_uri", redirectUri);
 		body.add("code", code);
 		if (kakaoProperties.getClientSecret() != null) {
 			body.add("client_secret", kakaoProperties.getClientSecret());

@@ -29,47 +29,41 @@ dependencies {
 	implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
 	implementation 'org.springframework.boot:spring-boot-starter-security'
 	implementation 'org.springframework.boot:spring-boot-starter-web'
-	implementation 'org.springframework.boot:spring-boot-starter-validation' // 추가: Bean Validation API 및 구현 (Hibernate Validator)
-	implementation 'org.springframework.boot:spring-boot-starter-data-redis' // 추가: Redis 사용(RefreshToken 등)
+	implementation 'org.springframework.boot:spring-boot-starter-validation'
+	implementation 'org.springframework.boot:spring-boot-starter-websocket'
+
+	// Redis
+	implementation 'org.springframework.boot:spring-boot-starter-data-redis'
+
+	// JWT
 	implementation 'io.jsonwebtoken:jjwt-api:0.11.5'
 	runtimeOnly 'io.jsonwebtoken:jjwt-impl:0.11.5'
-	runtimeOnly 'io.jsonwebtoken:jjwt-jackson:0.11.5' // jjwt에서 Jackson을 사용한 Claims 파싱
+	runtimeOnly 'io.jsonwebtoken:jjwt-jackson:0.11.5'
+
+	// DB & Lombok
 	compileOnly 'org.projectlombok:lombok'
 	runtimeOnly 'com.mysql:mysql-connector-j'
 	annotationProcessor 'org.projectlombok:lombok'
+
+	// Utils
+	implementation 'io.openvidu:openvidu-java-client:2.32.1'
+	implementation 'com.googlecode.json-simple:json-simple:1.1.1'
+
+	// Logging & Monitoring
+	implementation "net.logstash.logback:logstash-logback-encoder:7.4"
+	implementation 'io.micrometer:micrometer-registry-prometheus'
+
+	// Env & Docs
+	implementation 'io.github.cdimascio:dotenv-java:3.0.0'
+	implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:2.8.6'
+
+	// MinIO
+	implementation 'io.minio:minio:8.5.7'
+
+	// Test
 	testImplementation 'org.springframework.boot:spring-boot-starter-test'
 	testImplementation 'org.springframework.security:spring-security-test'
 	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
-    implementation 'org.springframework.boot:spring-boot-starter-websocket'
-    implementation 'org.springframework.boot:spring-boot-starter-data-redis'
-    implementation 'io.jsonwebtoken:jjwt-api:0.11.5'
-    implementation 'io.openvidu:openvidu-java-client:2.32.1'
-    implementation 'com.googlecode.json-simple:json-simple:1.1.1'
-    compileOnly 'org.projectlombok:lombok'
-    runtimeOnly 'com.mysql:mysql-connector-j'
-    runtimeOnly 'io.jsonwebtoken:jjwt-impl:0.11.5'
-    runtimeOnly 'io.jsonwebtoken:jjwt-jackson:0.11.5'
-    annotationProcessor 'org.projectlombok:lombok'
-    testImplementation 'org.springframework.boot:spring-boot-starter-test'
-    testImplementation 'org.springframework.security:spring-security-test'
-    testImplementation 'org.springframework.boot:spring-boot-starter-web'
-    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
-    testImplementation 'com.h2database:h2'
-
-    /* ====== Logback ====== */
-    implementation "net.logstash.logback:logstash-logback-encoder:7.4"
-
-    /* ====== prometheus ====== */
-    implementation 'io.micrometer:micrometer-registry-prometheus'
-
-	/* ====== .env 관리 ====== */
-    implementation 'io.github.cdimascio:dotenv-java:3.0.0'
-
-	/* ====== Swagger 등록 ====== */
-	implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:2.8.6'
-
-	/* ====== MinIO (S3 호환 Object Storage) ====== */
-	implementation 'io.minio:minio:8.5.7'
 }
 
 tasks.named('test') {

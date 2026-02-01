@@ -7,7 +7,11 @@ import MainLayout from '../components/layouts/MainLayout';
 import OAuthCallback from '../pages/oauth/OAuthCallback';
 import MatchLoad from '../pages/MatchLoad';
 import MatchingScreen from '../pages/MatchingScreen';
+import Countdown from '../pages/CountDown';
 import CheckLayout from '../components/layouts/CheckLayout';
+import WebsocketLayout from '../components/layouts/WebsocketLayout';
+import BattleGame from '../pages/battleScreen1';
+import BattleResult from '../pages/battleResult';
 
 export const router = createBrowserRouter([
   {
@@ -18,30 +22,32 @@ export const router = createBrowserRouter([
       {
         element: <MainLayout />,
         children: [
-          { 
-            element: <CheckLayout />,
+          {
+            // 웹소켓을 최상위로
+            element: <WebsocketLayout />,
             children: [
-              { index: true, element: <Random /> },
-              { path: 'room', element: <Room /> },
-            ]
+              {
+                // 카메라 프리뷰가 필요한 페이지만
+                element: <CheckLayout />,
+                children: [
+                  { index: true, element: <Random /> },
+                  { path: 'room', element: <Room /> },
+                ]
+              },
+              // 카메라 프리뷰 없이 웹소켓만 필요한 페이지
+              { path: 'match-load', element: <MatchLoad /> },
+              { path: 'matching-screen/:roomId', element: <MatchingScreen /> },
+              { path: 'countdown/:roomId', element: <Countdown /> },
+              { path: 'battle/:roomId', element: <BattleGame /> },
+              { path: 'battle-result', element: <BattleResult /> },
+            ],
           },
-          { path: 'match-load', element: <MatchLoad /> },
-          { path: 'matching-screen', element: <MatchingScreen /> },
         ],
       },
     ],
   },
-  // OAuth 콜백 라우트 (Layout 없이)
-  {
-    path: '/oauth2/callback/kakao',
-    element: <OAuthCallback provider="KAKAO" />,
-  },
-  {
-    path: '/oauth2/callback/naver',
-    element: <OAuthCallback provider="NAVER" />,
-  },
-  {
-    path: '/oauth2/callback/google',
-    element: <OAuthCallback provider="GOOGLE" />,
-  },
+  // OAuth 콜백
+  { path: '/oauth2/callback/kakao', element: <OAuthCallback provider="KAKAO" /> },
+  { path: '/oauth2/callback/naver', element: <OAuthCallback provider="NAVER" /> },
+  { path: '/oauth2/callback/google', element: <OAuthCallback provider="GOOGLE" /> },
 ]);

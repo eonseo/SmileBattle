@@ -15,7 +15,7 @@ function ProfilePage() {
       console.error('유저 정보 조회 실패:', err)
     })
   }, [fetchUserData])
-  
+
   const [profileImage, setProfileImage] = useState(currentProfileImage || '')
   const [nickname, setNickname] = useState(currentNickname || '')
   const [marketingConsent, setMarketingConsent] = useState(isMarketing || false)
@@ -142,7 +142,7 @@ function ProfilePage() {
   const handleMarketingConsentToggle = async () => {
     const newConsent = !marketingConsent
     setMarketingConsent(newConsent)
-    
+
     // TODO: API 호출
     try {
       // await updateMarketingConsent(newConsent)
@@ -214,7 +214,7 @@ function ProfilePage() {
   return (
     <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50">
       <div className="relative bg-[#2b2b2b] w-[90vw] max-w-md rounded-3xl flex flex-col p-8 max-h-[90vh] overflow-y-auto">
-        
+
         <button
           className="absolute top-6 right-6 text-white text-2xl hover:text-gray-300 transition-colors"
           onClick={closeModal}
@@ -296,15 +296,14 @@ function ProfilePage() {
                 outline-none
                 placeholder:text-gray-500
                 text-white
-                ${nickname.length > maxLength || nicknameError 
-                  ? 'ring-2 ring-[#ff6b6b]' 
+                ${nickname.length > maxLength || nicknameError
+                  ? 'ring-2 ring-[#ff6b6b]'
                   : 'focus:ring-2 focus:ring-[#00d9a3]'}
                 transition-all
               `}
             />
-            <span className={`absolute right-4 top-1/2 -translate-y-1/2 text-sm ${
-              nickname.length > maxLength ? 'text-[#ff6b6b]' : 'text-gray-500'
-            }`}>
+            <span className={`absolute right-4 top-1/2 -translate-y-1/2 text-sm ${nickname.length > maxLength ? 'text-[#ff6b6b]' : 'text-gray-500'
+              }`}>
               {nickname.length} / {maxLength}
             </span>
           </div>
@@ -324,7 +323,7 @@ function ProfilePage() {
           <label className="block text-white text-sm font-medium mb-3">
             마케팅 수신동의 변경
           </label>
-          
+
           <button
             onClick={handleMarketingConsentToggle}
             className={`
@@ -355,7 +354,7 @@ function ProfilePage() {
             transition-all
             mb-4
             ${isValid && hasChanges && !isSubmitting
-              ? 'bg-[#00d9a3] text-white hover:bg-[#00c090]' 
+              ? 'bg-[#00d9a3] text-white hover:bg-[#00c090]'
               : 'bg-gray-600 text-gray-400 cursor-not-allowed'
             }
           `}

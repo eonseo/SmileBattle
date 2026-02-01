@@ -1,10 +1,10 @@
 import React, { useState, useEffect } from 'react';
+import { useNavigate, useParams, useLocation } from 'react-router-dom';
 
-interface CountdownProps {
-  onFinished: () => void;
-}
-
-const Countdown: React.FC<CountdownProps> = ({ onFinished }) => {
+const Countdown: React.FC = () => {
+  const navigate = useNavigate();
+  const { roomId } = useParams<{ roomId: string }>();
+  const location = useLocation();
   const [count, setCount] = useState<number>(3);
   const [isGameStart, setIsGameStart] = useState<boolean>(false);
 
@@ -26,11 +26,11 @@ const Countdown: React.FC<CountdownProps> = ({ onFinished }) => {
     } else {
       setIsGameStart(true);
       const finishTimer = setTimeout(() => {
-        onFinished();
+        navigate(`/battle/${roomId}`, { state: location.state });
       }, 1500); // 1.5초간 "게임 시작!" 노출
       return () => clearTimeout(finishTimer);
     }
-  }, [count, onFinished]);
+  }, [count, navigate, roomId, location.state]);
 
   return (
     <div className="fixed inset-0 bg-black z-[2000] flex flex-col items-center justify-center animate-[fadeIn_0.5s_ease-out]">

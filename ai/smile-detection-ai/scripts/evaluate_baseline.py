@@ -202,7 +202,7 @@ class BaselineEvaluator:
 
         print("=" * 50)
 
-    def plot_roc_curve(self, results: dict, save_path: str = None):
+    def plot_roc_curve(self, results: dict, save_path: str = None, title: str = None):
         """ROC 커브 시각화"""
         plt.figure(figsize=(8, 6))
         plt.plot(results['fpr'], results['tpr'],
@@ -220,7 +220,7 @@ class BaselineEvaluator:
         plt.ylim([0.0, 1.05])
         plt.xlabel('False Positive Rate')
         plt.ylabel('True Positive Rate')
-        plt.title('Baseline Model - ROC Curve')
+        plt.title(title or 'ROC Curve')
         plt.legend(loc='lower right')
         plt.grid(True, alpha=0.3)
 
@@ -230,7 +230,7 @@ class BaselineEvaluator:
 
         plt.close()
 
-    def save_results(self, results: dict, output_dir: str = None):
+    def save_results(self, results: dict, output_dir: str = None, title: str = None):
         """결과 저장 (JSON + 그래프)"""
         if output_dir is None:
             output_dir = self.data_dir.parent / "evaluation"
@@ -251,7 +251,7 @@ class BaselineEvaluator:
 
         # ROC 커브 저장
         roc_path = output_path / f"baseline_roc_{timestamp}.png"
-        self.plot_roc_curve(results, str(roc_path))
+        self.plot_roc_curve(results, str(roc_path), title=title)
 
         return json_path, roc_path
 
@@ -268,6 +268,8 @@ def main():
                        help="Classification threshold")
     parser.add_argument("--save", "-s", action="store_true",
                        help="Save results to file")
+    parser.add_argument("--title", type=str, default=None,
+                       help="Title for ROC curve plot")
 
     args = parser.parse_args()
 
@@ -280,7 +282,7 @@ def main():
     evaluator.print_results(results)
 
     if args.save:
-        evaluator.save_results(results)
+        evaluator.save_results(results, title=args.title)
 
 
 if __name__ == "__main__":

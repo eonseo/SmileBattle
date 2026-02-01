@@ -180,3 +180,9 @@ target/
 ######################
 .env
 .env.*
+
+######################
+# SSL Certificates
+######################
+infra/nginx-proxy/ssl/
+*.pem

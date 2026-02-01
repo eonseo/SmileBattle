@@ -9,6 +9,10 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import ssafy.E207.domain.auth.dto.response.NeedRegistrationResponse;
 import ssafy.E207.domain.auth.exception.NeedRegistrationException;
+import ssafy.E207.domain.match.exception.ElectronNeededException;
+import ssafy.E207.domain.match.exception.InvalidRoomException;
+import ssafy.E207.domain.match.exception.NotFoundRoomException;
+import ssafy.E207.global.error.exception.NotFoundUserException;
 import ssafy.E207.global.common.template.ResTemplate;
 import ssafy.E207.global.error.exception.*;
 
@@ -31,6 +35,13 @@ public class ControllerAdvice {
 	@ResponseStatus(HttpStatus.BAD_REQUEST)
 	public ResTemplate<?> handleInvalidRoom(RuntimeException e, HttpServletRequest request) {
 		return createErrorResponse(e, HttpStatus.BAD_REQUEST);
+	}
+
+	// 400, ElectronNeededException
+	@ExceptionHandler({ ElectronNeededException.class })
+	@ResponseStatus(HttpStatus.BAD_REQUEST)
+	public ResTemplate<?> handleElectronNeeded(RuntimeException e, HttpServletRequest request) {
+		return ResTemplate.error(HttpStatus.BAD_REQUEST, e.getMessage());
 	}
 
     // 401, AuthGroupException
@@ -75,7 +86,6 @@ public class ControllerAdvice {
 	public ResTemplate<?> handleNotFoundRoom(RuntimeException e, HttpServletRequest request) {
 		return ResTemplate.error(HttpStatus.BAD_REQUEST, e.getMessage());
 	}
-
 
     // 408, REQUEST_TIMEOUT
     @ExceptionHandler({ TimeoutGroupException.class })
