@@ -1,5 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { FaUserCircle } from 'react-icons/fa';
 import { userStore } from '../stores/userStore';
 
 type ResultType = 'victory' | 'defeat' | 'draw';
@@ -30,6 +31,26 @@ export default function BattleResult() {
 
   const [showMessage, setShowMessage] = useState(false);
   const [animationKey, setAnimationKey] = useState(0);
+  const localVideoRef = useRef<HTMLVideoElement>(null);
+  const localStreamRef = useRef<MediaStream | null>(null);
+
+  // 내 카메라 스트림 가져오기
+  useEffect(() => {
+    navigator.mediaDevices.getUserMedia({ video: true, audio: false })
+      .then(stream => {
+        localStreamRef.current = stream;
+        if (localVideoRef.current) {
+          localVideoRef.current.srcObject = stream;
+        }
+      })
+      .catch(err => {
+        console.error('카메라 접근 실패:', err);
+      });
+
+    return () => {
+      localStreamRef.current?.getTracks().forEach(t => t.stop());
+    };
+  }, []);
 
   useEffect(() => {
     setShowMessage(false);
@@ -75,7 +96,7 @@ export default function BattleResult() {
   };
 
   return (
-    <div className="min-h-screen bg-black flex flex-col">
+    <div className="h-full bg-black flex flex-col overflow-hidden">
       <style>{`
         @keyframes prisonDrop {
           0% { transform: translateY(-100%); opacity: 0; }
@@ -105,10 +126,10 @@ export default function BattleResult() {
       <div className="flex-1 flex items-center justify-center gap-8 px-8 relative">
         {/* Victory/Defeat Message Overlay */}
         {showMessage && result !== 'draw' && (
-          <div className="absolute inset-0 flex flex-col items-center justify-center z-10 fade-in">
+          <div className="absolute inset-0 flex flex-col items-center justify-center z-10 fade-in bg-black/85">
             <div className="text-center mb-8">
               <h1 className="text-white text-5xl mb-4">
-                <span className="font-bold">{`{${getWinnerNickname()}}`}</span>님께서{' '}
+                <span className="font-bold">{`${getWinnerNickname()}`}</span>님께서{' '}
                 <span className="text-green-400 font-bold">승리</span>하셨습니다.
               </h1>
               <p className="text-gray-400 text-xl">
@@ -126,7 +147,7 @@ export default function BattleResult() {
 
         {/* Draw Message Overlay */}
         {showMessage && result === 'draw' && (
-          <div className="absolute inset-0 flex flex-col items-center justify-center z-10 fade-in">
+          <div className="absolute inset-0 flex flex-col items-center justify-center z-10 fade-in bg-black/85">
             <div className="text-center mb-8 max-w-2xl">
               <div className="text-6xl mb-6">🤝</div>
               <h1 className="text-white text-6xl font-bold mb-8">무승부</h1>
@@ -152,9 +173,14 @@ export default function BattleResult() {
             : ''
         }`}>
           <div className="aspect-[4/3] bg-gradient-to-br from-gray-800 to-gray-900 rounded-2xl overflow-hidden relative">
-            <div className="absolute inset-0 flex items-center justify-center text-gray-500 text-lg">
-              {myInfo?.nickname || '나'}
-            </div>
+            <video
+              ref={localVideoRef}
+              autoPlay
+              playsInline
+              muted
+              className="absolute inset-0 w-full h-full object-cover"
+              style={{ transform: 'scaleX(-1)' }}
+            />
 
             {/* Prison bars overlay for defeat */}
             {result === 'defeat' && (
@@ -229,8 +255,17 @@ export default function BattleResult() {
             : ''
         }`}>
           <div className="aspect-[4/3] bg-gradient-to-br from-gray-800 to-gray-900 rounded-2xl overflow-hidden relative">
-            <div className="absolute inset-0 flex items-center justify-center text-gray-500 text-lg">
-              {opponentInfo?.nickname || '상대'}
+            <div className="absolute inset-0 flex flex-col items-center justify-center">
+              {opponentInfo?.profileImageUrl ? (
+                <img
+                  src={opponentInfo.profileImageUrl}
+                  alt="상대 프로필"
+                  className="w-[120px] h-[120px] rounded-full object-cover"
+                />
+              ) : (
+                <FaUserCircle className="text-[120px] text-gray-600" />
+              )}
+              <span className="text-gray-500 text-lg mt-4">{opponentInfo?.nickname || '상대'}</span>
             </div>
 
             {/* Prison bars overlay for opponent defeat (I won) */}
