@@ -7,11 +7,13 @@ import MainLayout from '../components/layouts/MainLayout';
 import OAuthCallback from '../pages/oauth/OAuthCallback';
 import MatchLoad from '../pages/MatchLoad';
 import MatchingScreen from '../pages/MatchingScreen';
+import MatchingScreenFriend from '../pages/MatchingScreen_friend';
 import Countdown from '../pages/CountDown';
 import CheckLayout from '../components/layouts/CheckLayout';
 import WebsocketLayout from '../components/layouts/WebsocketLayout';
 import BattleGame from '../pages/battleScreen1';
 import BattleResult from '../pages/battleResult';
+import RoomInvite from '../pages/RoomInvite';
 
 export const router = createBrowserRouter([
   {
@@ -36,7 +38,9 @@ export const router = createBrowserRouter([
               },
               // 카메라 프리뷰 없이 웹소켓만 필요한 페이지
               { path: 'match-load', element: <MatchLoad /> },
+              { path: 'room/invite', element: <RoomInvite /> },
               { path: 'matching-screen/:roomId', element: <MatchingScreen /> },
+              { path: 'room/matching/:roomId', element: <MatchingScreenFriend /> },
               { path: 'countdown/:roomId', element: <Countdown /> },
               { path: 'battle/:roomId', element: <BattleGame /> },
               { path: 'battle-result', element: <BattleResult /> },
