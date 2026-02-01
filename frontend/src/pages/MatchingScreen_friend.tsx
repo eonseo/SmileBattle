@@ -173,6 +173,12 @@ const RoomMatchingScreen: React.FC = () => {
   const [isOpponentReady, setIsOpponentReady] = useState(false);
   const [isInviteModalOpen, setIsInviteModalOpen] = useState(false);
   const battleStartSentRef = useRef(false);
+  const myIdRef = useRef(myId);
+
+  // myId가 변경되면 ref도 업데이트
+  useEffect(() => {
+    myIdRef.current = myId;
+  }, [myId]);
 
   const isDeviceReady = Boolean(cameraStream && micStream);
   const myParticipant = participants.find((p) => p.userId === myId);
@@ -224,11 +230,10 @@ const RoomMatchingScreen: React.FC = () => {
 
   useEffect(() => {
     if (!initialParticipants || !myId) return;
-    const other = initialParticipants.find((p) => p.userId !== myId);
-    // 자신의 Ready만 초기화 (입장 시 Ready가 아니어야 함)
+    // 서버에서 호스트 ready: true 버그가 있어서 모두 false로 초기화
+    // Ready 상태는 소켓 이벤트(RESPONSE_READY_CHANGE)로만 관리
     setIsMyReady(false);
-    // 상대방의 Ready는 서버 데이터 사용 (이미 Ready일 수 있음)
-    setIsOpponentReady(Boolean(other?.ready));
+    setIsOpponentReady(false);
   }, [initialParticipants, myId]);
 
   const sendGameEvent = useCallback(
@@ -242,11 +247,13 @@ const RoomMatchingScreen: React.FC = () => {
 
   const handleSocketMessage = useCallback(
     (payload: { type: string; message: string; data: Record<string, unknown> | null }) => {
+      console.log('[MatchingRoom] 소켓 메시지:', payload.type, payload.data);
       switch (payload.type) {
         case 'RESPONSE_READY_CHANGE': {
           if (payload.data) {
             const { userId, isReady: ready } = payload.data as { userId: string; isReady: boolean };
-            if (userId === myId) {
+            console.log('[MatchingRoom] READY_CHANGE - userId:', userId, 'myIdRef:', myIdRef.current, 'isReady:', ready);
+            if (userId === myIdRef.current) {
               setIsMyReady(ready);
             } else {
               setIsOpponentReady(ready);
@@ -268,7 +275,7 @@ const RoomMatchingScreen: React.FC = () => {
           if (payload.data) {
             const { leftUserId } = payload.data as { leftUserId: string };
             setParticipants((prev) => prev.filter((p) => p.userId !== leftUserId));
-            if (leftUserId !== myId) {
+            if (leftUserId !== myIdRef.current) {
               setIsOpponentReady(false);
             }
           }
@@ -306,12 +313,13 @@ const RoomMatchingScreen: React.FC = () => {
           break;
       }
     },
-    [myId, navigate, participants, roomId, roomName, token]
+    [navigate, participants, roomId, roomName, token]
   );
 
   useEffect(() => {
     if (!isConnected || !stompClient?.current?.connected || !roomId) return;
 
+    console.log('[MatchingRoom] 소켓 구독 시작 - roomId:', roomId, 'myIdRef:', myIdRef.current);
     const subscription = stompClient.current.subscribe(`/topic/${roomId}`, (msg) =>
       handleSocketMessage(JSON.parse(msg.body))
     );
