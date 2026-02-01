@@ -238,8 +238,12 @@ const RoomMatchingScreen: React.FC = () => {
 
   const sendGameEvent = useCallback(
     (type: string, extraMessage: string | null = null, data: unknown = null) => {
+      console.log('[MatchingRoom] sendGameEvent 호출 - type:', type, 'connected:', stompClient?.current?.connected, 'roomId:', roomId);
       if (stompClient?.current?.connected && roomId) {
+        console.log('[MatchingRoom] 메시지 전송:', type, data);
         stompClient.current.send(`/publish/${roomId}`, JSON.stringify({ type, message: extraMessage, data }));
+      } else {
+        console.warn('[MatchingRoom] 메시지 전송 실패 - 연결 안됨');
       }
     },
     [roomId, stompClient]
@@ -262,10 +266,12 @@ const RoomMatchingScreen: React.FC = () => {
           break;
         }
         case 'RESPONSE_PARTICIPANT_JOINED': {
+          console.log('[MatchingRoom] PARTICIPANT_JOINED:', payload.data);
           if (payload.data) {
             const { userId, nickname: joinedNickname } = payload.data as { userId: string; nickname: string };
             setParticipants((prev) => {
               if (prev.some((p) => p.userId === userId)) return prev;
+              console.log('[MatchingRoom] 참가자 추가:', joinedNickname);
               return [...prev, { userId, nickname: joinedNickname, ready: false, host: false }];
             });
           }
