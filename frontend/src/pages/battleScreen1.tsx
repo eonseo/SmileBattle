@@ -68,6 +68,35 @@ const BattleGame = () => {
 
     const OV = new OpenVidu();
     OV.enableProdMode();
+    
+    // RTCPeerConnection 패치: TURN URL에 TCP 트랜스포트 추가
+    // (OpenVidu가 제공하는 credentials는 유지하면서 transport만 추가)
+    const OriginalRTCPeerConnection = window.RTCPeerConnection;
+    window.RTCPeerConnection = function(config?: RTCConfiguration) {
+      if (config?.iceServers) {
+        config.iceServers = config.iceServers.map(server => {
+          const urls = Array.isArray(server.urls) ? server.urls : [server.urls];
+          const patchedUrls: string[] = [];
+          
+          urls.forEach(url => {
+            if (typeof url === 'string' && url.startsWith('turn:') && !url.includes('transport=')) {
+              // UDP와 TCP 모두 추가 (UDP 실패 시 TCP로 폴백)
+              patchedUrls.push(`${url}?transport=udp`);
+              patchedUrls.push(`${url}?transport=tcp`);
+            } else {
+              patchedUrls.push(url);
+            }
+          });
+          
+          return { ...server, urls: patchedUrls };
+        });
+      }
+      return new OriginalRTCPeerConnection(config);
+    } as unknown as typeof RTCPeerConnection;
+    
+    // 원본 prototype 복사
+    window.RTCPeerConnection.prototype = OriginalRTCPeerConnection.prototype;
+    
     const newSession = OV.initSession();
 
     newSession.on('streamCreated', (event) => {
