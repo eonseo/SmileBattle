@@ -53,27 +53,27 @@ const MatchLoad: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center bg-black text-white font-sans p-4">
+    <div className="h-screen flex flex-col items-center justify-center bg-black text-white font-sans p-4 overflow-hidden">
       {/* 타이머 영역 */}
-      <div className="text-7xl font-black mb-24 tracking-widest tabular-nums">
+      <div className="text-5xl font-black mb-6 tracking-widest tabular-nums">
         {formatTime(seconds)}
       </div>
 
       {/* 로딩 원 영역 */}
-      <div className="relative w-40 h-40 mb-20">
-        {/* 가이드 배경 고리 (24px 두께) */}
-        <div className="absolute inset-0 border-[24px] border-white/5 rounded-full" />
-        
+      <div className="relative w-28 h-28 mb-6">
+        {/* 가이드 배경 고리 (16px 두께) */}
+        <div className="absolute inset-0 border-[16px] border-white/5 rounded-full" />
+
         {/* 커스텀 스타일이 적용된 스피너 */}
         <div className="mono-spinner" />
       </div>
 
       {/* TIP 영역 */}
-      <div className="max-w-xl w-full text-center space-y-3 mb-12 bg-white/5 p-10 rounded-[2.5rem] backdrop-blur-md border border-white/10 px-14">
-        <p className="text-2xl">
+      <div className="max-w-xl w-full text-center space-y-2 mb-6 bg-white/5 p-5 rounded-2xl backdrop-blur-md border border-white/10 px-8">
+        <p className="text-lg">
           <span className="font-bold text-green-500">TIP:</span> 웃기는 방법을 모르겠다고요?
         </p>
-        <p className="text-xl text-white/90 leading-relaxed">
+        <p className="text-base text-white/90 leading-relaxed">
           과일 성대모사를 해보는 건 어때요?
         </p>
       </div>
@@ -100,8 +100,8 @@ const MatchLoad: React.FC = () => {
             rgba(156, 163, 175, 0.5) 50%, 
             transparent 100%
           );
-          -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 24px), black 0);
-          mask: radial-gradient(farthest-side, transparent calc(100% - 24px), black 0);
+          -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 16px), black 0);
+          mask: radial-gradient(farthest-side, transparent calc(100% - 16px), black 0);
           animation: spin 1.2s linear infinite;
         }
 
@@ -111,8 +111,8 @@ const MatchLoad: React.FC = () => {
           top: 0;
           left: 50%;
           transform: translateX(-50%);
-          width: 24px;
-          height: 24px;
+          width: 16px;
+          height: 16px;
           background: #fff;
           border-radius: 50%;
         }
