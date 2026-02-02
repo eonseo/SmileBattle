@@ -121,7 +121,7 @@ public class UserBattleService {
 			.roomId(room.getId())
 			.user(opponent)
 			.result(BattleResult.D)
-			.opponentUserId(opponent.getId().toString())
+			.opponentUserId(someone.getId().toString())
 			.build());
 
 		// 누적 스탯 업데이트
