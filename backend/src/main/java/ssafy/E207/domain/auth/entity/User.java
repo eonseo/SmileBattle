@@ -106,4 +106,12 @@ public class User extends BaseEntity {
 	public void updateNickname(String nickname) {
 		this.nickname = nickname;
 	}
+
+	public void withdraw() {
+		this.nickname = "(알수없음)_" + UUID.randomUUID().toString();
+		this.oauthId = "WITHDRAWN_" + UUID.randomUUID();
+		this.profileImage = null;
+		this.isMarketing = false;
+		this.currentWinStreak = 0;
+	}
 }
