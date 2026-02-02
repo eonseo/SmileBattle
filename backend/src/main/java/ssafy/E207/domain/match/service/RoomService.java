@@ -471,8 +471,6 @@ public class RoomService {
 			.participants(participantInfos)
 			.build();
 
-		//try { Thread.sleep(10000); } catch (InterruptedException e) {}
-
 		return response;
 
 	}
