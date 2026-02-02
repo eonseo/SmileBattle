@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { FaCheck, FaCopy, FaCrown, FaSignal, FaTimes, FaUserCircle, FaUserPlus } from 'react-icons/fa';
-import { OpenVidu, Session } from 'openvidu-browser';
 import { useWebSocket } from '../context/WebsocketContext';
 import { userStore } from '../stores/userStore';
 import { mediaDeviceStore } from '../stores/mediaDeviceStore';
@@ -166,12 +165,12 @@ const RoomMatchingScreen: React.FC = () => {
   const { id: myId, nickname, totalWins, totalLosses, profileImage, accessToken, fetchUserData } = userStore();
   const { currentCameraId, currentMicId, cameraStream, micStream } = mediaDeviceStore();
   const { stompClient, isConnected } = useWebSocket();
-  const sessionRef = useRef<Session | null>(null);
 
   const [participants, setParticipants] = useState<Participant[]>(initialParticipants || []);
   const [isMyReady, setIsMyReady] = useState(false);
   const [isOpponentReady, setIsOpponentReady] = useState(false);
   const [isInviteModalOpen, setIsInviteModalOpen] = useState(false);
+  const [isGameStarting, setIsGameStarting] = useState(false);
   const battleStartSentRef = useRef(false);
   const myIdRef = useRef(myId);
 
@@ -206,34 +205,20 @@ const RoomMatchingScreen: React.FC = () => {
     }
   }, [myId, accessToken, fetchUserData]);
 
-  useEffect(() => {
-    if (!token || sessionRef.current) return;
-
-    const OV = new OpenVidu();
-    const session = OV.initSession();
-    sessionRef.current = session;
-
-    session
-      .connect(token, { clientData: nickname || 'user' })
-      .catch((error) => {
-        console.error('OpenVidu 연결 실패:', error);
-      });
-
-    return () => {
-      try {
-        session.disconnect();
-      } finally {
-        sessionRef.current = null;
-      }
-    };
-  }, [nickname, token]);
-
+  // Ready 상태 초기화: 호스트는 항상 Ready, 게스트는 서버에서 받은 상태 사용
   useEffect(() => {
     if (!initialParticipants || !myId) return;
-    // 서버에서 호스트 ready: true 버그가 있어서 모두 false로 초기화
-    // Ready 상태는 소켓 이벤트(RESPONSE_READY_CHANGE)로만 관리
-    setIsMyReady(false);
-    setIsOpponentReady(false);
+
+    const me = initialParticipants.find((p) => p.userId === myId);
+    const other = initialParticipants.find((p) => p.userId !== myId);
+
+    // 호스트는 항상 Ready 상태
+    if (me?.host) {
+      setIsMyReady(true);
+    } else {
+      setIsMyReady(me?.ready ?? false);
+    }
+    setIsOpponentReady(other?.ready ?? false);
   }, [initialParticipants, myId]);
 
   const sendGameEvent = useCallback(
@@ -343,26 +328,32 @@ const RoomMatchingScreen: React.FC = () => {
     };
   }, [handleSocketMessage, isConnected, roomId, stompClient]);
 
-  // 둘 다 Ready면 호스트가 게임 시작 요청
-  useEffect(() => {
-    if (isMyReady && isOpponentReady && isHost && !battleStartSentRef.current) {
-      battleStartSentRef.current = true;
-      sendGameEvent('REQUEST_BATTLE_START');
-    }
-    // Ready 상태가 풀리면 다시 요청할 수 있도록
-    if (!isMyReady || !isOpponentReady) {
-      battleStartSentRef.current = false;
-    }
-  }, [isMyReady, isOpponentReady, isHost, sendGameEvent]);
-
+  // 게스트의 Ready 토글
   const handleReady = () => {
-    if (!opponent || !isDeviceReady) return;
+    if (!opponent || !isDeviceReady || isHost) return;
     const next = !isMyReady;
     setIsMyReady(next);
     sendGameEvent('REQUEST_READY_CHANGE', null, { isReady: next });
   };
 
+  // 호스트의 게임 시작
+  const handleStartGame = () => {
+    if (!isHost || !isOpponentReady || !isDeviceReady || battleStartSentRef.current) return;
+    battleStartSentRef.current = true;
+    setIsGameStarting(true);
+    sendGameEvent('REQUEST_BATTLE_START');
+  };
+
+  // 상대방이 Ready를 취소하면 다시 시작할 수 있도록
+  useEffect(() => {
+    if (!isOpponentReady) {
+      battleStartSentRef.current = false;
+      setIsGameStarting(false);
+    }
+  }, [isOpponentReady]);
+
   const isReadyDisabled = !opponent || !isDeviceReady;
+  const isStartDisabled = !opponent || !isDeviceReady || !isOpponentReady;
 
   const orderedParticipants = hostParticipant
     ? [hostParticipant, ...participants.filter((p) => p.userId !== hostParticipant.userId)]
@@ -405,7 +396,8 @@ const RoomMatchingScreen: React.FC = () => {
                     profileImageUrl: participant.profileImageUrl ?? null,
                   };
 
-              const readyState = isMe ? isMyReady : isOpponentReady;
+              // 호스트는 항상 Ready 상태로 표시
+              const readyState = participant.host ? true : (isMe ? isMyReady : isOpponentReady);
 
               const previewContent = isMe && !isDeviceReady ? (
                 <div className="relative w-full">
@@ -431,19 +423,35 @@ const RoomMatchingScreen: React.FC = () => {
         <div className="w-full max-w-6xl flex flex-col gap-3">
           <div className="grid grid-cols-1 md:grid-cols-3 items-center gap-4">
             <div className="hidden md:block" />
-            <button
-              onClick={handleReady}
-              disabled={isReadyDisabled}
-              className={`justify-self-center py-4 px-12 md:py-5 md:px-20 text-lg md:text-xl font-bold rounded-xl border-[3px] transition-all transform active:scale-95 ${
-                isReadyDisabled
-                  ? 'border-white/10 text-white/20 cursor-not-allowed'
-                  : isMyReady
-                    ? 'border-[#00ff88] text-[#00ff88] hover:bg-[#00ff88]/10'
+            {isHost ? (
+              // 호스트: 게임 시작 버튼
+              <button
+                onClick={handleStartGame}
+                disabled={isStartDisabled}
+                className={`justify-self-center py-4 px-12 md:py-5 md:px-20 text-lg md:text-xl font-bold rounded-xl border-[3px] transition-all transform active:scale-95 ${
+                  isStartDisabled
+                    ? 'border-white/10 text-white/20 cursor-not-allowed'
                     : 'border-[#00ff88] bg-[#00ff88] text-black hover:bg-[#00dd77]'
-              }`}
-            >
-              {isMyReady ? '취소' : 'READY'}
-            </button>
+                }`}
+              >
+                게임 시작
+              </button>
+            ) : (
+              // 게스트: Ready 버튼
+              <button
+                onClick={handleReady}
+                disabled={isReadyDisabled}
+                className={`justify-self-center py-4 px-12 md:py-5 md:px-20 text-lg md:text-xl font-bold rounded-xl border-[3px] transition-all transform active:scale-95 ${
+                  isReadyDisabled
+                    ? 'border-white/10 text-white/20 cursor-not-allowed'
+                    : isMyReady
+                      ? 'border-[#00ff88] text-[#00ff88] hover:bg-[#00ff88]/10'
+                      : 'border-[#00ff88] bg-[#00ff88] text-black hover:bg-[#00dd77]'
+                }`}
+              >
+                {isMyReady ? '취소' : 'READY'}
+              </button>
+            )}
 
             <button
               onClick={() => setIsInviteModalOpen(true)}
@@ -452,18 +460,33 @@ const RoomMatchingScreen: React.FC = () => {
               <FaUserPlus /> 친구 초대하기
             </button>
           </div>
-          {isReadyDisabled && (
-            <p className="text-xs text-white/40 text-center">
-              {opponent
-                ? isDeviceReady
-                  ? '친구가 준비되면 레디를 눌러주세요.'
-                  : '카메라/마이크 테스트를 완료해주세요.'
-                : '친구가 들어오면 레디가 활성화됩니다.'}
-            </p>
+          {isHost ? (
+            // 호스트용 안내 메시지
+            isStartDisabled && (
+              <p className="text-xs text-white/40 text-center">
+                {!opponent
+                  ? '친구가 들어오면 게임을 시작할 수 있습니다.'
+                  : !isDeviceReady
+                    ? '카메라/마이크 테스트를 완료해주세요.'
+                    : '친구가 준비되면 게임을 시작할 수 있습니다.'}
+              </p>
+            )
+          ) : (
+            // 게스트용 안내 메시지
+            isReadyDisabled && (
+              <p className="text-xs text-white/40 text-center">
+                {!opponent
+                  ? '호스트를 기다리는 중입니다.'
+                  : !isDeviceReady
+                    ? '카메라/마이크 테스트를 완료해주세요.'
+                    : '준비가 되면 레디를 눌러주세요.'}
+              </p>
+            )
           )}
         </div>
 
-        {isMyReady && isOpponentReady && (
+        {/* 게임 시작 요청 후 로딩 표시 */}
+        {isGameStarting && (
           <div className="fixed inset-0 bg-black/90 flex items-center justify-center z-[3000]">
             <h1 className="text-[#00ff88] text-7xl font-bold animate-pulse">게임 시작!</h1>
           </div>
