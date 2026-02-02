@@ -1,0 +1,286 @@
+import * as ort from 'onnxruntime-web';
+import { FaceDetector, FilesetResolver } from '@mediapipe/tasks-vision';
+
+const SEQUENCE_LENGTH = 5;
+const EMA_ALPHA = 0.3;
+const FACE_PADDING = 0.3;
+const IMAGE_SIZE = 224;
+const SMILE_THRESHOLD = 0.7;
+const SMILE_CONFIRM_DURATION = 0.2; // seconds
+
+export interface DetectionResult {
+  isSmiling: boolean;
+  smileProb: number;
+  emotion: string;
+}
+
+interface FaceTracker {
+  id: number;
+  emaSmile: number;
+  smileStartTime: number | null;
+  isConfirmedSmile: boolean;
+  frameCount: number;
+}
+
+export class SmileDetector {
+  private isRunning = false;
+  private video: HTMLVideoElement | null = null;
+  private faceDetector: FaceDetector | null = null;
+  private session: ort.InferenceSession | null = null;
+  private faceTrackers: Map<number, FaceTracker> = new Map();
+  private nextTrackerId = 0;
+  private onResultsCallback: (results: DetectionResult[]) => void = () => {};
+  private processingCanvas: HTMLCanvasElement;
+  private frameBuffer: ort.Tensor[] = [];
+
+  constructor() {
+    this.processingCanvas = document.createElement('canvas');
+    this.processingCanvas.width = IMAGE_SIZE;
+    this.processingCanvas.height = IMAGE_SIZE;
+  }
+
+  async initialize(): Promise<void> {
+    console.log('[SmileDetector] Initializing...');
+    try {
+      // Set WASM paths for ONNX Runtime
+      ort.env.wasm.wasmPaths = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@latest/dist/';
+      ort.env.logLevel = 'warning';
+
+      // Load ONNX model
+      const modelPath = '/models/smile_detector.onnx';
+      this.session = await ort.InferenceSession.create(modelPath, {
+        executionProviders: ['wasm'],
+        graphOptimizationLevel: 'all',
+      });
+      console.log('[SmileDetector] ONNX model loaded');
+
+      // Load MediaPipe Face Detector
+      const vision = await FilesetResolver.forVisionTasks(
+        'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.0/wasm'
+      );
+      this.faceDetector = await FaceDetector.createFromOptions(vision, {
+        baseOptions: {
+          modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite',
+          delegate: 'GPU',
+        },
+        runningMode: 'VIDEO',
+      });
+      console.log('[SmileDetector] FaceDetector loaded');
+    } catch (error) {
+      console.error('[SmileDetector] Initialization failed:', error);
+      throw error;
+    }
+  }
+
+  start(videoElement: HTMLVideoElement, onResults: (results: DetectionResult[]) => void) {
+    if (this.isRunning) {
+      console.warn('[SmileDetector] Already running');
+      return;
+    }
+    if (!this.session || !this.faceDetector) {
+      throw new Error('[SmileDetector] Not initialized');
+    }
+
+    this.video = videoElement;
+    this.onResultsCallback = onResults;
+    this.isRunning = true;
+    this.nextTrackerId = 0;
+    this.faceTrackers.clear();
+    this.frameBuffer = [];
+    console.log('[SmileDetector] Started');
+    requestAnimationFrame(this.runDetectionLoop);
+  }
+
+  stop() {
+    this.isRunning = false;
+    this.faceTrackers.clear();
+    this.frameBuffer = [];
+    console.log('[SmileDetector] Stopped');
+  }
+
+  private runDetectionLoop = async (timestamp: number) => {
+    if (!this.isRunning || !this.video || !this.faceDetector) {
+      return;
+    }
+
+    try {
+      const detections = this.faceDetector.detectForVideo(this.video, timestamp);
+      const results: DetectionResult[] = [];
+
+      // Process each detected face
+      for (const detection of detections.detections) {
+        let tracker = this.findMatchingTracker(detection);
+        if (!tracker) {
+          tracker = this.createNewTracker(detection);
+        }
+
+        // Preprocess face and add to buffer
+        const faceTensor = this.preprocessFace(detection);
+        if (faceTensor) {
+          if (this.frameBuffer.length >= SEQUENCE_LENGTH) {
+            this.frameBuffer.shift();
+          }
+          this.frameBuffer.push(faceTensor);
+        }
+
+        // Run inference when buffer is full
+        if (this.frameBuffer.length >= SEQUENCE_LENGTH) {
+          await this.runInference(tracker);
+        }
+
+        // Create result
+        results.push({
+          isSmiling: tracker.isConfirmedSmile,
+          smileProb: tracker.emaSmile,
+          emotion: 'Detecting...',
+        });
+      }
+
+      this.cleanupOldTrackers(detections.detections);
+      this.onResultsCallback(results);
+    } catch (error) {
+      console.error('[SmileDetector] Detection error:', error);
+    }
+
+    requestAnimationFrame(this.runDetectionLoop);
+  };
+
+  private findMatchingTracker(detection: any): FaceTracker | undefined {
+    let bestMatch: FaceTracker | undefined = undefined;
+    let bestDistance = 50;
+
+    const newCenter = {
+      x: detection.boundingBox.originX + detection.boundingBox.width / 2,
+      y: detection.boundingBox.originY + detection.boundingBox.height / 2,
+    };
+
+    for (const tracker of this.faceTrackers.values()) {
+      const oldCenter = {
+        x: (tracker as any).lastDetection.boundingBox.originX + (tracker as any).lastDetection.boundingBox.width / 2,
+        y: (tracker as any).lastDetection.boundingBox.originY + (tracker as any).lastDetection.boundingBox.height / 2,
+      };
+      const distance = Math.sqrt(
+        Math.pow(newCenter.x - oldCenter.x, 2) + Math.pow(newCenter.y - oldCenter.y, 2)
+      );
+
+      if (distance < bestDistance) {
+        bestDistance = distance;
+        bestMatch = tracker;
+      }
+    }
+    return bestMatch;
+  }
+
+  private createNewTracker(detection: any): FaceTracker {
+    const newId = this.nextTrackerId++;
+    const newTracker: FaceTracker = {
+      id: newId,
+      emaSmile: 0.5,
+      smileStartTime: null,
+      isConfirmedSmile: false,
+      frameCount: 0,
+    };
+    (newTracker as any).lastDetection = detection;
+    this.faceTrackers.set(newId, newTracker);
+    return newTracker;
+  }
+
+  private cleanupOldTrackers(currentDetections: any[]) {
+    const idsToKeep = new Set<number>();
+    for (const detection of currentDetections) {
+      const tracker = this.findMatchingTracker(detection);
+      if (tracker) idsToKeep.add(tracker.id);
+    }
+
+    for (const [id, tracker] of this.faceTrackers) {
+      if (!idsToKeep.has(id)) {
+        this.faceTrackers.delete(id);
+      }
+    }
+  }
+
+  private preprocessFace(detection: any): ort.Tensor | null {
+    if (!this.video) return null;
+
+    const { boundingBox } = detection;
+    const h = this.video.videoHeight;
+    const w = this.video.videoWidth;
+
+    const padW = boundingBox.width * FACE_PADDING;
+    const padH = boundingBox.height * FACE_PADDING;
+
+    const x1 = Math.max(0, boundingBox.originX - padW);
+    const y1 = Math.max(0, boundingBox.originY - padH);
+    const x2 = Math.min(w, boundingBox.originX + boundingBox.width + padW);
+    const y2 = Math.min(h, boundingBox.originY + boundingBox.height + padH);
+
+    const faceWidth = x2 - x1;
+    const faceHeight = y2 - y1;
+
+    if (faceWidth <= 0 || faceHeight <= 0) return null;
+
+    const ctx = this.processingCanvas.getContext('2d', { willReadFrequently: true });
+    if (!ctx) return null;
+
+    ctx.drawImage(this.video, x1, y1, faceWidth, faceHeight, 0, 0, IMAGE_SIZE, IMAGE_SIZE);
+
+    const imageData = ctx.getImageData(0, 0, IMAGE_SIZE, IMAGE_SIZE);
+    const { data } = imageData;
+
+    const float32Data = new Float32Array(3 * IMAGE_SIZE * IMAGE_SIZE);
+    const mean = [0.485, 0.456, 0.406];
+    const std = [0.229, 0.224, 0.225];
+
+    for (let i = 0; i < IMAGE_SIZE * IMAGE_SIZE; i++) {
+      const r = data[i * 4 + 0] / 255;
+      const g = data[i * 4 + 1] / 255;
+      const b = data[i * 4 + 2] / 255;
+
+      float32Data[i] = (r - mean[0]) / std[0];
+      float32Data[i + IMAGE_SIZE * IMAGE_SIZE] = (g - mean[1]) / std[1];
+      float32Data[i + 2 * IMAGE_SIZE * IMAGE_SIZE] = (b - mean[2]) / std[2];
+    }
+
+    return new ort.Tensor('float32', float32Data, [1, 3, IMAGE_SIZE, IMAGE_SIZE]);
+  }
+
+  private async runInference(tracker: FaceTracker) {
+    if (!this.session || this.frameBuffer.length < SEQUENCE_LENGTH) return;
+
+    try {
+      const sequenceTensor = this.stackTensors(this.frameBuffer);
+      const feeds = { input: sequenceTensor };
+      const results = await this.session.run(feeds);
+
+      const smileProb = (results.smile_prob?.data?.[0] as number) ?? 0.5;
+
+      // Apply EMA
+      tracker.emaSmile = EMA_ALPHA * smileProb + (1 - EMA_ALPHA) * tracker.emaSmile;
+
+      // Check smile confirmation
+      const currentTime = performance.now() / 1000;
+      const isAboveThreshold = tracker.emaSmile > SMILE_THRESHOLD;
+
+      if (isAboveThreshold) {
+        if (tracker.smileStartTime === null) {
+          tracker.smileStartTime = currentTime;
+        }
+        if (currentTime - tracker.smileStartTime >= SMILE_CONFIRM_DURATION) {
+          tracker.isConfirmedSmile = true;
+        }
+      } else {
+        tracker.smileStartTime = null;
+        tracker.isConfirmedSmile = false;
+      }
+    } catch (error) {
+      console.error('[SmileDetector] Inference error:', error);
+    }
+  }
+
+  private stackTensors(tensors: ort.Tensor[]): ort.Tensor {
+    const tensorData = Float32Array.from(
+      tensors.flatMap((t) => Array.from(t.data as Float32Array))
+    );
+    return new ort.Tensor('float32', tensorData, [1, SEQUENCE_LENGTH, 3, IMAGE_SIZE, IMAGE_SIZE]);
+  }
+}
