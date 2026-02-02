@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { OpenVidu, Session, Publisher, Subscriber } from 'openvidu-browser';
 import { userStore } from '../stores/userStore';
+import { mediaDeviceStore } from '../stores/mediaDeviceStore';
 import { useWebSocket } from '../context/WebsocketContext';
 
 interface Participant {
@@ -33,6 +34,7 @@ const BattleGame = () => {
   const navigate = useNavigate();
   const { roomId } = useParams<{ roomId: string }>();
   const { id: myUserId } = userStore();
+  const { currentCameraId, currentMicId } = mediaDeviceStore();
   const { stompClient, isConnected } = useWebSocket();
 
   const { token, participants, battleStartData } = (location.state as LocationState) || {};
@@ -111,8 +113,8 @@ const BattleGame = () => {
     newSession.connect(token)
       .then(() => {
         const pub = OV.initPublisher(undefined, {
-          videoSource: undefined,
-          audioSource: undefined,
+          videoSource: currentCameraId || undefined,
+          audioSource: currentMicId || undefined,
           publishAudio: true,
           publishVideo: true,
           resolution: '1280x720',

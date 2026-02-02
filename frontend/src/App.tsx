@@ -14,10 +14,12 @@ function App() {
   return (
     <div className="bg-black min-h-screen flex flex-col">
 
-      <Outlet />
+      <div className={modal ? 'pointer-events-none' : undefined}>
+        <Outlet />
+      </div>
 
       {modal && (
-        <div className='fixed inset-0 bg-black/40 flex items-center justify-center'>
+        <div className='fixed inset-0 bg-black/40 flex items-center justify-center z-[2000] pointer-events-auto'>
           {/* 로그인 모달 */}
           {modal === 'login' && (
             <Login />
