@@ -130,13 +130,13 @@ class E207ApplicationTests {
 
 	@Test
 	public void 인원수별_입장소요시간_조사() throws InterruptedException, OpenViduJavaClientException, OpenViduHttpException {
-		int MAX_PARTICIPANTS = 199;
+		int MAX_PARTICIPANTS = 3000;
 		Map<Integer, Long> performanceMap = new LinkedHashMap<>();
 
 		System.out.println("인원수별 입장 시간(1~"+MAX_PARTICIPANTS+"명)");
 		System.out.println("Count\tTotal Time(ms)\tAvg per Person(ms)");
 
-		for (int count = 1; count <= MAX_PARTICIPANTS; count++) {
+		for (int count = 1; count <= MAX_PARTICIPANTS; count+=100) {
 			User host = users.get(0);
 			RoomCreateRequest createReq = RoomCreateRequest.builder()
 				.name("Scale Test Room " + count)
