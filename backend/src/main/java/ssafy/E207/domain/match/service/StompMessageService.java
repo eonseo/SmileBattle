@@ -258,6 +258,7 @@ public class StompMessageService {
 				UUID winnerId = getWinnerId(p1, p2);
 				if (winnerId == null) {
 					// 무승부인 경우 전적 처리
+					userBattleService.recordDraw(room, p1.getUser().getId());
 					sendSystemMessageToRoom(roomId,
 						StompMessageType.RESPONSE_BATTLE_END,
 						"경기 종료! 무승부입니다.",
@@ -384,6 +385,7 @@ public class StompMessageService {
 				);
 				// 3라운드가 끝났는데 무승부인 경우
 			} else {
+				userBattleService.recordDraw(room, p1.getUser().getId());
 				sendSystemMessageToRoom(roomId,
 					StompMessageType.RESPONSE_BATTLE_END,
 					"경기 종료! 무승부입니다.",
