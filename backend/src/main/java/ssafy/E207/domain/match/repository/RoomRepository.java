@@ -22,6 +22,14 @@ public interface RoomRepository extends JpaRepository<Room, Long> {
 	Optional<Room> findByRoomCode(String roomCode);
 	boolean existsByRoomCode(String roomCode);
 
+	@org.springframework.data.jpa.repository.Modifying
+	@org.springframework.data.jpa.repository.Query("UPDATE Room r SET r.hostId = NULL WHERE r.hostId = :userId")
+	void nullifyHostId(@org.springframework.data.repository.query.Param("userId") java.util.UUID userId);
+
+	@org.springframework.data.jpa.repository.Modifying
+	@org.springframework.data.jpa.repository.Query("UPDATE Room r SET r.currentAttackerId = NULL WHERE r.currentAttackerId = :userId")
+	void nullifyCurrentAttackerId(@org.springframework.data.repository.query.Param("userId") java.util.UUID userId);
+
 	@Lock(LockModeType.PESSIMISTIC_READ)
 	@Query("select r from Room r where r.id = :id")
 	Optional<Room> findByIdWithLock(@Param("id") Long id);
