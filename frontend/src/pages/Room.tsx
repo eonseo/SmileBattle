@@ -1,3 +1,6 @@
+import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { api } from '../lib/axios'
 import { mediaDeviceStore } from '../stores/mediaDeviceStore'
 import { userStore } from '../stores/userStore'
 import { useModalRouter } from '../hooks/useModalRouter'
@@ -10,6 +13,7 @@ function Room() {
 
     const {
         accessToken,
+        nickname,
         totalWins,
         totalGames,
         totalDraws,
@@ -33,6 +37,50 @@ function Room() {
     })
 
     const { openModal } = useModalRouter()
+    const navigate = useNavigate()
+    const [isCreating, setIsCreating] = useState(false)
+
+    const handleCreateRoom = async () => {
+        if (isCreating) return
+        setIsCreating(true)
+        try {
+            const roomName = nickname ? `${nickname}의 방` : '친구 초대 방'
+            const createRes = await api.post('/room/create', {
+                name: roomName,
+                password: '',
+                isElectronNeeded: false,
+            })
+            const created = createRes.data.data as { id: number; name: string; token: string }
+
+            const joinRes = await api.post('/room/join', {
+                id: created.id,
+                password: '',
+            })
+            const joined = joinRes.data.data as {
+                id: number
+                name: string
+                token: string
+                participants: { userId: string; nickname: string; ready: boolean; host: boolean }[]
+            }
+
+            const codeRes = await api.get(`/room/${created.id}/code`)
+            const roomCode = codeRes.data.data.roomCode as string
+
+            navigate(`/room/matching/${joined.id}`, {
+                state: {
+                    token: joined.token,
+                    roomName: joined.name || created.name,
+                    participants: joined.participants,
+                    roomCode,
+                },
+            })
+        } catch (error) {
+            console.error('방 생성 실패:', error)
+            alert('방을 만들 수 없습니다.')
+        } finally {
+            setIsCreating(false)
+        }
+    }
 
     return (
         <div className="w-full min-h-[520px] h-full flex flex-col justify-between">
@@ -123,10 +171,11 @@ function Room() {
                                     ? 'bg-white text-black hover:bg-gray-100'
                                     : 'bg-gray-700 text-gray-400 cursor-not-allowed opacity-70'
                                 }`}
+                            onClick={handleCreateRoom}
                         >
                             {currentCameraId && currentMicId ? (
                                 <span className="flex items-center justify-center gap-2">
-                                    ▶ 랜덤배틀 시작하기
+                                    {isCreating ? '방 만드는 중...' : '방만들기'}
                                 </span>
                             ) : (
                                 `${!currentCameraId && !currentMicId ? '카메라, 마이크 테스트가 필요합니다' :
