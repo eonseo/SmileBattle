@@ -3,7 +3,9 @@ package ssafy.E207;
 import static org.junit.Assert.*;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 
@@ -13,6 +15,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.ActiveProfiles;
 
@@ -82,10 +85,10 @@ class E207ApplicationTests {
 				RoomJoinRequest roomJoinRequest = RoomJoinRequest.builder()
 					.id(roomId)
 					.build();
-				roomService.joinRoom(userId, roomJoinRequest);
-				System.out.println("thread ");
+				roomService.joinRoom(userId, roomJoinRequest, new MockHttpServletRequest());
+				//System.out.println("thread ");
 			} catch (Exception e) {
-				e.printStackTrace();
+				//e.printStackTrace();
 			} finally {
 				if (this.latch == null) {
 					return;
@@ -106,9 +109,10 @@ class E207ApplicationTests {
 		RoomCreateRequest roomCreateRequest = RoomCreateRequest.builder()
 			.name("test room")
 			.build();
-		RoomCreateResponse response = roomService.createRoom(host.getId(), roomCreateRequest);
+		RoomCreateResponse response = roomService.createRoom(host.getId(), roomCreateRequest,
+			new MockHttpServletRequest());
 		Room createdRoom = roomRepository.findById(response.getId()).orElseThrow();
-		System.out.println("max participant: "+createdRoom.getMaxParticipants());
+		System.out.println("max participant: " + createdRoom.getMaxParticipants());
 
 		// 방 들어가기
 		CountDownLatch latch = new CountDownLatch(9);
@@ -125,42 +129,40 @@ class E207ApplicationTests {
 	}
 
 	@Test
-	public void 락_유지_시간_확인_테스트() throws InterruptedException, OpenViduJavaClientException, OpenViduHttpException {
-		// 임시 방장
-		User host = users.get(0);
-		RoomCreateRequest roomCreateRequest = RoomCreateRequest.builder()
-			.name("test room")
-			.build();
-		RoomCreateResponse response = roomService.createRoom(host.getId(), roomCreateRequest);
-		Room createdRoom = roomRepository.findById(response.getId()).orElseThrow();
-		System.out.println("max participant: "+createdRoom.getMaxParticipants());
+	public void 인원수별_입장소요시간_조사() throws InterruptedException, OpenViduJavaClientException, OpenViduHttpException {
+		int MAX_PARTICIPANTS = 199;
+		Map<Integer, Long> performanceMap = new LinkedHashMap<>();
 
-		RoomJoinRequest roomJoinRequest = RoomJoinRequest.builder()
-			.id(createdRoom.getId())
-			.build();
-		// 스레드 A: 먼저 들어가서 10초간 락을 쥐고 대기함
-		new Thread(() -> {
-			try {
-				roomService.joinRoom(users.get(1).getId(), roomJoinRequest);
-			} catch (OpenViduJavaClientException e) {
-				throw new RuntimeException(e);
-			} catch (OpenViduHttpException e) {
-				throw new RuntimeException(e);
+		System.out.println("인원수별 입장 시간(1~"+MAX_PARTICIPANTS+"명)");
+		System.out.println("Count\tTotal Time(ms)\tAvg per Person(ms)");
+
+		for (int count = 1; count <= MAX_PARTICIPANTS; count++) {
+			User host = users.get(0);
+			RoomCreateRequest createReq = RoomCreateRequest.builder()
+				.name("Scale Test Room " + count)
+				.build();
+			RoomCreateResponse roomResp = roomService.createRoom(host.getId(), createReq, new MockHttpServletRequest());
+			Long roomId = roomResp.getId();
+
+			CountDownLatch latch = new CountDownLatch(count);
+			long startTime = System.currentTimeMillis();
+
+			for (int i = 1; i <= count; i++) {
+				User participant = users.get(i % users.size());
+				new Thread(new joinRoomWorker(latch, participant.getId(), roomId)).start();
 			}
-		}).start();
 
-		// 1초 뒤 스레드 B가 입장을 시도함
-		Thread.sleep(1000);
+			latch.await();
+			long endTime = System.currentTimeMillis();
+			long totalTime = endTime - startTime;
 
-		long startTime = System.currentTimeMillis();
-		System.out.println("스레드 B: 입장 시도...");
+			performanceMap.put(count, totalTime);
+			//System.out.printf("%d\t%d\t\t%.2f\n", count, totalTime, (double) totalTime / count);
+		}
 
-		roomService.joinRoom(users.get(2).getId(), roomJoinRequest); // 여기서 스레드 A가 끝날 때까지 블로킹 됨
-
-		long endTime = System.currentTimeMillis();
-		System.out.println("스레드 B: 입장 완료! 소요 시간: " + (endTime - startTime) + "ms");
-
-		// 소요 시간이 9000ms(9초) 이상이라면, 락은 save 시점이 아니라
-		// 메서드가 완전히 끝날 때까지 유지된 것입니다.
+		performanceMap.forEach((count, totalTime) -> {
+			double avgTime = (double) totalTime / count;
+			System.out.printf("%d\t\t%d\t\t%.2f\n", count, totalTime, avgTime);
+		});
 	}
 }

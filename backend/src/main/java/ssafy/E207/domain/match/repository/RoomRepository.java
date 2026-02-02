@@ -34,4 +34,8 @@ public interface RoomRepository extends JpaRepository<Room, Long> {
 	@Query("select r from Room r where r.id = :id")
 	Optional<Room> findByIdWithLock(@Param("id") Long id);
 
+	@Lock(LockModeType.PESSIMISTIC_READ)
+	@Query("select r from Room r where r.roomCode = :roomCode")
+	Optional<Room> findByRoomCodeWithLock(String roomCode);
+
 }

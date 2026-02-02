@@ -483,7 +483,7 @@ public class RoomService {
 		OpenViduHttpException {
 		User user = userRepository.findById(userId)
 			.orElseThrow(() -> new NotFoundUserException("사용자를 찾을 수 없습니다."));
-		Room room = roomRepository.findByRoomCode(roomJoinByCodeRequest.roomCode())
+		Room room = roomRepository.findByRoomCodeWithLock(roomJoinByCodeRequest.roomCode())
 			.orElseThrow(() -> new NotFoundRoomException("존재하지 않는 방입니다."));
 		List<RoomParticipant> participants = roomParticipantRepository.findAllByRoomId(room.getId());
 
