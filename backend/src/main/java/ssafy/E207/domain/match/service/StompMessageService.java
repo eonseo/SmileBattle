@@ -295,17 +295,25 @@ public class StompMessageService {
 				room.resetTurnCount();
 				room.incrementRoundCount();
 
-				Collections.shuffle(participants);
-				User firstAttacker = participants.getFirst().getUser();
-				room.updateAttacker(firstAttacker);
+				int currentIndex = -1;
+				for (int i = 0; i < participants.size(); i++) {
+					if (participants.get(i).getUser().equals(currentAttacker)) {
+						currentIndex = i;
+						break;
+					}
+				}
+				int nextIndex = (currentIndex + 1) % participants.size();
+				User nextAttacker = participants.get(nextIndex).getUser();
+
+				room.updateAttacker(nextAttacker);
 				room.updateTurnStartedAt(LocalDateTime.now());
 				roomRepository.save(room);
 				sendSystemMessageToRoom(roomId,
 					StompMessageType.RESPONSE_ROUND_END,
-					"무승부입니다. 새로운 공격자는 " + firstAttacker.getNickname() + "님입니다!",
+					"무승부입니다. 새로운 공격자는 " + nextAttacker.getNickname() + "님입니다!",
 					Map.of(
 						"reason", StompMessageType.REQUEST_TURN_SWAP,
-						"attackerId", firstAttacker.getId(),
+						"attackerId", nextAttacker.getId(),
 						"currentTurn", room.getTurnCount(),
 						"currentRound", room.getRoundCount(),
 						"currentScores",
@@ -410,19 +418,26 @@ public class StompMessageService {
 		} else {
 			room.incrementRoundCount();
 			room.resetTurnCount();
+			int currentIndex = -1;
+			for (int i = 0; i < participants.size(); i++) {
+				if (participants.get(i).getUser().equals(attacker)) {
+					currentIndex = i;
+					break;
+				}
+			}
+			int nextIndex = (currentIndex + 1) % participants.size();
+			User nextAttacker = participants.get(nextIndex).getUser();
 
-			Collections.shuffle(participants);
-			User firstAttacker = participants.getFirst().getUser();
-			room.updateAttacker(firstAttacker);
+			room.updateAttacker(nextAttacker);
 			room.updateTurnStartedAt(LocalDateTime.now());
 			roomRepository.save(room);
 
 			sendSystemMessageToRoom(roomId,
 				StompMessageType.RESPONSE_ROUND_END,
-				"수비자가 웃었습니다. 라운드가 새로 시작됩니다. 새로운 공격자는 " + firstAttacker.getNickname() + "님입니다!",
+				"수비자가 웃었습니다. 라운드가 새로 시작됩니다. 새로운 공격자는 " + nextAttacker.getNickname() + "님입니다!",
 				Map.of(
 					"reason", StompMessageType.REQUEST_LAUGHED,
-					"attackerId", firstAttacker.getId(),
+					"attackerId", nextAttacker.getId(),
 					"currentTurn", room.getTurnCount(),
 					"currentRound", room.getRoundCount(),
 					"currentScores", Map.of(participants.get(0).getUser().getId(), participants.get(0).getWinCount(),
