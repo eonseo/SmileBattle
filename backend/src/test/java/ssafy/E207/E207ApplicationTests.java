@@ -3,11 +3,14 @@ package ssafy.E207;
 import static org.junit.Assert.*;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -30,6 +33,8 @@ import ssafy.E207.domain.match.entity.Room;
 import ssafy.E207.domain.match.entity.RoomParticipant;
 import ssafy.E207.domain.match.repository.RoomParticipantRepository;
 import ssafy.E207.domain.match.repository.RoomRepository;
+import ssafy.E207.domain.match.service.MatchmakingService;
+import ssafy.E207.domain.match.service.MatchmakingWorker;
 import ssafy.E207.domain.match.service.RoomService;
 import ssafy.E207.domain.user.repository.UserRepository;
 import ssafy.E207.domain.user.service.UserService;
@@ -47,6 +52,10 @@ class E207ApplicationTests {
 	private RoomRepository roomRepository;
 	@Autowired
 	private RoomParticipantRepository roomParticipantRepository;
+	@Autowired
+	private MatchmakingService matchmakingService;
+	@Autowired
+	private MatchmakingWorker matchmakingWorker;
 
 	@Autowired
 	private RoomService roomService;
@@ -56,7 +65,7 @@ class E207ApplicationTests {
 	@BeforeEach
 	public void createUsers() {
 		users = new ArrayList<>();
-		for (int i = 1; i <= 10; i++) {
+		for (int i = 1; i <= 300; i++) {
 			User savedUser = User.builder()
 				.oauthId("h" + i)
 				.oauthProvider(OAuthProvider.KAKAO)
@@ -165,4 +174,58 @@ class E207ApplicationTests {
 			System.out.printf("%d\t\t%d\t\t%.2f\n", count, totalTime, avgTime);
 		});
 	}
+
+	@Test
+	public void 삼백명_동시_매칭_응답시간_테스트() throws InterruptedException, OpenViduJavaClientException, OpenViduHttpException {
+		int USER_COUNT = 300;
+		ExecutorService executorService = Executors.newFixedThreadPool(USER_COUNT);
+		CountDownLatch readyLatch = new CountDownLatch(1); // 동시 출발 신호
+		CountDownLatch finishLatch = new CountDownLatch(USER_COUNT); // 전체 종료 대기
+
+		// 결과 저장용 (Thread-safe)
+		List<Long> responseTimes = Collections.synchronizedList(new ArrayList<>());
+
+		for (int i = 0; i < USER_COUNT; i++) {
+			UUID userId = users.get(i).getId(); // 미리 생성된 유저들
+			executorService.submit(() -> {
+				try {
+					readyLatch.await(); // 모든 스레드가 준비될 때까지 대기
+
+					long start = System.currentTimeMillis();
+
+					// 실제 컨트롤러 호출 (MockMvc 또는 Service 직접 호출)
+					// 현재 Service 로직에 synchronized가 있으므로 이 부분에서 병목이 발생함
+					matchmakingService.addToQueue(userId);
+
+					long end = System.currentTimeMillis();
+					responseTimes.add(end - start);
+
+				} catch (Exception e) {
+					System.err.println("Error: " + e.getMessage());
+				} finally {
+					finishLatch.countDown();
+				}
+			});
+		}
+
+		long testStart = System.currentTimeMillis();
+		readyLatch.countDown(); // 출발!
+		finishLatch.await(); // 300명 완료 대기
+
+		matchmakingWorker.run(); // worker 작동
+
+		long testEnd = System.currentTimeMillis();
+
+		// 결과 분석
+		double avgTime = responseTimes.stream().mapToLong(Long::longValue).average().orElse(0);
+		long maxTime = responseTimes.stream().mapToLong(Long::longValue).max().orElse(0);
+
+		System.out.println("\n--- [300명 매칭 응답 결과] ---");
+		System.out.println("전체 실행 시간: " + (testEnd - testStart) + "ms");
+		System.out.println("평균 응답 시간: " + avgTime + "ms");
+		System.out.println("최대 응답 시간: " + maxTime + "ms");
+
+		executorService.shutdown();
+	}
+
 }
