@@ -4,6 +4,7 @@ import { OpenVidu, Session, Publisher, Subscriber } from 'openvidu-browser';
 import { userStore } from '../stores/userStore';
 import { mediaDeviceStore } from '../stores/mediaDeviceStore';
 import { useWebSocket } from '../context/WebsocketContext';
+import { SmileDetector, type DetectionResult } from '../services/smileDetector';
 
 interface Participant {
   userId: string;
@@ -59,10 +60,87 @@ const BattleGame = () => {
   const sessionRef = useRef<Session | null>(null);
   const turnSwapSentRef = useRef<boolean>(false);
 
+  // AI Smile Detector
+  const detectorRef = useRef<SmileDetector | null>(null);
+  const [aiResults, setAiResults] = useState<DetectionResult[]>([]);
+  const [isAiReady, setIsAiReady] = useState(false);
+
   const isMyTurn = attackerId === myUserId;
 
   // Derived participant info
   const opponentInfo = participants?.find(p => p.userId !== myUserId);
+
+  // --- AI Smile Detector Setup ---
+  useEffect(() => {
+    const setupDetector = async () => {
+      console.log('[AI] Smile Detector 초기화 시작');
+      detectorRef.current = new SmileDetector();
+      try {
+        await detectorRef.current.initialize();
+        setIsAiReady(true);
+        console.log('[AI] Smile Detector 초기화 성공');
+      } catch (error) {
+        console.error('[AI] Smile Detector 초기화 실패:', error);
+      }
+    };
+    setupDetector();
+
+    return () => {
+      detectorRef.current?.stop();
+      console.log('[AI] Smile Detector 정리');
+    };
+  }, []);
+
+    // --- Smile Detection Logic ---
+    useEffect(() => {
+      // AI가 준비되지 않았거나, 내 턴이거나, 비디오가 없으면 탐지 중지
+      if (!isAiReady || isMyTurn || !localVideoRef.current) {
+        detectorRef.current?.stop();
+        return;
+      }
+  
+      // 방어 턴일 때 탐지 시작
+      const videoEl = localVideoRef.current;
+      console.log('[AI] 방어 턴, 웃음 감지 시작');
+      detectorRef.current?.start(videoEl, (results) => {
+        setAiResults(results);
+  
+        // 웃음이 감지되고 아직 요청을 보내지 않은 경우에만 REQUEST_LAUGHED 전송
+        const smilingResult = results.find(r => r.isSmiling);
+        if (smilingResult && !turnSwapSentRef.current) {
+          console.log('[AI] 웃음 감지! REQUEST_LAUGHED 전송 (확률:', Math.round(smilingResult.smileProb * 100), '%)');
+          turnSwapSentRef.current = true;
+          
+          // WebSocket 상태 확인 후 전송 (수비자: REQUEST_LAUGHED)
+          if (stompClient?.current?.connected && roomId) {
+            stompClient.current.send(
+              `/publish/${roomId}`,
+              JSON.stringify({ type: 'REQUEST_LAUGHED', message: null, data: null }),
+            );
+            console.log('[Battle] REQUEST_LAUGHED 전송 완료');
+          } else {
+            console.warn('[Battle] WebSocket 연결 실패, 재전송 대기');
+            // 재시도: 200ms 후 다시 시도
+            setTimeout(() => {
+              if (stompClient?.current?.connected && roomId) {
+                stompClient.current.send(
+                  `/publish/${roomId}`,
+                  JSON.stringify({ type: 'REQUEST_LAUGHED', message: null, data: null }),
+                );
+                console.log('[Battle] REQUEST_LAUGHED 재전송 완료');
+              }
+            }, 200);
+          }
+        }
+      });
+  
+      return () => {
+        console.log('[AI] 턴 변경, 웃음 감지 중지');
+        detectorRef.current?.stop();
+      };
+      // stompClient와 roomId 추가
+    }, [isMyTurn, isAiReady, stompClient, roomId]);
+
 
   // --- OpenVidu Setup ---
   useEffect(() => {
@@ -359,6 +437,10 @@ const BattleGame = () => {
 
   const getMyVideoBorderStyle = () => {
     if (showCountdown) return '';
+    // 방어 턴일 때 웃고 있으면 녹색 테두리
+    if (!isMyTurn && aiResults.some(r => r.isSmiling)) {
+      return 'shadow-[0_0_0_4px_#34D399]';
+    }
     return isMyTurn
       ? 'shadow-[0_0_0_4px_#ff4444]'
       : 'shadow-[0_0_0_4px_#44ff44]';
@@ -380,6 +462,7 @@ const BattleGame = () => {
 
   const myScore = myUserId ? (scores[myUserId] ?? 0) : 0;
   const opponentScore = opponentInfo ? (scores[opponentInfo.userId] ?? 0) : 0;
+  const smileProb = aiResults[0]?.smileProb ?? 0;
 
   return (
     <div className="bg-black text-white min-h-screen font-sans">
@@ -397,6 +480,12 @@ const BattleGame = () => {
           <div className="absolute bottom-5 left-5 bg-black/60 px-3 py-1 rounded text-white text-sm">
             나 · {myScore}점
           </div>
+          {/* Smile detection debug info */}
+          {!isMyTurn && isAiReady && (
+            <div className="absolute bottom-12 left-5 bg-black/60 px-3 py-1 rounded text-white text-sm">
+              웃음 확률: {Math.round(smileProb * 100)}%
+            </div>
+          )}
           <div className="absolute top-5 right-5 flex gap-1">
             <div className="w-1 h-2 bg-white rounded-sm"></div>
             <div className="w-1 h-3 bg-white rounded-sm"></div>
