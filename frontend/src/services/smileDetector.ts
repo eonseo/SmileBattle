@@ -12,6 +12,9 @@ export interface DetectionResult {
   isSmiling: boolean;
   smileProb: number;
   emotion: string;
+  box: { x1: number; y1: number; x2: number; y2: number };
+  id: number;
+  status: string;
 }
 
 interface FaceTracker {
@@ -129,10 +132,19 @@ export class SmileDetector {
         }
 
         // Create result
+        const bb = detection.boundingBox!;
         results.push({
           isSmiling: tracker.isConfirmedSmile,
           smileProb: tracker.emaSmile,
           emotion: 'Detecting...',
+          box: {
+            x1: bb.originX,
+            y1: bb.originY,
+            x2: bb.originX + bb.width,
+            y2: bb.originY + bb.height,
+          },
+          id: tracker.id,
+          status: tracker.isConfirmedSmile ? 'SMILE' : '',
         });
       }
 
