@@ -4,13 +4,20 @@ import { FaUserCircle, FaSignal } from 'react-icons/fa';
 import { userStore } from '../stores/userStore';
 import { useWebSocket } from '../context/WebsocketContext';
 
+interface ParticipantStats {
+  totalGames: number;
+  totalWins: number;
+  totalLosses: number;
+  totalDraws: number;
+  currentWinStreak: number;
+}
+
 interface Participant {
   userId: string;
   nickname: string;
   ready: boolean;
   host: boolean;
-  totalWins?: number;
-  totalLosses?: number;
+  stats?: ParticipantStats;
   profileImageUrl?: string | null;
 }
 
@@ -130,8 +137,8 @@ const MatchingScreen: React.FC = () => {
   const opponent = participants?.find(p => p.userId !== myId);
   const opponentData: PlayerData = {
     nickname: opponent?.nickname || '상대방',
-    wins: opponent?.totalWins ?? 0,
-    losses: opponent?.totalLosses ?? 0,
+    wins: opponent?.stats?.totalWins ?? 0,
+    losses: opponent?.stats?.totalLosses ?? 0,
     profileImageUrl: opponent?.profileImageUrl ?? null,
   };
 
