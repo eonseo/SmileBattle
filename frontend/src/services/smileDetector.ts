@@ -19,8 +19,6 @@ export interface DetectionResult {
   isSmiling: boolean;
   smileProb: number;
   emotion: string;
-  box: { x1: number; y1: number; x2: number; y2: number };
-  id: number;
   status: string;
 }
 
@@ -143,22 +141,15 @@ export class SmileDetector {
         results.push({
           id: tracker.id,
           box: {
-            x1: bbox?.originX || 0,
-            y1: bbox?.originY || 0,
-            x2: (bbox?.originX || 0) + (bbox?.width || 0),
-            y2: (bbox?.originY || 0) + (bbox?.height || 0),
-          },
-          isSmiling: tracker.isConfirmedSmile,
-          smileProb: tracker.emaSmile,
-          emotion: 'Detecting...',
-          box: {
             x1: bb.originX,
             y1: bb.originY,
             x2: bb.originX + bb.width,
             y2: bb.originY + bb.height,
           },
-          id: tracker.id,
-          status: tracker.isConfirmedSmile ? 'SMILE' : '',
+          isSmiling: tracker.isConfirmedSmile,
+          smileProb: tracker.emaSmile,
+          emotion: 'Detecting...',
+          status: tracker.isConfirmedSmile ? 'SMILE' : 'NEUTRAL',
         });
       }
 
