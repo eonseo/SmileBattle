@@ -9,9 +9,17 @@ const SMILE_THRESHOLD = 0.7;
 const SMILE_CONFIRM_DURATION = 0.2; // seconds
 
 export interface DetectionResult {
+  id: number;
+  box: {
+    x1: number;
+    y1: number;
+    x2: number;
+    y2: number;
+  };
   isSmiling: boolean;
   smileProb: number;
   emotion: string;
+  status: string;
 }
 
 interface FaceTracker {
@@ -136,10 +144,19 @@ export class SmileDetector {
         }
 
         // Create result
+        const bb = detection.boundingBox!;
         results.push({
+          id: tracker.id,
+          box: {
+            x1: bb.originX,
+            y1: bb.originY,
+            x2: bb.originX + bb.width,
+            y2: bb.originY + bb.height,
+          },
           isSmiling: tracker.isConfirmedSmile,
           smileProb: tracker.emaSmile,
           emotion: 'Detecting...',
+          status: tracker.isConfirmedSmile ? 'SMILE' : 'NEUTRAL',
         });
       }
 
@@ -199,7 +216,7 @@ export class SmileDetector {
       if (tracker) idsToKeep.add(tracker.id);
     }
 
-    for (const [id, tracker] of this.faceTrackers) {
+    for (const [id] of this.faceTrackers) {
       if (!idsToKeep.has(id)) {
         this.faceTrackers.delete(id);
       }
