@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { useLocation, useNavigate, useParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams, useBlocker } from 'react-router-dom';
 import { FaUserCircle, FaSignal } from 'react-icons/fa';
 import { userStore } from '../stores/userStore';
 import { useWebSocket } from '../context/WebsocketContext';
@@ -123,7 +123,29 @@ const MatchingScreen: React.FC = () => {
   const { id: myId, nickname, totalWins, totalLosses, profileImage } = userStore();
 
   // WebSocket
-  const { stompClient, isConnected } = useWebSocket();
+  const { stompClient, isConnected, connect, disconnect } = useWebSocket();
+
+  // 상대방 퇴장 모달
+  const [showOpponentLeftModal, setShowOpponentLeftModal] = useState(false);
+
+  // Nav 클릭 시 방 퇴장 처리: WebSocket 연결 해제 → 백엔드 handleUserExit 트리거
+  // 방이 이미 파괴된 경우(showOpponentLeftModal)는 disconnect 없이 통과
+  const blocker = useBlocker(({ nextLocation }) => {
+    if (showOpponentLeftModal) return false;
+    if (nextLocation.pathname.startsWith('/countdown/')) return false;
+    if (nextLocation.pathname.startsWith('/battle/')) return false;
+    if (nextLocation.pathname === '/battle-result') return false;
+    if (nextLocation.pathname === '/match-load') return false;
+    return true;
+  });
+
+  useEffect(() => {
+    if (blocker.state === 'blocked') {
+      disconnect();
+      setTimeout(() => connect(), 500);
+      blocker.proceed();
+    }
+  }, [blocker, disconnect, connect]);
 
   // 내 데이터 (userStore에서)
   const myData: PlayerData = {
@@ -185,8 +207,8 @@ const MatchingScreen: React.FC = () => {
         break;
       }
       case 'RESPONSE_ROOM_DESTROYED': {
-        alert(payload.message);
-        navigate('/');
+        // 상대방 퇴장 모달 표시 (WebSocket 유지)
+        setShowOpponentLeftModal(true);
         break;
       }
       default:
@@ -277,6 +299,33 @@ const MatchingScreen: React.FC = () => {
           <h1 className="text-[#00ff88] text-7xl animate-pulse">
             게임 시작!
           </h1>
+        </div>
+      )}
+
+      {/* 상대방 퇴장 모달 */}
+      {showOpponentLeftModal && (
+        <div className="fixed inset-0 bg-black/80 flex items-center justify-center z-[1000]">
+          <div className="bg-[#1a1a1a] p-10 rounded-3xl text-center max-w-md">
+            <div className="text-2xl font-bold mb-4">상대방이 나갔습니다</div>
+            <div className="text-gray-400 mb-8 leading-relaxed">
+              상대방이 매칭을 떠났습니다.<br />
+              새로운 상대를 찾아볼까요?
+            </div>
+            <div className="flex gap-4 justify-center">
+              <button
+                onClick={() => navigate('/')}
+                className="px-8 py-3 bg-[#333] hover:bg-[#444] text-white rounded-lg font-bold transition-colors"
+              >
+                로비로
+              </button>
+              <button
+                onClick={() => navigate('/match-load')}
+                className="px-8 py-3 bg-[#00ff88] hover:bg-[#00dd77] text-black rounded-lg font-bold transition-colors"
+              >
+                재매칭
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </>
