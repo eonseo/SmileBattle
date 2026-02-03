@@ -143,6 +143,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
 		// 정적 리소스 및 테스트 페이지는 인증/토큰 파싱 대상이 아님
 		return path.equals("/")
+				|| path.equals("/auth/refresh") // Refresh 요청은 만료된 Access Token을 포함할 수 있으므로 필터 제외
 				|| path.equals("/auth-test.html")
 				|| path.equals("/favicon.ico")
 				|| path.startsWith("/css/")

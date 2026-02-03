@@ -1,44 +1,60 @@
-import React, { useState, useEffect } from 'react';
-import { FaUserCircle, FaSignal, FaUserPlus, FaTimes, FaCopy, FaCheck } from 'react-icons/fa';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
+import { FaCheck, FaCopy, FaCrown, FaSignal, FaTimes, FaUserCircle, FaUserPlus } from 'react-icons/fa';
+import { useWebSocket } from '../context/WebsocketContext';
+import { userStore } from '../stores/userStore';
+import { mediaDeviceStore } from '../stores/mediaDeviceStore';
+import VideoPreview from '../components/VideoPreview';
+
+interface Participant {
+  userId: string;
+  nickname: string;
+  ready: boolean;
+  host: boolean;
+  totalWins?: number;
+  totalLosses?: number;
+  profileImageUrl?: string | null;
+}
+
+interface LocationState {
+  token: string;
+  roomName: string;
+  participants: Participant[];
+  roomCode?: string;
+}
 
 interface PlayerData {
   nickname: string;
   wins: number;
   losses: number;
+  profileImageUrl?: string | null;
 }
 
-interface PlayerScreenProps {
-  nickname?: string;
-  wins?: number;
-  losses?: number;
+interface PlayerScreenProps extends PlayerData {
   isHost?: boolean;
   isReady: boolean;
   isEmpty?: boolean;
+  content?: React.ReactNode;
 }
 
-/**
- * 개별 플레이어 카드 컴포넌트
- */
-const PlayerScreen: React.FC<PlayerScreenProps> = ({ 
-  nickname, 
-  wins, 
-  losses, 
-  isHost = false, 
-  isReady, 
-  isEmpty = false 
+const PlayerScreen: React.FC<PlayerScreenProps> = ({
+  nickname,
+  wins,
+  losses,
+  profileImageUrl,
+  isHost = false,
+  isReady,
+  isEmpty = false,
+  content,
 }) => {
-  const borderStyle = isEmpty 
-    ? 'border-white/10' 
-    : isReady 
-      ? 'border-[#00ff88]' 
-      : 'border-red-600';
+  const borderStyle = isEmpty ? 'border-white/10' : 'border-[#00ff88]';
 
   return (
-    <div className={`flex-1 rounded-2xl p-8 min-h-[450px] flex flex-col relative border-[3px] ${borderStyle} transition-all duration-300 bg-black`}>
+    <div className={`flex-1 rounded-2xl p-6 md:p-8 min-h-[320px] md:min-h-[450px] flex flex-col relative border-[3px] ${borderStyle} transition-all duration-300 bg-black`}>
       <div className="flex justify-end mb-5">
         <FaSignal className="text-white text-2xl" />
       </div>
-      
+
       <div className="flex-1 flex flex-col items-center justify-center relative">
         {isEmpty ? (
           <div className="flex flex-col items-center gap-4">
@@ -49,16 +65,31 @@ const PlayerScreen: React.FC<PlayerScreenProps> = ({
           </div>
         ) : (
           <>
-            <div className={`rounded-full p-8 mb-6 transition-colors duration-300 relative ${isReady ? 'bg-neutral-700' : 'bg-white'}`}>
-              <FaUserCircle className={`text-[120px] ${isReady ? 'text-neutral-500' : 'text-black'}`} />
-              {isHost && (
-                <div className="absolute -top-6 left-1/2 transform -translate-x-1/2 text-4xl">👑</div>
-              )}
-            </div>
+            {content ? (
+              <div className="w-full mb-6">
+                {content}
+              </div>
+            ) : (
+              <div className={`rounded-full p-5 md:p-6 mb-6 transition-colors duration-300 relative ${isReady ? 'bg-neutral-700' : 'bg-white'}`}>
+                {profileImageUrl ? (
+                  <img
+                    src={profileImageUrl}
+                    alt="profile"
+                    className="w-[100px] h-[100px] md:w-[120px] md:h-[120px] rounded-full object-cover"
+                  />
+                ) : (
+                  <FaUserCircle className={`text-[100px] md:text-[120px] ${isReady ? 'text-neutral-500' : 'text-black'}`} />
+                )}
+                {isHost && (
+                  <div className="absolute -top-6 left-1/2 -translate-x-1/2 text-3xl md:text-4xl text-[#00ff88]">
+                    <FaCrown />
+                  </div>
+                )}
+              </div>
+            )}
 
-            <h2 className="text-2xl font-medium text-white mb-8 tracking-wide">{nickname}</h2>
-            
-            {/* READY 오버레이 */}
+            <h2 className="text-xl md:text-2xl font-medium text-white mb-6 md:mb-8 tracking-wide">{nickname}</h2>
+
             {isReady && (
               <div className="absolute inset-0 flex items-center justify-center rounded-2xl">
                 <div className="border-[3px] border-[#00ff88] text-[#00ff88] text-3xl font-bold py-3 px-10 rounded-lg bg-black/80 tracking-[4px] shadow-[0_0_15px_rgba(0,255,136,0.5)]">
@@ -67,11 +98,11 @@ const PlayerScreen: React.FC<PlayerScreenProps> = ({
               </div>
             )}
 
-            <div className="flex gap-4 mt-auto">
-              <div className={`py-2 px-6 rounded-full font-medium transition-colors ${isReady ? 'bg-blue-700/60 text-white/80' : 'bg-blue-600 text-white'}`}>
+            <div className="flex gap-3 md:gap-4 mt-auto">
+              <div className={`py-2 px-4 md:px-6 rounded-full font-medium transition-colors ${isReady ? 'bg-blue-700/60 text-white/80' : 'bg-blue-600 text-white'}`}>
                 Win : {wins}
               </div>
-              <div className={`py-2 px-6 rounded-full font-medium transition-colors ${isReady ? 'bg-red-800/60 text-white/80' : 'bg-red-600 text-white'}`}>
+              <div className={`py-2 px-4 md:px-6 rounded-full font-medium transition-colors ${isReady ? 'bg-red-800/60 text-white/80' : 'bg-red-600 text-white'}`}>
                 Lose : {losses}
               </div>
             </div>
@@ -82,21 +113,22 @@ const PlayerScreen: React.FC<PlayerScreenProps> = ({
   );
 };
 
-/**
- * 초대 모달 컴포넌트
- */
-const InviteModal: React.FC<{ isOpen: boolean; onClose: () => void; roomLink: string }> = ({ 
-  isOpen, 
-  onClose, 
-  roomLink 
+const InviteModal: React.FC<{ isOpen: boolean; onClose: () => void; roomLink: string }> = ({
+  isOpen,
+  onClose,
+  roomLink,
 }) => {
   const [copied, setCopied] = useState(false);
   if (!isOpen) return null;
 
-  const handleCopy = () => {
-    navigator.clipboard.writeText(roomLink);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+  const handleCopy = async () => {
+    try {
+      await navigator.clipboard.writeText(roomLink);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch (error) {
+      console.error('링크 복사 실패:', error);
+    }
   };
 
   return (
@@ -108,17 +140,14 @@ const InviteModal: React.FC<{ isOpen: boolean; onClose: () => void; roomLink: st
 
         <div className="text-center mb-8">
           <h2 className="text-2xl font-bold text-white mb-2">링크 공유하기</h2>
-          <p className="text-white/40 text-sm">함께 웃음 참기 대결을 펼칠 친구를 부르세요!</p>
+          <p className="text-white/40 text-sm">친구에게 초대 링크를 보내주세요.</p>
         </div>
 
-        <div className="bg-black rounded-xl p-4 mb-6 border border-white/10 group hover:border-[#00ff88]/50 transition-colors text-center">
-          <p className="text-[#00ff88] text-[10px] mb-2 font-bold uppercase tracking-widest">Room Link</p>
-          <p className="text-white text-sm break-all font-mono opacity-80">{roomLink}</p>
-        </div>
-
-        <button 
-          onClick={handleCopy} 
-          className={`w-full py-4 rounded-xl font-bold text-lg flex items-center justify-center gap-3 transition-all transform active:scale-95 ${copied ? 'bg-white text-black' : 'bg-[#00ff88] text-black hover:bg-[#00dd77]'}`}
+        <button
+          onClick={handleCopy}
+          className={`w-full py-4 rounded-xl font-bold text-lg flex items-center justify-center gap-3 transition-all transform active:scale-95 ${
+            copied ? 'bg-white text-black' : 'bg-[#00ff88] text-black hover:bg-[#00dd77]'
+          }`}
         >
           {copied ? <FaCheck /> : <FaCopy />}
           {copied ? '복사 완료!' : '링크 복사하기'}
@@ -128,126 +157,343 @@ const InviteModal: React.FC<{ isOpen: boolean; onClose: () => void; roomLink: st
   );
 };
 
-/**
- * 메인 룸 매칭 화면
- */
 const RoomMatchingScreen: React.FC = () => {
-  const [roomId] = useState(() => Math.random().toString(36).substring(2, 10));
-  const roomLink = `${typeof window !== 'undefined' ? window.location.origin : ''}/room/${roomId}`;
-  
-  const [hostData] = useState<PlayerData>({ nickname: 'Gamer_Me (Host)', wins: 12, losses: 4 });
-  const [guestData, setGuestData] = useState<PlayerData | null>(null);
-  const [isHostReady, setIsHostReady] = useState(false);
-  const [isGuestReady, setIsGuestReady] = useState(false);
+  const location = useLocation();
+  const navigate = useNavigate();
+  const { roomId } = useParams<{ roomId: string }>();
+  const { participants: initialParticipants, token, roomName, roomCode } = (location.state as LocationState) || {};
+  const { id: myId, nickname, totalWins, totalLosses, profileImage, accessToken, fetchUserData } = userStore();
+  const { currentCameraId, currentMicId, cameraStream, micStream } = mediaDeviceStore();
+  const { stompClient, isConnected } = useWebSocket();
+
+  const [participants, setParticipants] = useState<Participant[]>(initialParticipants || []);
+  const [isMyReady, setIsMyReady] = useState(false);
+  const [isOpponentReady, setIsOpponentReady] = useState(false);
   const [isInviteModalOpen, setIsInviteModalOpen] = useState(false);
+  const [isGameStarting, setIsGameStarting] = useState(false);
+  const battleStartSentRef = useRef(false);
+  const myIdRef = useRef(myId);
 
-  // 양쪽 모두 준비 완료 감지
+  // myId가 변경되면 ref도 업데이트
   useEffect(() => {
-    if (guestData && isHostReady && isGuestReady) {
-      console.log("Both players ready! Starting game in 3 seconds...");
-      
-      const timer = setTimeout(() => {
-        console.log("Game starting!");
-        // navigate('/game');
-      }, 3000);
+    myIdRef.current = myId;
+  }, [myId]);
 
-      return () => clearTimeout(timer);
-    }
-  }, [isHostReady, isGuestReady, guestData]);
+  const isDeviceReady = Boolean(cameraStream && micStream);
+  const myParticipant = participants.find((p) => p.userId === myId);
+  const hostParticipant = participants.find((p) => p.host);
+  const opponent = participants.find((p) => p.userId !== myId);
+  const isHost = Boolean(myParticipant?.host);
 
-  // 게스트가 나갔을 때 모든 준비 상태 초기화
+  const roomLink = useMemo(() => {
+    if (!roomCode) return '';
+    return `${window.location.origin}/room/invite?code=${roomCode}`;
+  }, [roomCode]);
+
   useEffect(() => {
-    if (!guestData) {
-      setIsHostReady(false);
-      setIsGuestReady(false);
+    if (!roomId || !token) {
+      alert('방 정보가 없습니다.');
+      navigate('/room');
+      return;
     }
-  }, [guestData]);
+  }, [navigate, roomId, token]);
 
-  const handleHostReady = () => {
-    if (!guestData) return; // 게스트가 없으면 클릭 불가
-    setIsHostReady((prev) => !prev);
+  // 초대 링크로 들어온 경우 myId가 없을 수 있음 → fetchUserData 호출
+  useEffect(() => {
+    if (!myId && accessToken) {
+      fetchUserData();
+    }
+  }, [myId, accessToken, fetchUserData]);
+
+  // Ready 상태 초기화: 호스트는 항상 Ready, 게스트는 서버에서 받은 상태 사용
+  useEffect(() => {
+    if (!initialParticipants || !myId) return;
+
+    const me = initialParticipants.find((p) => p.userId === myId);
+    const other = initialParticipants.find((p) => p.userId !== myId);
+
+    // 호스트는 항상 Ready 상태
+    if (me?.host) {
+      setIsMyReady(true);
+    } else {
+      setIsMyReady(me?.ready ?? false);
+    }
+    setIsOpponentReady(other?.ready ?? false);
+  }, [initialParticipants, myId]);
+
+  const sendGameEvent = useCallback(
+    (type: string, extraMessage: string | null = null, data: unknown = null) => {
+      console.log('[MatchingRoom] sendGameEvent 호출 - type:', type, 'connected:', stompClient?.current?.connected, 'roomId:', roomId);
+      if (stompClient?.current?.connected && roomId) {
+        console.log('[MatchingRoom] 메시지 전송:', type, data);
+        stompClient.current.send(`/publish/${roomId}`, JSON.stringify({ type, message: extraMessage, data }));
+      } else {
+        console.warn('[MatchingRoom] 메시지 전송 실패 - 연결 안됨');
+      }
+    },
+    [roomId, stompClient]
+  );
+
+  const handleSocketMessage = useCallback(
+    (payload: { type: string; message: string; data: Record<string, unknown> | null }) => {
+      console.log('[MatchingRoom] 소켓 메시지:', payload.type, payload.data);
+      switch (payload.type) {
+        case 'RESPONSE_READY_CHANGE': {
+          if (payload.data) {
+            const { userId, isReady: ready } = payload.data as { userId: string; isReady: boolean };
+            console.log('[MatchingRoom] READY_CHANGE - userId:', userId, 'myIdRef:', myIdRef.current, 'isReady:', ready);
+            if (userId === myIdRef.current) {
+              setIsMyReady(ready);
+            } else {
+              setIsOpponentReady(ready);
+            }
+          }
+          break;
+        }
+        case 'RESPONSE_PARTICIPANT_JOINED': {
+          console.log('[MatchingRoom] PARTICIPANT_JOINED:', payload.data);
+          if (payload.data) {
+            const { userId, nickname: joinedNickname } = payload.data as { userId: string; nickname: string };
+            setParticipants((prev) => {
+              if (prev.some((p) => p.userId === userId)) return prev;
+              console.log('[MatchingRoom] 참가자 추가:', joinedNickname);
+              return [...prev, { userId, nickname: joinedNickname, ready: false, host: false }];
+            });
+          }
+          break;
+        }
+        case 'RESPONSE_PARTICIPANT_LEFT': {
+          if (payload.data) {
+            const { leftUserId } = payload.data as { leftUserId: string };
+            setParticipants((prev) => prev.filter((p) => p.userId !== leftUserId));
+            if (leftUserId !== myIdRef.current) {
+              setIsOpponentReady(false);
+            }
+          }
+          break;
+        }
+        case 'RESPONSE_HOST_CHANGED': {
+          if (payload.data) {
+            const { prevHostId, nextHostId } = payload.data as { prevHostId: string; nextHostId: string };
+            setParticipants((prev) =>
+              prev.map((p) => ({
+                ...p,
+                host: p.userId === nextHostId ? true : p.userId === prevHostId ? false : p.host,
+              }))
+            );
+          }
+          break;
+        }
+        case 'RESPONSE_BATTLE_START': {
+          navigate(`/countdown/${roomId}`, {
+            state: {
+              token,
+              roomName,
+              participants,
+              battleStartData: payload.data,
+            },
+          });
+          break;
+        }
+        case 'RESPONSE_ROOM_DESTROYED': {
+          alert(payload.message);
+          navigate('/');
+          break;
+        }
+        default:
+          break;
+      }
+    },
+    [navigate, participants, roomId, roomName, token]
+  );
+
+  useEffect(() => {
+    if (!isConnected || !stompClient?.current?.connected || !roomId) return;
+
+    console.log('[MatchingRoom] 소켓 구독 시작 - roomId:', roomId, 'myIdRef:', myIdRef.current);
+    const subscription = stompClient.current.subscribe(`/topic/${roomId}`, (msg) =>
+      handleSocketMessage(JSON.parse(msg.body))
+    );
+
+    const errorSubscription = stompClient.current.subscribe(`/user/queue/errors/${roomId}`, (message) => {
+      const errorData = JSON.parse(message.body);
+      console.error('소켓 에러:', errorData.message);
+    });
+
+    return () => {
+      if (stompClient.current?.connected) {
+        subscription.unsubscribe();
+        errorSubscription.unsubscribe();
+      }
+    };
+  }, [handleSocketMessage, isConnected, roomId, stompClient]);
+
+  // 게스트의 Ready 토글
+  const handleReady = () => {
+    if (!opponent || !isDeviceReady || isHost) return;
+    const next = !isMyReady;
+    setIsMyReady(next);
+    sendGameEvent('REQUEST_READY_CHANGE', null, { isReady: next });
   };
 
-  const handleGuestJoin = () => {
-    setGuestData({ nickname: 'Player_Guest', wins: 5, losses: 8 });
+  // 호스트의 게임 시작
+  const handleStartGame = () => {
+    if (!isHost || !isOpponentReady || !isDeviceReady || battleStartSentRef.current) return;
+    battleStartSentRef.current = true;
+    setIsGameStarting(true);
+    sendGameEvent('REQUEST_BATTLE_START');
   };
 
-  const handleGuestLeave = () => {
-    setGuestData(null);
-  };
+  // 상대방이 Ready를 취소하면 다시 시작할 수 있도록
+  useEffect(() => {
+    if (!isOpponentReady) {
+      battleStartSentRef.current = false;
+      setIsGameStarting(false);
+    }
+  }, [isOpponentReady]);
 
-  const handleGuestReadyTest = () => {
-    setIsGuestReady((prev) => !prev);
-  };
+  const isReadyDisabled = !opponent || !isDeviceReady;
+  const isStartDisabled = !opponent || !isDeviceReady || !isOpponentReady;
+
+  const orderedParticipants = hostParticipant
+    ? [hostParticipant, ...participants.filter((p) => p.userId !== hostParticipant.userId)]
+    : participants;
 
   return (
     <div className="min-h-screen bg-black text-white flex flex-col">
-      <main className="flex-1 flex flex-col items-center justify-center p-6 relative">
+      <main className="flex-1 flex flex-col items-center justify-start md:justify-center px-4 py-6 sm:px-6 relative">
         <div className="text-center mb-10">
           <h2 className="text-[#00ff88] font-bold tracking-[0.3em] uppercase text-sm mb-2">Matchmaking Room</h2>
-          <p className="text-white/40 font-medium">상대방이 준비되면 대결이 시작됩니다.</p>
+          <p className="text-white/40 font-medium">친구가 준비되면 게임이 시작됩니다.</p>
         </div>
 
-        <div className="flex flex-col lg:flex-row gap-6 mb-12 max-w-[1400px] w-full items-stretch">
-          <PlayerScreen {...hostData} isHost={true} isReady={isHostReady} />
-          <PlayerScreen {...(guestData || {})} isEmpty={!guestData} isReady={isGuestReady} />
+        <div className="flex flex-col lg:flex-row gap-6 mb-10 max-w-6xl w-full items-stretch">
+          {orderedParticipants.length === 0 && (
+            <PlayerScreen
+              nickname={nickname || '나'}
+              wins={totalWins}
+              losses={totalLosses}
+              profileImageUrl={profileImage}
+              isHost={false}
+              isReady={isMyReady}
+            />
+          )}
+          {orderedParticipants
+            .filter((p) => p.userId)
+            .map((participant) => {
+              const isMe = participant.userId === myId;
+              const data: PlayerData = isMe
+                ? {
+                    nickname: nickname || participant.nickname || '나',
+                    wins: totalWins,
+                    losses: totalLosses,
+                    profileImageUrl: profileImage,
+                  }
+                : {
+                    nickname: participant.nickname || '상대방',
+                    wins: participant.totalWins ?? 0,
+                    losses: participant.totalLosses ?? 0,
+                    profileImageUrl: participant.profileImageUrl ?? null,
+                  };
+
+              // 호스트는 항상 Ready 상태로 표시
+              const readyState = participant.host ? true : (isMe ? isMyReady : isOpponentReady);
+
+              const previewContent = isMe && !isDeviceReady ? (
+                <div className="relative w-full">
+                  <VideoPreview className="w-full aspect-[4/3] rounded-2xl overflow-hidden" showControls />
+                  <div className="absolute top-3 left-3 text-xs md:text-sm font-semibold text-white/90 bg-black/60 px-3 py-1 rounded-full">
+                    카메라/마이크 테스트
+                  </div>
+                </div>
+              ) : undefined;
+
+              return (
+                <PlayerScreen
+                  key={participant.userId}
+                  {...data}
+                  isHost={participant.host}
+                  isReady={readyState}
+                  content={previewContent}
+                />
+              );
+            })}
         </div>
 
-        <div className="flex gap-6 items-center w-full max-w-[1400px] justify-center relative flex-wrap">
-          <button 
-            onClick={handleHostReady}
-            disabled={!guestData}
-            className={`py-5 px-20 text-xl font-bold rounded-xl border-[3px] transition-all transform active:scale-95
-              ${guestData 
-                ? isHostReady
-                  ? 'border-[#00ff88] text-[#00ff88] cursor-pointer hover:bg-[#00ff88]/10'
-                  : 'border-[#00ff88] bg-[#00ff88] text-black cursor-pointer hover:bg-[#00dd77]'
-                : 'border-white/10 text-white/10 cursor-not-allowed'}`}
-          >
-            {isHostReady ? '취소' : 'READY'}
-          </button>
+        <div className="w-full max-w-6xl flex flex-col gap-3">
+          <div className="grid grid-cols-1 md:grid-cols-3 items-center gap-4">
+            <div className="hidden md:block" />
+            {isHost ? (
+              // 호스트: 게임 시작 버튼
+              <button
+                onClick={handleStartGame}
+                disabled={isStartDisabled}
+                className={`justify-self-center py-4 px-12 md:py-5 md:px-20 text-lg md:text-xl font-bold rounded-xl border-[3px] transition-all transform active:scale-95 ${
+                  isStartDisabled
+                    ? 'border-white/10 text-white/20 cursor-not-allowed'
+                    : 'border-[#00ff88] bg-[#00ff88] text-black hover:bg-[#00dd77]'
+                }`}
+              >
+                게임 시작
+              </button>
+            ) : (
+              // 게스트: Ready 버튼
+              <button
+                onClick={handleReady}
+                disabled={isReadyDisabled}
+                className={`justify-self-center py-4 px-12 md:py-5 md:px-20 text-lg md:text-xl font-bold rounded-xl border-[3px] transition-all transform active:scale-95 ${
+                  isReadyDisabled
+                    ? 'border-white/10 text-white/20 cursor-not-allowed'
+                    : isMyReady
+                      ? 'border-[#00ff88] text-[#00ff88] hover:bg-[#00ff88]/10'
+                      : 'border-[#00ff88] bg-[#00ff88] text-black hover:bg-[#00dd77]'
+                }`}
+              >
+                {isMyReady ? '취소' : 'READY'}
+              </button>
+            )}
 
-          <button 
-            onClick={() => setIsInviteModalOpen(true)} 
-            className="md:absolute md:right-0 bg-white text-black py-4 px-8 rounded-xl flex items-center gap-3 font-bold hover:bg-neutral-200 transition-all transform hover:-translate-y-1"
-          >
-            <FaUserPlus /> 친구 초대
-          </button>
-        </div>
-
-        {/* 디버그용 테스트 버튼 (개발 완료 후 제거) */}
-        <div className="mt-16 flex gap-4 opacity-20 hover:opacity-100 transition-opacity">
-          <button 
-            onClick={guestData ? handleGuestLeave : handleGuestJoin}
-            className="text-[10px] bg-white/10 px-3 py-1 rounded uppercase tracking-tighter hover:bg-white/20"
-          >
-            [Debug] {guestData ? 'Kick' : 'Join'}
-          </button>
-          {guestData && (
-            <button 
-              onClick={handleGuestReadyTest}
-              className="text-[10px] bg-white/10 px-3 py-1 rounded uppercase tracking-tighter hover:bg-white/20"
+            <button
+              onClick={() => setIsInviteModalOpen(true)}
+              className="md:justify-self-end w-full md:w-auto bg-white text-black py-3 px-6 rounded-xl flex items-center justify-center gap-3 font-bold hover:bg-neutral-200 transition-all"
             >
-              [Debug] Guest Ready
+              <FaUserPlus /> 친구 초대하기
             </button>
+          </div>
+          {isHost ? (
+            // 호스트용 안내 메시지
+            isStartDisabled && (
+              <p className="text-xs text-white/40 text-center">
+                {!opponent
+                  ? '친구가 들어오면 게임을 시작할 수 있습니다.'
+                  : !isDeviceReady
+                    ? '카메라/마이크 테스트를 완료해주세요.'
+                    : '친구가 준비되면 게임을 시작할 수 있습니다.'}
+              </p>
+            )
+          ) : (
+            // 게스트용 안내 메시지
+            isReadyDisabled && (
+              <p className="text-xs text-white/40 text-center">
+                {!opponent
+                  ? '호스트를 기다리는 중입니다.'
+                  : !isDeviceReady
+                    ? '카메라/마이크 테스트를 완료해주세요.'
+                    : '준비가 되면 레디를 눌러주세요.'}
+              </p>
+            )
           )}
         </div>
 
-        {/* 게임 시작 오버레이 */}
-        {guestData && isHostReady && isGuestReady && (
+        {/* 게임 시작 요청 후 로딩 표시 */}
+        {isGameStarting && (
           <div className="fixed inset-0 bg-black/90 flex items-center justify-center z-[3000]">
-            <h1 className="text-[#00ff88] text-7xl font-bold animate-pulse">
-              게임 시작!
-            </h1>
+            <h1 className="text-[#00ff88] text-7xl font-bold animate-pulse">게임 시작!</h1>
           </div>
         )}
       </main>
 
-      <InviteModal 
-        isOpen={isInviteModalOpen} 
-        onClose={() => setIsInviteModalOpen(false)} 
-        roomLink={roomLink} 
-      />
+      <InviteModal isOpen={isInviteModalOpen} onClose={() => setIsInviteModalOpen(false)} roomLink={roomLink} />
     </div>
   );
 };

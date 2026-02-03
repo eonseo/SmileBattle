@@ -8,22 +8,19 @@ function Login() {
   const { closeModal } = useModalRouter()
 
   const handleKakaoLogin = () => {
-    closeModal()
     initiateOAuthLogin('KAKAO')
   }
 
   const handleNaverLogin = () => {
-    closeModal()
     initiateOAuthLogin('NAVER')
   }
 
   const handleGoogleLogin = () => {
-    closeModal()
     initiateOAuthLogin('GOOGLE')
   }
 
   return (
-    <div className="fixed inset-0 bg-black/60 flex items-center justify-center">
+    <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-[2100]">
       <div className="relative bg-[#2b2b2b] w-[90vw] max-w-96 h-[600px] rounded-3xl flex flex-col p-8">
         <button
           className="absolute top-6 right-6 text-white text-2xl"

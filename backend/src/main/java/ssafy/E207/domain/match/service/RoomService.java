@@ -217,17 +217,18 @@ public class RoomService {
 		return roomList;
 	}
 
-	public RoomCreateResponse createRoom(UUID userId, RoomCreateRequest roomCreateRequest, HttpServletRequest request) throws
+	public RoomCreateResponse createRoom(UUID userId, RoomCreateRequest roomCreateRequest,
+		HttpServletRequest request) throws
 		OpenViduJavaClientException,
 		OpenViduHttpException {
 		User user = userRepository.findById(userId)
 			.orElseThrow(() -> new NotFoundUserException("해당 유저를 찾을 수 없습니다."));
 
-		if(roomCreateRequest.isElectronNeeded()){
+		if (roomCreateRequest.isElectronNeeded()) {
 			String userAgent = request.getHeader("User-Agent");
 			if (userAgent == null || !userAgent.contains("Electron")) {
 				throw new ElectronNeededException("일렉트론 앱 전용 방을 생성하려면 일렉트론으로 접속해야 합니다.");
-			}else{
+			} else {
 				System.out.println("is electron app");
 			}
 		}
@@ -318,6 +319,15 @@ public class RoomService {
 			.isHost(false)
 			.nickname(p1.getUser().getNickname())
 			.userId(p1.getUser().getId())
+			.stats(ParticipantDetailDto.PlayerStats.builder()
+				.totalGames(p1.getUser().getTotalGames())
+				.totalWins(p1.getUser().getTotalWins())
+				.totalLosses(p1.getUser().getTotalLosses())
+				.totalDraws(p1.getUser().getTotalDraws())
+				.currentWinStreak(p1.getUser().getCurrentWinStreak())
+				.maxWinStreak(p1.getUser().getMaxWinStreak())
+				.build())
+
 			.build();
 		participantInfos.add(participantInfo1);
 		ParticipantDetailDto participantInfo2 = ParticipantDetailDto.builder()
@@ -325,6 +335,14 @@ public class RoomService {
 			.isHost(false)
 			.nickname(p2.getUser().getNickname())
 			.userId(p2.getUser().getId())
+			.stats(ParticipantDetailDto.PlayerStats.builder()
+				.totalGames(p2.getUser().getTotalGames())
+				.totalWins(p2.getUser().getTotalWins())
+				.totalLosses(p2.getUser().getTotalLosses())
+				.totalDraws(p2.getUser().getTotalDraws())
+				.currentWinStreak(p2.getUser().getCurrentWinStreak())
+				.maxWinStreak(p2.getUser().getMaxWinStreak())
+				.build())
 			.build();
 		participantInfos.add(participantInfo2);
 
@@ -343,16 +361,16 @@ public class RoomService {
 		OpenViduHttpException {
 		User user = userRepository.findById(userId)
 			.orElseThrow(() -> new NotFoundUserException("사용자를 찾을 수 없습니다."));
-		Room room = roomRepository.findById(roomJoinRequest.getId())
+		Room room = roomRepository.findByIdWithLock(roomJoinRequest.getId())
 			.orElseThrow(() -> new NotFoundRoomException("존재하지 않는 방입니다."));
 		List<RoomParticipant> participants = roomParticipantRepository.findAllByRoomId(room.getId());
 
 		// 일렉트론 앱이 필요한지 검사
-		if(room.isElectronNeeded()){
+		if (room.isElectronNeeded()) {
 			String userAgent = request.getHeader("User-Agent");
 			if (userAgent == null || !userAgent.contains("Electron")) {
 				throw new ElectronNeededException("현재 방에 들어가려면 일렉트론 앱이 필요합니다.");
-			}else{
+			} else {
 				System.out.println("is electron app");
 			}
 		}
@@ -395,6 +413,14 @@ public class RoomService {
 				.isHost(p.getRole().equals(ParticipantRole.HOST) ? true : false)
 				.nickname(p.getUser().getNickname())
 				.userId(p.getUser().getId())
+				.stats(ParticipantDetailDto.PlayerStats.builder()
+					.totalGames(p.getUser().getTotalGames())
+					.totalWins(p.getUser().getTotalWins())
+					.totalLosses(p.getUser().getTotalLosses())
+					.totalDraws(p.getUser().getTotalDraws())
+					.currentWinStreak(p.getUser().getCurrentWinStreak())
+					.maxWinStreak(p.getUser().getMaxWinStreak())
+					.build())
 				.build();
 			participantInfos.add(participantInfo);
 		}
@@ -407,19 +433,33 @@ public class RoomService {
 				.role(ParticipantRole.PARTICIPANT)
 				.build();
 			roomParticipantRepository.save(chatParticipant);
+
 			// 자신도 들어가게
-			ParticipantDetailDto participantInfo = ParticipantDetailDto.builder()
-				.isReady(chatParticipant.isReady())
-				.nickname(chatParticipant.getUser().getNickname())
+			ParticipantDetailDto myInfo = ParticipantDetailDto.builder()
 				.userId(chatParticipant.getUser().getId())
+				.nickname(chatParticipant.getUser().getNickname())
+				.isHost(false)
+				.isReady(chatParticipant.isReady())
+				.stats(ParticipantDetailDto.PlayerStats.builder()
+					.totalGames(user.getTotalGames())
+					.totalWins(user.getTotalWins())
+					.totalLosses(user.getTotalLosses())
+					.totalDraws(user.getTotalDraws())
+					.currentWinStreak(user.getCurrentWinStreak())
+					.maxWinStreak(user.getMaxWinStreak())
+					.build())
 				.build();
-			participantInfos.add(participantInfo);
+			participantInfos.add(myInfo);
 
 			StompResponse joinedMessage = new StompResponse();
 			joinedMessage.setType(StompMessageType.RESPONSE_PARTICIPANT_JOINED);
 			joinedMessage.setMessage("새로운 참가자가 참여했습니다.");
-			joinedMessage.setData(Map.of("userId", chatParticipant.getUser().getId(), "nickname",
-				chatParticipant.getUser().getNickname()));
+			joinedMessage.setData(Map.of(
+				"userId", myInfo.getUserId(),
+				"nickname", myInfo.getNickname(),
+				"isReady", myInfo.isReady(),
+				"stats", myInfo.getStats()
+			));
 			messageTemplate.convertAndSend("/topic/" + sessionId, joinedMessage);
 		}
 
@@ -435,21 +475,22 @@ public class RoomService {
 
 	}
 
-	public RoomJoinResponse joinRoomByCode(UUID userId, RoomJoinByCodeRequest roomJoinByCodeRequest, HttpServletRequest request) throws
+	public RoomJoinResponse joinRoomByCode(UUID userId, RoomJoinByCodeRequest roomJoinByCodeRequest,
+		HttpServletRequest request) throws
 		OpenViduJavaClientException,
 		OpenViduHttpException {
 		User user = userRepository.findById(userId)
 			.orElseThrow(() -> new NotFoundUserException("사용자를 찾을 수 없습니다."));
-		Room room = roomRepository.findByRoomCode(roomJoinByCodeRequest.roomCode())
+		Room room = roomRepository.findByRoomCodeWithLock(roomJoinByCodeRequest.roomCode())
 			.orElseThrow(() -> new NotFoundRoomException("존재하지 않는 방입니다."));
 		List<RoomParticipant> participants = roomParticipantRepository.findAllByRoomId(room.getId());
 
 		// 일렉트론 앱이 필요한지 검사
-		if(room.isElectronNeeded()){
+		if (room.isElectronNeeded()) {
 			String userAgent = request.getHeader("User-Agent");
 			if (userAgent == null || !userAgent.contains("Electron")) {
 				throw new ElectronNeededException("현재 방에 들어가려면 일렉트론 앱이 필요합니다.");
-			}else{
+			} else {
 				System.out.println("is electron app");
 			}
 		}
@@ -487,6 +528,14 @@ public class RoomService {
 				.isHost(p.getRole().equals(ParticipantRole.HOST) ? true : false)
 				.nickname(p.getUser().getNickname())
 				.userId(p.getUser().getId())
+				.stats(ParticipantDetailDto.PlayerStats.builder()
+					.totalGames(p.getUser().getTotalGames())
+					.totalWins(p.getUser().getTotalWins())
+					.totalLosses(p.getUser().getTotalLosses())
+					.totalDraws(p.getUser().getTotalDraws())
+					.currentWinStreak(p.getUser().getCurrentWinStreak())
+					.maxWinStreak(p.getUser().getMaxWinStreak())
+					.build())
 				.build();
 			participantInfos.add(participantInfo);
 		}
@@ -500,22 +549,35 @@ public class RoomService {
 				.build();
 			roomParticipantRepository.save(chatParticipant);
 			// 자신도 들어가게
-			ParticipantDetailDto participantInfo = ParticipantDetailDto.builder()
-				.isReady(chatParticipant.isReady())
-				.nickname(chatParticipant.getUser().getNickname())
+			ParticipantDetailDto myInfo = ParticipantDetailDto.builder()
 				.userId(chatParticipant.getUser().getId())
+				.nickname(chatParticipant.getUser().getNickname())
+				.isHost(false)
+				.isReady(chatParticipant.isReady())
+				.stats(ParticipantDetailDto.PlayerStats.builder()
+					.totalGames(user.getTotalGames())
+					.totalWins(user.getTotalWins())
+					.totalLosses(user.getTotalLosses())
+					.totalDraws(user.getTotalDraws())
+					.currentWinStreak(user.getCurrentWinStreak())
+					.maxWinStreak(user.getMaxWinStreak())
+					.build())
 				.build();
-			participantInfos.add(participantInfo);
+			participantInfos.add(myInfo);
 
 			StompResponse joinedMessage = new StompResponse();
 			joinedMessage.setType(StompMessageType.RESPONSE_PARTICIPANT_JOINED);
 			joinedMessage.setMessage("새로운 참가자가 참여했습니다.");
-			joinedMessage.setData(Map.of("userId", chatParticipant.getUser().getId(), "nickname",
-				chatParticipant.getUser().getNickname()));
+			joinedMessage.setData(Map.of(
+				"userId", myInfo.getUserId(),
+				"nickname", myInfo.getNickname(),
+				"isReady", myInfo.isReady(),
+				"stats", myInfo.getStats()
+			));
 			messageTemplate.convertAndSend("/topic/" + sessionId, joinedMessage);
 		}
 
-		// 5. 응답
+		// 6. 응답
 		RoomJoinResponse response = RoomJoinResponse.builder()
 			.id(room.getId())
 			.name(room.getName())
@@ -524,6 +586,7 @@ public class RoomService {
 			.build();
 
 		return response;
+
 	}
 
 	public String verifyAndRetrieveRoomCode(UUID userId, Long roomId) {
