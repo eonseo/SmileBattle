@@ -1,7 +1,7 @@
 import * as ort from 'onnxruntime-web';
 import { FaceDetector, FilesetResolver } from '@mediapipe/tasks-vision';
 
-const SEQUENCE_LENGTH = 5;
+const SEQUENCE_LENGTH = 5; // AI 모델 입력 형태: (1, 5, 3, 224, 224) - 5프레임
 const EMA_ALPHA = 0.3;
 const FACE_PADDING = 0.3;
 const IMAGE_SIZE = 224;
@@ -51,7 +51,7 @@ export class SmileDetector {
     console.log('[SmileDetector] Initializing...');
     try {
       // Set WASM paths for ONNX Runtime
-      ort.env.wasm.wasmPaths = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@latest/dist/';
+      ort.env.wasm.wasmPaths = '/ort-wasm/';
       ort.env.logLevel = 'warning';
 
       // Load ONNX model
@@ -69,7 +69,7 @@ export class SmileDetector {
       this.faceDetector = await FaceDetector.createFromOptions(vision, {
         baseOptions: {
           modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite',
-          delegate: 'GPU',
+          delegate: 'CPU',
         },
         runningMode: 'VIDEO',
       });
@@ -102,7 +102,9 @@ export class SmileDetector {
   stop() {
     this.isRunning = false;
     this.faceTrackers.clear();
-    this.frameBuffer = [];
+    // 프레임 버퍼의 모든 텐서 정리 및 버퍼 비우기
+    this.frameBuffer.forEach(tensor => tensor?.dispose());
+    this.frameBuffer = []; // 확실하게 버퍼를 비웁니다.
     console.log('[SmileDetector] Stopped');
   }
 
@@ -125,15 +127,20 @@ export class SmileDetector {
         // Preprocess face and add to buffer
         const faceTensor = this.preprocessFace(detection);
         if (faceTensor) {
+          // 버퍼 크기 유지: SEQUENCE_LENGTH에 도달하면 가장 오래된 프레임 제거
           if (this.frameBuffer.length >= SEQUENCE_LENGTH) {
-            this.frameBuffer.shift();
+            const oldTensor = this.frameBuffer.shift();
+            oldTensor?.dispose();
           }
           this.frameBuffer.push(faceTensor);
         }
 
-        // Run inference when buffer is full
-        if (this.frameBuffer.length >= SEQUENCE_LENGTH) {
+        // 버퍼가 정확히 SEQUENCE_LENGTH에 도달하면 추론 실행 (처음 도달 후 매 프레임)
+        if (this.frameBuffer.length === SEQUENCE_LENGTH) {
           await this.runInference(tracker);
+          // 다음 추론을 위해 가장 오래된 프레임 제거 (sliding window)
+          const disposeTensor = this.frameBuffer.shift();
+          disposeTensor?.dispose();
         }
 
         // Create result
@@ -278,14 +285,30 @@ export class SmileDetector {
       const currentTime = performance.now() / 1000;
       const isAboveThreshold = tracker.emaSmile > SMILE_THRESHOLD;
 
+      console.log('[SmileDetector] Inference:', {
+        trackerId: tracker.id,
+        smileProb: smileProb.toFixed(4),
+        emaSmile: tracker.emaSmile.toFixed(4),
+        isAboveThreshold,
+        wasConfirmed: tracker.isConfirmedSmile,
+      });
+
       if (isAboveThreshold) {
         if (tracker.smileStartTime === null) {
           tracker.smileStartTime = currentTime;
+          console.log('[SmileDetector] 웃음 시작 감지 (시간:', currentTime.toFixed(2), ')');
         }
-        if (currentTime - tracker.smileStartTime >= SMILE_CONFIRM_DURATION) {
-          tracker.isConfirmedSmile = true;
+        const elapsedTime = currentTime - (tracker.smileStartTime || 0);
+        if (elapsedTime >= SMILE_CONFIRM_DURATION) {
+          if (!tracker.isConfirmedSmile) {
+            console.log('[SmileDetector] ✅ 웃음 확정! (경과시간:', elapsedTime.toFixed(3), 's)');
+            tracker.isConfirmedSmile = true;
+          }
         }
       } else {
+        if (tracker.isConfirmedSmile) {
+          console.log('[SmileDetector] 웃음 해제 (emaSmile:', tracker.emaSmile.toFixed(4), ')');
+        }
         tracker.smileStartTime = null;
         tracker.isConfirmedSmile = false;
       }
