@@ -25,7 +25,7 @@ const addRefreshSubscriber = (callback: (token: string) => void) => {
 
 // 회원가입 시 registerToken을 사용하는 엔드포인트 (Authorization 헤더 제외)
 const REGISTER_TOKEN_ENDPOINTS = [
-  '/user/upload/profileImage',
+  // '/user/upload/profileImage',
   '/user/confirm/profileImage',
   '/user/delete/profileImage',
   '/auth/regist',
