@@ -1,10 +1,9 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { useLocation, useNavigate, useParams, useBlocker } from 'react-router-dom';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { OpenVidu, Session, Publisher, Subscriber } from 'openvidu-browser';
 import { userStore } from '../stores/userStore';
 import { mediaDeviceStore } from '../stores/mediaDeviceStore';
 import { useWebSocket } from '../context/WebsocketContext';
-import { getSharedSession, clearSharedSession } from '../utils/openViduSession';
 
 interface Participant {
   userId: string;
@@ -50,10 +49,6 @@ const BattleGame = () => {
   const [countdownNumber, setCountdownNumber] = useState<number>(3);
   const [showQuitModal, setShowQuitModal] = useState(false);
 
-  // 네비게이션 블로킹
-  const shouldBlockRef = useRef(true);
-  const blocker = useBlocker(() => shouldBlockRef.current);
-
   // OpenVidu state
   const [session, setSession] = useState<Session | null>(null);
   const [publisher, setPublisher] = useState<Publisher | null>(null);
@@ -73,13 +68,9 @@ const BattleGame = () => {
   useEffect(() => {
     if (!token) return;
 
-    // 매칭 화면에서 연결된 공유 세션 확인
-    const existingSession = getSharedSession();
-    clearSharedSession();
-
     const OV = new OpenVidu();
     OV.enableProdMode();
-
+    
     // RTCPeerConnection 패치: TURN URL에 TCP 트랜스포트 추가
     // (OpenVidu가 제공하는 credentials는 유지하면서 transport만 추가)
     const OriginalRTCPeerConnection = window.RTCPeerConnection;
@@ -88,7 +79,7 @@ const BattleGame = () => {
         config.iceServers = config.iceServers.map(server => {
           const urls = Array.isArray(server.urls) ? server.urls : [server.urls];
           const patchedUrls: string[] = [];
-
+          
           urls.forEach(url => {
             if (typeof url === 'string' && url.startsWith('turn:') && !url.includes('transport=')) {
               // UDP와 TCP 모두 추가 (UDP 실패 시 TCP로 폴백)
@@ -98,63 +89,46 @@ const BattleGame = () => {
               patchedUrls.push(url);
             }
           });
-
+          
           return { ...server, urls: patchedUrls };
         });
       }
       return new OriginalRTCPeerConnection(config);
     } as unknown as typeof RTCPeerConnection;
-
+    
     // 원본 prototype 복사
     window.RTCPeerConnection.prototype = OriginalRTCPeerConnection.prototype;
+    
+    const newSession = OV.initSession();
 
-    const publisherOptions = {
-      videoSource: currentCameraId || undefined,
-      audioSource: currentMicId || undefined,
-      publishAudio: true,
-      publishVideo: true,
-      resolution: '1280x720' as const,
-      frameRate: 30,
-      mirror: true,
-    };
+    newSession.on('streamCreated', (event) => {
+      const sub = newSession.subscribe(event.stream, undefined);
+      setSubscriber(sub);
+    });
 
-    const setupStreamHandlers = (targetSession: Session) => {
-      targetSession.on('streamCreated', (event) => {
-        const sub = targetSession.subscribe(event.stream, undefined);
-        setSubscriber(sub);
-      });
-      targetSession.on('streamDestroyed', () => {
-        setSubscriber(null);
-      });
-    };
+    newSession.on('streamDestroyed', () => {
+      setSubscriber(null);
+    });
 
-    if (existingSession) {
-      // 매칭 화면에서 연결된 세션 재사용 (토큰이 이미 소비됨)
-      console.log('[Battle] 공유 OpenVidu 세션 재사용');
-      setupStreamHandlers(existingSession);
-      const pub = OV.initPublisher(undefined, publisherOptions);
-      existingSession.publish(pub);
-      setPublisher(pub);
-      setSession(existingSession);
-      sessionRef.current = existingSession;
-    } else {
-      // 공유 세션 없음 → 새로 생성 (fallback)
-      console.log('[Battle] 새 OpenVidu 세션 생성');
-      const newSession = OV.initSession();
-      setupStreamHandlers(newSession);
-
-      newSession.connect(token)
-        .then(() => {
-          const pub = OV.initPublisher(undefined, publisherOptions);
-          newSession.publish(pub);
-          setPublisher(pub);
-          setSession(newSession);
-          sessionRef.current = newSession;
-        })
-        .catch((error) => {
-          console.error('OpenVidu 연결 오류:', error);
+    newSession.connect(token)
+      .then(() => {
+        const pub = OV.initPublisher(undefined, {
+          videoSource: currentCameraId || undefined,
+          audioSource: currentMicId || undefined,
+          publishAudio: true,
+          publishVideo: true,
+          resolution: '1280x720',
+          frameRate: 30,
+          mirror: true,
         });
-    }
+        newSession.publish(pub);
+        setPublisher(pub);
+        setSession(newSession);
+        sessionRef.current = newSession;
+      })
+      .catch((error) => {
+        console.error('OpenVidu 연결 오류:', error);
+      });
 
     return () => {
       if (sessionRef.current) {
@@ -176,13 +150,6 @@ const BattleGame = () => {
       subscriber.addVideoElement(remoteVideoRef.current);
     }
   }, [subscriber]);
-
-  // 네비게이션 블로킹 시 게임 종료 모달 표시
-  useEffect(() => {
-    if (blocker.state === 'blocked') {
-      setShowQuitModal(true);
-    }
-  }, [blocker.state]);
 
   // --- sendGameEvent ---
   const sendGameEvent = useCallback((type: string, extraMessage: string | null = null, data: unknown = null) => {
@@ -235,7 +202,6 @@ const BattleGame = () => {
           window.clearInterval(timerIntervalRef.current);
         }
         disconnectSession();
-        shouldBlockRef.current = false;
         const data = payload.data as {
           winnerId?: string;
           finalScores?: Record<string, number>;
@@ -254,7 +220,6 @@ const BattleGame = () => {
           window.clearInterval(timerIntervalRef.current);
         }
         disconnectSession();
-        shouldBlockRef.current = false;
         // The remaining player wins
         navigate('/battle-result', {
           state: {
@@ -376,13 +341,7 @@ const BattleGame = () => {
     }
     sendGameEvent('REQUEST_SURRENDER');
     disconnectSession();
-    setShowQuitModal(false);
-    if (blocker.state === 'blocked') {
-      blocker.proceed();
-    } else {
-      shouldBlockRef.current = false;
-      navigate('/');
-    }
+    navigate('/');
   };
 
   // --- UI helpers ---
@@ -512,12 +471,7 @@ const BattleGame = () => {
         <div
           className="fixed inset-0 bg-black/80 flex items-center justify-center z-[1000]"
           onClick={(e) => {
-            if (e.target === e.currentTarget) {
-              if (blocker.state === 'blocked') {
-                blocker.reset();
-              }
-              setShowQuitModal(false);
-            }
+            if (e.target === e.currentTarget) setShowQuitModal(false);
           }}
         >
           <div className="bg-[#1a1a1a] p-10 rounded-3xl text-center max-w-md">
@@ -528,12 +482,7 @@ const BattleGame = () => {
             </div>
             <div className="flex gap-4 justify-center">
               <button
-                onClick={() => {
-                  if (blocker.state === 'blocked') {
-                    blocker.reset();
-                  }
-                  setShowQuitModal(false);
-                }}
+                onClick={() => setShowQuitModal(false)}
                 className="px-8 py-3 bg-[#333] hover:bg-[#444] text-white rounded-lg font-bold transition-colors"
               >
                 취소
