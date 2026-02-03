@@ -86,7 +86,7 @@ function RoomInvite() {
             : error instanceof Error
               ? error.message
               : '초대 코드로 방에 들어갈 수 없습니다.';
-        setErrorMessage(message);
+        setErrorMessage(message ?? null);
       }
     };
 
