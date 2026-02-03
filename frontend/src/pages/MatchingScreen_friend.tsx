@@ -6,13 +6,20 @@ import { userStore } from '../stores/userStore';
 import { mediaDeviceStore } from '../stores/mediaDeviceStore';
 import VideoPreview from '../components/VideoPreview';
 
+interface ParticipantStats {
+  totalGames: number;
+  totalWins: number;
+  totalLosses: number;
+  totalDraws: number;
+  currentWinStreak: number;
+}
+
 interface Participant {
   userId: string;
   nickname: string;
   ready: boolean;
   host: boolean;
-  totalWins?: number;
-  totalLosses?: number;
+  stats?: ParticipantStats;
   profileImageUrl?: string | null;
 }
 
@@ -253,11 +260,11 @@ const RoomMatchingScreen: React.FC = () => {
         case 'RESPONSE_PARTICIPANT_JOINED': {
           console.log('[MatchingRoom] PARTICIPANT_JOINED:', payload.data);
           if (payload.data) {
-            const { userId, nickname: joinedNickname } = payload.data as { userId: string; nickname: string };
+            const { userId, nickname: joinedNickname, stats: joinedStats } = payload.data as { userId: string; nickname: string; stats?: ParticipantStats };
             setParticipants((prev) => {
               if (prev.some((p) => p.userId === userId)) return prev;
               console.log('[MatchingRoom] 참가자 추가:', joinedNickname);
-              return [...prev, { userId, nickname: joinedNickname, ready: false, host: false }];
+              return [...prev, { userId, nickname: joinedNickname, ready: false, host: false, stats: joinedStats }];
             });
           }
           break;
@@ -391,8 +398,8 @@ const RoomMatchingScreen: React.FC = () => {
                   }
                 : {
                     nickname: participant.nickname || '상대방',
-                    wins: participant.totalWins ?? 0,
-                    losses: participant.totalLosses ?? 0,
+                    wins: participant.stats?.totalWins ?? 0,
+                    losses: participant.stats?.totalLosses ?? 0,
                     profileImageUrl: participant.profileImageUrl ?? null,
                   };
 
