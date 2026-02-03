@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { useLocation, useNavigate, useParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams, useBlocker } from 'react-router-dom';
 import { OpenVidu, Session, Publisher, Subscriber } from 'openvidu-browser';
 import { userStore } from '../stores/userStore';
 import { mediaDeviceStore } from '../stores/mediaDeviceStore';
@@ -49,6 +49,21 @@ const BattleGame = () => {
   const [showCountdown, setShowCountdown] = useState<boolean>(true);
   const [countdownNumber, setCountdownNumber] = useState<number>(3);
   const [showQuitModal, setShowQuitModal] = useState(false);
+
+  // Navigation blocker — intercept nav clicks during battle
+  const allowNavigationRef = useRef(false);
+  const blocker = useBlocker(({ nextLocation }) => {
+    if (allowNavigationRef.current) return false;
+    if (nextLocation.pathname === '/battle-result') return false;
+    return true;
+  });
+
+  // Show quit modal when navigation is blocked (e.g. nav bar click)
+  useEffect(() => {
+    if (blocker.state === 'blocked') {
+      setShowQuitModal(true);
+    }
+  }, [blocker.state]);
 
   // OpenVidu state
   const [session, setSession] = useState<Session | null>(null);
@@ -419,7 +434,22 @@ const BattleGame = () => {
     }
     sendGameEvent('REQUEST_SURRENDER');
     disconnectSession();
-    navigate('/');
+
+    if (blocker.state === 'blocked') {
+      // Navigation was intercepted (nav bar click) — proceed to the original destination
+      blocker.proceed();
+    } else {
+      // Direct "게임 종료" button — navigate to home
+      allowNavigationRef.current = true;
+      navigate('/');
+    }
+  };
+
+  const handleCancelQuit = () => {
+    setShowQuitModal(false);
+    if (blocker.state === 'blocked') {
+      blocker.reset();
+    }
   };
 
   // --- UI helpers ---
@@ -560,7 +590,7 @@ const BattleGame = () => {
         <div
           className="fixed inset-0 bg-black/80 flex items-center justify-center z-[1000]"
           onClick={(e) => {
-            if (e.target === e.currentTarget) setShowQuitModal(false);
+            if (e.target === e.currentTarget) handleCancelQuit();
           }}
         >
           <div className="bg-[#1a1a1a] p-10 rounded-3xl text-center max-w-md">
@@ -571,7 +601,7 @@ const BattleGame = () => {
             </div>
             <div className="flex gap-4 justify-center">
               <button
-                onClick={() => setShowQuitModal(false)}
+                onClick={handleCancelQuit}
                 className="px-8 py-3 bg-[#333] hover:bg-[#444] text-white rounded-lg font-bold transition-colors"
               >
                 취소
