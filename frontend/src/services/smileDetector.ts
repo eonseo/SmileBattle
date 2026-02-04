@@ -108,8 +108,23 @@ export class SmileDetector {
     console.log('[SmileDetector] Stopped');
   }
 
+  dispose() {
+    this.stop();
+    this.faceDetector?.close();
+    this.faceDetector = null;
+    this.session?.release();
+    this.session = null;
+    console.log('[SmileDetector] Disposed');
+  }
+
   private runDetectionLoop = async (timestamp: number) => {
     if (!this.isRunning || !this.video || !this.faceDetector) {
+      return;
+    }
+
+    // 비디오 스트림이 아직 준비되지 않은 경우 (dimensions이 0이면) 스킵
+    if (this.video.videoWidth === 0 || this.video.videoHeight === 0) {
+      requestAnimationFrame(this.runDetectionLoop);
       return;
     }
 

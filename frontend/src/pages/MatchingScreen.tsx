@@ -206,8 +206,13 @@ const MatchingScreen: React.FC = () => {
         });
         break;
       }
+      case 'RESPONSE_PARTICIPANT_LEFT': {
+        // 상대방 퇴장 모달 표시
+        setShowOpponentLeftModal(true);
+        break;
+      }
       case 'RESPONSE_ROOM_DESTROYED': {
-        // 상대방 퇴장 모달 표시 (WebSocket 유지)
+        // 방 파괴 → 상대방 퇴장 모달 표시 (WebSocket 유지)
         setShowOpponentLeftModal(true);
         break;
       }
