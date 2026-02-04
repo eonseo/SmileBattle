@@ -39,6 +39,7 @@ const BattleGame = () => {
   const { stompClient, isConnected } = useWebSocket();
 
   const { token, participants, battleStartData } = (location.state as LocationState) || {};
+  console.log(location.state)
 
   // Game state
   const [attackerId, setAttackerId] = useState<string>(battleStartData?.attackerId || '');
@@ -101,7 +102,8 @@ const BattleGame = () => {
     setupDetector();
 
     return () => {
-      detectorRef.current?.stop();
+      detectorRef.current?.dispose();
+      detectorRef.current = null;
       console.log('[AI] Smile Detector 정리');
     };
   }, []);

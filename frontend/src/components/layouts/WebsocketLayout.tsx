@@ -4,12 +4,14 @@ import SockJS from 'sockjs-client';
 import Stomp from 'webstomp-client';
 import { WebSocketContext } from '../../context/WebsocketContext';
 import type { WebSocketContextType } from '../../context/WebsocketContext';
+import { userStore } from '../../stores/userStore';
 
 function WebsocketLayout() {
   const stompClient = useRef<ReturnType<typeof Stomp.over> | null>(null);
   const [isConnected, setIsConnected] = useState(false);
   const [isAttempted, setIsAttempted] = useState(false);
   const navigate = useNavigate();
+  const accessToken = userStore((state) => state.accessToken);
 
   const connect = useCallback(() => {
     const token = localStorage.getItem('accessToken');
@@ -61,6 +63,13 @@ function WebsocketLayout() {
     connect();
     return () => disconnect();
   }, [connect, disconnect]);
+
+  // 로그아웃 시(accessToken 제거) 즉시 WebSocket 연결 해제
+  useEffect(() => {
+    if (!accessToken && stompClient.current?.connected) {
+      disconnect();
+    }
+  }, [accessToken, disconnect]);
 
   // 매칭 알림 채널 구독 (/user/queue/match)
   useEffect(() => {

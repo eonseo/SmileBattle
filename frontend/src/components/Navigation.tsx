@@ -1,4 +1,4 @@
-import { Link } from "react-router-dom"
+import { Link, useNavigate } from "react-router-dom"
 import wootjimaLogo from "../assets/brand/wootjima-logo.png.png"
 import { useModalRouter } from "../hooks/useModalRouter"
 import { userStore } from "../stores/userStore"
@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react"
 import { api } from "../lib/axios"
 
 function Navigation() {
+    const navigate = useNavigate()
     const { openModal } = useModalRouter()
     const { nickname, profileImage, accessToken, logout } = userStore()
     const [showProfileMenu, setShowProfileMenu] = useState(false)
@@ -40,6 +41,7 @@ function Navigation() {
             console.error('로그아웃 API 실패:', error)
         }
         logout()
+        navigate('/')
     }
 
     return (

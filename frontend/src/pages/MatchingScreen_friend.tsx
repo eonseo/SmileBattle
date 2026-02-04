@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useLocation, useNavigate, useParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams, useBlocker } from 'react-router-dom';
 import { FaCheck, FaCopy, FaCrown, FaSignal, FaTimes, FaUserCircle, FaUserPlus } from 'react-icons/fa';
 import { useWebSocket } from '../context/WebsocketContext';
 import { userStore } from '../stores/userStore';
@@ -170,7 +170,7 @@ const RoomMatchingScreen: React.FC = () => {
   const { participants: initialParticipants, token, roomName, roomCode } = (location.state as LocationState) || {};
   const { id: myId, nickname, totalWins, totalLosses, profileImage, accessToken, fetchUserData } = userStore();
   const { currentCameraId, currentMicId, cameraStream, micStream } = mediaDeviceStore();
-  const { stompClient, isConnected } = useWebSocket();
+  const { stompClient, isConnected, disconnect, connect } = useWebSocket();
 
   const [participants, setParticipants] = useState<Participant[]>(initialParticipants || []);
   const [isMyReady, setIsMyReady] = useState(false);
@@ -179,13 +179,36 @@ const RoomMatchingScreen: React.FC = () => {
   const [isGameStarting, setIsGameStarting] = useState(false);
   const battleStartSentRef = useRef(false);
   const myIdRef = useRef(myId);
+  const participantsRef = useRef(participants);
+
+  // Nav 클릭 시 방 퇴장 처리: WebSocket 연결 해제 → 백엔드 handleUserExit 트리거
+  const blocker = useBlocker(({ nextLocation }) => {
+    if (nextLocation.pathname.startsWith('/countdown/')) return false;
+    if (nextLocation.pathname.startsWith('/battle/')) return false;
+    if (nextLocation.pathname === '/battle-result') return false;
+    if (nextLocation.pathname === '/match-load') return false;
+    return true;
+  });
+
+  useEffect(() => {
+    if (blocker.state === 'blocked') {
+      disconnect();
+      setTimeout(() => connect(), 500);
+      blocker.proceed();
+    }
+  }, [blocker, disconnect, connect]);
 
   // myId가 변경되면 ref도 업데이트
   useEffect(() => {
     myIdRef.current = myId;
   }, [myId]);
 
-  const isDeviceReady = Boolean(cameraStream && micStream);
+  // participants가 변경되면 ref도 업데이트
+  useEffect(() => {
+    participantsRef.current = participants;
+  }, [participants]);
+
+  const isDeviceReady = Boolean(cameraStream && micStream && currentMicId);
   const myParticipant = participants.find((p) => p.userId === myId);
   const hostParticipant = participants.find((p) => p.host);
   const opponent = participants.find((p) => p.userId !== myId);
@@ -282,11 +305,21 @@ const RoomMatchingScreen: React.FC = () => {
           if (payload.data) {
             const { prevHostId, nextHostId } = payload.data as { prevHostId: string; nextHostId: string };
             setParticipants((prev) =>
-              prev.map((p) => ({
-                ...p,
-                host: p.userId === nextHostId ? true : p.userId === prevHostId ? false : p.host,
-              }))
+              prev
+                .filter((p) => p.userId !== prevHostId) // 이전 호스트 제거 (퇴장)
+                .map((p) => ({
+                  ...p,
+                  host: p.userId === nextHostId ? true : p.host,
+                }))
             );
+            // 내가 새 호스트가 되면 Ready 상태로 전환
+            if (nextHostId === myIdRef.current) {
+              setIsMyReady(true);
+            }
+            // 이전 호스트가 상대방이었으면 ready 초기화
+            if (prevHostId !== myIdRef.current) {
+              setIsOpponentReady(false);
+            }
           }
           break;
         }
@@ -295,7 +328,7 @@ const RoomMatchingScreen: React.FC = () => {
             state: {
               token,
               roomName,
-              participants,
+              participants: participantsRef.current,
               battleStartData: payload.data,
             },
           });
@@ -310,7 +343,7 @@ const RoomMatchingScreen: React.FC = () => {
           break;
       }
     },
-    [navigate, participants, roomId, roomName, token]
+    [navigate, roomId, roomName, token]
   );
 
   useEffect(() => {
@@ -402,8 +435,10 @@ const RoomMatchingScreen: React.FC = () => {
                   profileImageUrl: participant.profileImageUrl ?? null,
                 };
 
-              // 호스트는 항상 Ready 상태로 표시
-              const readyState = participant.host ? true : (isMe ? isMyReady : isOpponentReady);
+              // 호스트는 Ready 상태로 표시 (본인 화면은 디바이스 설정 완료 후에만)
+              const readyState = participant.host
+                ? (isMe ? isDeviceReady : true)
+                : (isMe ? isMyReady : isOpponentReady);
 
               const previewContent = isMe && !isDeviceReady ? (
                 <div className="relative w-full">
@@ -424,6 +459,17 @@ const RoomMatchingScreen: React.FC = () => {
                 />
               );
             })}
+          {/* 상대가 나간 후 빈 슬롯 표시 */}
+          {orderedParticipants.filter((p) => p.userId).length === 1 && (
+            <PlayerScreen
+              nickname=""
+              wins={0}
+              losses={0}
+              isHost={false}
+              isReady={false}
+              isEmpty={true}
+            />
+          )}
         </div>
 
         <div className="w-full max-w-6xl flex flex-col gap-3">
