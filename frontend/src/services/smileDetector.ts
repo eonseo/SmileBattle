@@ -7,6 +7,7 @@ const FACE_PADDING = 0.3;
 const IMAGE_SIZE = 224;
 const SMILE_THRESHOLD = 0.7;
 const SMILE_CONFIRM_DURATION = 0.2; // seconds
+const LOG_INTERVAL_MS = 5000;
 
 export interface DetectionResult {
   id: number;
@@ -40,6 +41,7 @@ export class SmileDetector {
   private onResultsCallback: (results: DetectionResult[]) => void = () => {};
   private processingCanvas: HTMLCanvasElement;
   private frameBuffer: ort.Tensor[] = [];
+  private lastLogAt = 0;
   private lastTimestamp = 0;
 
   constructor() {
@@ -309,29 +311,37 @@ export class SmileDetector {
       const currentTime = performance.now() / 1000;
       const isAboveThreshold = tracker.emaSmile > SMILE_THRESHOLD;
 
-      console.log('[SmileDetector] Inference:', {
-        trackerId: tracker.id,
-        smileProb: smileProb.toFixed(4),
-        emaSmile: tracker.emaSmile.toFixed(4),
-        isAboveThreshold,
-        wasConfirmed: tracker.isConfirmedSmile,
-      });
+      if (this.shouldLog()) {
+        console.log('[SmileDetector] Inference:', {
+          trackerId: tracker.id,
+          smileProb: smileProb.toFixed(4),
+          emaSmile: tracker.emaSmile.toFixed(4),
+          isAboveThreshold,
+          wasConfirmed: tracker.isConfirmedSmile,
+        });
+      }
 
       if (isAboveThreshold) {
         if (tracker.smileStartTime === null) {
           tracker.smileStartTime = currentTime;
-          console.log('[SmileDetector] 웃음 시작 감지 (시간:', currentTime.toFixed(2), ')');
+          if (this.shouldLog()) {
+            console.log('[SmileDetector] 웃음 시작 감지 (시간:', currentTime.toFixed(2), ')');
+          }
         }
         const elapsedTime = currentTime - (tracker.smileStartTime || 0);
         if (elapsedTime >= SMILE_CONFIRM_DURATION) {
           if (!tracker.isConfirmedSmile) {
-            console.log('[SmileDetector] ✅ 웃음 확정! (경과시간:', elapsedTime.toFixed(3), 's)');
+            if (this.shouldLog()) {
+              console.log('[SmileDetector] ✅ 웃음 확정! (경과시간:', elapsedTime.toFixed(3), 's)');
+            }
             tracker.isConfirmedSmile = true;
           }
         }
       } else {
         if (tracker.isConfirmedSmile) {
-          console.log('[SmileDetector] 웃음 해제 (emaSmile:', tracker.emaSmile.toFixed(4), ')');
+          if (this.shouldLog()) {
+            console.log('[SmileDetector] 웃음 해제 (emaSmile:', tracker.emaSmile.toFixed(4), ')');
+          }
         }
         tracker.smileStartTime = null;
         tracker.isConfirmedSmile = false;
@@ -346,5 +356,12 @@ export class SmileDetector {
       tensors.flatMap((t) => Array.from(t.data as Float32Array))
     );
     return new ort.Tensor('float32', tensorData, [1, SEQUENCE_LENGTH, 3, IMAGE_SIZE, IMAGE_SIZE]);
+  }
+
+  private shouldLog() {
+    const now = performance.now();
+    if (now - this.lastLogAt < LOG_INTERVAL_MS) return false;
+    this.lastLogAt = now;
+    return true;
   }
 }
