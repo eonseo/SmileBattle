@@ -4,6 +4,8 @@ import { OpenVidu, Session, Publisher, Subscriber } from 'openvidu-browser';
 import { userStore } from '../stores/userStore';
 import { mediaDeviceStore } from '../stores/mediaDeviceStore';
 import { useWebSocket } from '../context/WebsocketContext';
+import { useBlockCapture } from '../hooks/useBlockCapture';
+import { CaptureWarningModal } from '../components/CaptureWarningModal';
 
 interface Participant {
   userId: string;
@@ -38,6 +40,7 @@ const BattleGame = () => {
   const { stompClient, isConnected } = useWebSocket();
 
   const { token, participants, battleStartData } = (location.state as LocationState) || {};
+  const { open: captureOpen, close: captureClose } = useBlockCapture();
 
   // Game state
   const [attackerId, setAttackerId] = useState<string>(battleStartData?.attackerId || '');
@@ -511,6 +514,7 @@ const BattleGame = () => {
           </div>
         </div>
       )}
+      <CaptureWarningModal open={captureOpen} onClose={captureClose} />
     </div>
   );
 };
