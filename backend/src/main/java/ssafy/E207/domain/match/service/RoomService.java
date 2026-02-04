@@ -81,7 +81,7 @@ public class RoomService {
 	public void handleWebhook(JSONObject json) {
 		String event = (String)json.get("event");
 		Long sessionId = Long.parseLong((String)json.get("sessionId")); // 방 ID
-
+		System.out.println("webhook event detected.");
 		// 참가자가 나간 경우
 		if ("participantLeft".equals(event)) {
 			try {
@@ -141,8 +141,9 @@ public class RoomService {
 			else if (RoomType.CASUAL.equals(room.getRoomType())) {
 				// 비밀방 플레이중
 				if (RoomStatus.PLAYING.equals(room.getStatus())) {
+					System.out.println("playing room");
 					StompResponse leaveMessage = new StompResponse();
-					leaveMessage.setType(StompMessageType.RESPONSE_ROOM_DESTROYED);
+					leaveMessage.setType(StompMessageType	.RESPONSE_ROOM_DESTROYED);
 					leaveMessage.setMessage("참여자가 나가 게임이 종료되었습니다.");
 					room.updateStatus(RoomStatus.TERMINATED);
 					messageTemplate.convertAndSend("/topic/" + roomId, leaveMessage);
@@ -180,6 +181,7 @@ public class RoomService {
 				}
 				// 매칭전
 			} else if (RoomType.RANKED.equals(room.getRoomType())) {
+
 				if (!RoomStatus.TERMINATED.equals(room.getStatus())) {
 					StompResponse leaveMessage = new StompResponse();
 					leaveMessage.setType(StompMessageType.RESPONSE_ROOM_DESTROYED);
