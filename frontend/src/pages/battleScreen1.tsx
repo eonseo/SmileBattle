@@ -82,6 +82,11 @@ const BattleGame = () => {
   const detectorRef = useRef<SmileDetector | null>(null);
   const [aiResults, setAiResults] = useState<DetectionResult[]>([]);
   const [isAiReady, setIsAiReady] = useState(false);
+  const [showNoFaceWarning, setShowNoFaceWarning] = useState(false);
+  const noFaceStartRef = useRef<number | null>(null);
+  const noFaceForfeitSentRef = useRef(false);
+  const NO_FACE_WARNING_MS = 5000;
+  const NO_FACE_FORFEIT_MS = 10000;
 
   const isMyTurn = attackerId === myUserId;
 
@@ -110,55 +115,110 @@ const BattleGame = () => {
     };
   }, []);
 
-    // --- Smile Detection Logic ---
-    useEffect(() => {
-      // AI가 준비되지 않았거나, 내 턴이거나, 비디오가 없으면 탐지 중지
-      if (!isAiReady || isMyTurn || !localVideoRef.current) {
-        detectorRef.current?.stop();
-        return;
-      }
-  
-      // 방어 턴일 때 탐지 시작
-      const videoEl = localVideoRef.current;
-      console.log('[AI] 방어 턴, 웃음 감지 시작');
-      detectorRef.current?.start(videoEl, (results) => {
-        setAiResults(results);
-  
-        // 웃음이 감지되고 아직 요청을 보내지 않은 경우에만 REQUEST_LAUGHED 전송
-        const smilingResult = results.find(r => r.isSmiling);
-        if (smilingResult && !turnSwapSentRef.current) {
-          console.log('[AI] 웃음 감지! REQUEST_LAUGHED 전송 (확률:', Math.round(smilingResult.smileProb * 100), '%)');
-          turnSwapSentRef.current = true;
-          
-          // WebSocket 상태 확인 후 전송 (수비자: REQUEST_LAUGHED)
-          if (stompClient?.current?.connected && roomId) {
-            stompClient.current.send(
-              `/publish/${roomId}`,
-              JSON.stringify({ type: 'REQUEST_LAUGHED', message: null, data: null }),
-            );
-            console.log('[Battle] REQUEST_LAUGHED 전송 완료');
-          } else {
-            console.warn('[Battle] WebSocket 연결 실패, 재전송 대기');
-            // 재시도: 200ms 후 다시 시도
-            setTimeout(() => {
-              if (stompClient?.current?.connected && roomId) {
-                stompClient.current.send(
-                  `/publish/${roomId}`,
-                  JSON.stringify({ type: 'REQUEST_LAUGHED', message: null, data: null }),
-                );
-                console.log('[Battle] REQUEST_LAUGHED 재전송 완료');
-              }
-            }, 200);
+  // --- Smile + Face Detection Logic ---
+  useEffect(() => {
+    if (!isAiReady || !localVideoRef.current || isMyTurn) {
+      detectorRef.current?.stop();
+      setShowNoFaceWarning(false);
+      noFaceStartRef.current = null;
+      return;
+    }
+
+    const videoEl = localVideoRef.current;
+    console.log('[AI] Face detection started');
+
+    detectorRef.current?.start(videoEl, (results) => {
+      setAiResults(results);
+
+      const isVideoReady = videoEl.readyState >= 2;
+      if (!isVideoReady || showCountdown) {
+        noFaceStartRef.current = null;
+        setShowNoFaceWarning(false);
+      } else {
+        const hasFace = results.length > 0;
+        if (hasFace) {
+          noFaceStartRef.current = null;
+          noFaceForfeitSentRef.current = false;
+          setShowNoFaceWarning(false);
+        } else {
+          if (noFaceStartRef.current === null) {
+            noFaceStartRef.current = performance.now();
+          }
+          const elapsed = performance.now() - noFaceStartRef.current;
+          if (elapsed >= NO_FACE_WARNING_MS) {
+            setShowNoFaceWarning(true);
+          }
+          if (elapsed >= NO_FACE_FORFEIT_MS && !noFaceForfeitSentRef.current) {
+            noFaceForfeitSentRef.current = true;
+
+            if (timerIntervalRef.current) {
+              window.clearInterval(timerIntervalRef.current);
+            }
+
+            if (stompClient?.current?.connected && roomId) {
+              stompClient.current.send(
+                `/publish/${roomId}`,
+                JSON.stringify({
+                  type: 'REQUEST_SURRENDER',
+                  message: 'NO_FACE',
+                  data: { reason: 'NO_FACE', userId: myUserId },
+                }),
+              );
+            }
+
+            if (sessionRef.current) {
+              sessionRef.current.disconnect();
+              sessionRef.current = null;
+            }
+            setSession(null);
+            setPublisher(null);
+            setSubscriber(null);
           }
         }
-      });
-  
-      return () => {
-        console.log('[AI] 턴 변경, 웃음 감지 중지');
-        detectorRef.current?.stop();
-      };
-      // stompClient와 roomId 추가
-    }, [isMyTurn, isAiReady, stompClient, roomId]);
+      }
+
+      const smilingResult = results.find(r => r.isSmiling);
+      if (smilingResult && !turnSwapSentRef.current) {
+        console.log('[AI] 웃음 감지! REQUEST_LAUGHED 전송 (확률:', Math.round(smilingResult.smileProb * 100), '%)');
+        turnSwapSentRef.current = true;
+
+        if (stompClient?.current?.connected && roomId) {
+          stompClient.current.send(
+            `/publish/${roomId}`,
+            JSON.stringify({ type: 'REQUEST_LAUGHED', message: null, data: null }),
+          );
+          console.log('[Battle] REQUEST_LAUGHED 전송 완료');
+        } else {
+          console.warn('[Battle] WebSocket 연결 실패, 재전송 대기');
+          setTimeout(() => {
+            if (stompClient?.current?.connected && roomId) {
+              stompClient.current.send(
+                `/publish/${roomId}`,
+                JSON.stringify({ type: 'REQUEST_LAUGHED', message: null, data: null }),
+              );
+              console.log('[Battle] REQUEST_LAUGHED 재전송 완료');
+            }
+          }, 200);
+        }
+      }
+    });
+
+    return () => {
+      console.log('[AI] Face detection stopped');
+      detectorRef.current?.stop();
+      setShowNoFaceWarning(false);
+      noFaceStartRef.current = null;
+    };
+  }, [
+    isMyTurn,
+    isAiReady,
+    stompClient,
+    roomId,
+    showCountdown,
+    myUserId,
+    NO_FACE_WARNING_MS,
+    NO_FACE_FORFEIT_MS,
+  ]);
 
 
   // --- OpenVidu Setup ---
@@ -520,6 +580,13 @@ const BattleGame = () => {
             playsInline
             className="w-full h-full object-cover scale-x-[-1]"
           />
+          {showNoFaceWarning && (
+            <div className="absolute inset-0 z-10 flex items-center justify-center pointer-events-none">
+              <div className="bg-red-600/30 text-white text-center px-6 py-3 text-sm font-bold rounded-lg shadow-lg">
+                얼굴이 감지되지 않습니다. 5초 내로 얼굴을 화면에 보여주세요. 5초 뒤 자동 패배합니다.
+              </div>
+            </div>
+          )}
           <div className="absolute bottom-5 left-5 bg-black/60 px-3 py-1 rounded text-white text-sm">
             나 · {myScore}점
           </div>

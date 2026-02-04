@@ -40,6 +40,7 @@ export class SmileDetector {
   private onResultsCallback: (results: DetectionResult[]) => void = () => {};
   private processingCanvas: HTMLCanvasElement;
   private frameBuffer: ort.Tensor[] = [];
+  private lastTimestamp = 0;
 
   constructor() {
     this.processingCanvas = document.createElement('canvas');
@@ -95,6 +96,7 @@ export class SmileDetector {
     this.nextTrackerId = 0;
     this.faceTrackers.clear();
     this.frameBuffer = [];
+    this.lastTimestamp = 0;
     console.log('[SmileDetector] Started');
     requestAnimationFrame(this.runDetectionLoop);
   }
@@ -105,6 +107,7 @@ export class SmileDetector {
     // 프레임 버퍼의 모든 텐서 정리 및 버퍼 비우기
     this.frameBuffer.forEach(tensor => tensor?.dispose());
     this.frameBuffer = []; // 확실하게 버퍼를 비웁니다.
+    this.lastTimestamp = 0;
     console.log('[SmileDetector] Stopped');
   }
 
@@ -129,7 +132,13 @@ export class SmileDetector {
     }
 
     try {
-      const detections = this.faceDetector.detectForVideo(this.video, timestamp);
+      if (this.video.videoWidth <= 0 || this.video.videoHeight <= 0) {
+        requestAnimationFrame(this.runDetectionLoop);
+        return;
+      }
+      const safeTimestamp = Math.max(timestamp, this.lastTimestamp + 1);
+      this.lastTimestamp = safeTimestamp;
+      const detections = this.faceDetector.detectForVideo(this.video, safeTimestamp);
       const results: DetectionResult[] = [];
 
       // Process each detected face
