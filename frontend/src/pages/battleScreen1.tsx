@@ -119,7 +119,7 @@ const BattleGame = () => {
 
   // --- Smile + Face Detection Logic ---
   useEffect(() => {
-    if (!isAiReady || !localVideoRef.current) {
+    if (!isAiReady || !localVideoRef.current || isMyTurn) {
       detectorRef.current?.stop();
       setShowNoFaceWarning(false);
       noFaceStartRef.current = null;
