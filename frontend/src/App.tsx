@@ -2,6 +2,7 @@ import { Outlet } from 'react-router-dom'
 import Login from './components/auth/Login'
 import Nickname from './components/auth/SignupNickname'
 import { useModalRouter } from './hooks/useModalRouter'
+
 import SignupProfile from './components/auth/SignupProfile'
 import SignupTerms from './components/auth/SignupTerms'
 import SignupSuccess from './components/auth/SignupSuccess'
@@ -10,6 +11,7 @@ import DeleteAccount from './components/auth/DeleteAccount'
 
 function App() {
   const { modal } = useModalRouter()
+
 
   return (
     <div className="bg-black min-h-screen flex flex-col">
