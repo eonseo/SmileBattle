@@ -29,7 +29,6 @@ project-root/
 │   ├── docker-compose.yml          # Jenkins, Nginx 등 기본 인프라
 │   ├── docker-compose.data.dev.yml # MySQL, Redis, MinIO (Dev)
 │   ├── docker-compose.data.prod.yml # MySQL, Redis, MinIO (Prod)
-│   └── docker-compose.monitoring.yml # Grafana, Loki
 │
 ├── backend/                        # 애플리케이션 스택
 │   ├── docker-compose.yml          # WAS 기본 정의
@@ -186,7 +185,7 @@ docker-compose restart was-blue was-green
 cd infra
 docker-compose up -d                                    # Jenkins, Nginx
 docker-compose -f docker-compose.data.prod.yml up -d           # MySQL, Redis, MinIO
-docker-compose -f docker-compose.monitoring.yml up -d   # Grafana, Loki
+docker-compose --profile monitoring up -d   # Grafana, Loki (in docker-compose.yml)
 ```
 
 **2단계: 애플리케이션 무중단 배포**
