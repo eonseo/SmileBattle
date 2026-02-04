@@ -133,7 +133,7 @@ const BattleGame = () => {
       setAiResults(results);
 
       const isVideoReady = videoEl.readyState >= 2;
-      if (!isVideoReady || showCountdown) {
+      if (!isVideoReady || showCountdown || isMyTurn) {
         noFaceStartRef.current = null;
         setShowNoFaceWarning(false);
       } else {
