@@ -417,6 +417,7 @@ public class RoomService {
 				.isHost(p.getRole().equals(ParticipantRole.HOST) ? true : false)
 				.nickname(p.getUser().getNickname())
 				.userId(p.getUser().getId())
+				.profileImageUrl(generateProfileImageUrl(p.getUser().getProfileImage()))
 				.stats(ParticipantDetailDto.PlayerStats.builder()
 					.totalGames(p.getUser().getTotalGames())
 					.totalWins(p.getUser().getTotalWins())
