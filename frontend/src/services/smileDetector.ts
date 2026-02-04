@@ -8,6 +8,17 @@ const IMAGE_SIZE = 224;
 const SMILE_THRESHOLD = 0.7;
 const SMILE_CONFIRM_DURATION = 0.2; // seconds
 
+// [필수] ONNX Runtime이 Node.js로 오해하지 않게 완전히 속이기
+if (typeof window !== 'undefined') {
+    // 1. process 객체를 브라우저처럼 보이게 조작
+    const win = window as any;
+    if (win.process && win.process.versions) {
+        // Node.js 버전을 없애버려서 브라우저 환경으로 인식하게 유도
+        delete win.process.versions.node;
+    }
+}
+
+
 export interface DetectionResult {
   id: number;
   box: {
@@ -50,7 +61,9 @@ export class SmileDetector {
   async initialize(): Promise<void> {
     console.log('[SmileDetector] Initializing...');
     try {
-      // Set WASM paths for ONNX Runtime
+      ort.env.wasm.proxy = false; 
+      ort.env.wasm.numThreads = 1; 
+
       ort.env.wasm.wasmPaths = '/ort-wasm/';
       ort.env.logLevel = 'warning';
 
@@ -59,8 +72,15 @@ export class SmileDetector {
       this.session = await ort.InferenceSession.create(modelPath, {
         executionProviders: ['wasm'],
         graphOptimizationLevel: 'all',
+        // --- 아래 5줄 추가 ---
+        extra: {
+          session: {
+            num_threads: "1"
+          }
+        }
       });
       console.log('[SmileDetector] ONNX model loaded');
+
 
       // Load MediaPipe Face Detector
       const vision = await FilesetResolver.forVisionTasks(
