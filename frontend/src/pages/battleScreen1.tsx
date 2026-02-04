@@ -5,6 +5,8 @@ import { userStore } from '../stores/userStore';
 import { mediaDeviceStore } from '../stores/mediaDeviceStore';
 import { useWebSocket } from '../context/WebsocketContext';
 import { SmileDetector, type DetectionResult } from '../services/smileDetector';
+import { useBlockCapture } from '../hooks/useBlockCapture';
+import { CaptureWarningModal } from '../components/CaptureWarningModal';
 
 interface Participant {
   userId: string;
@@ -40,6 +42,7 @@ const BattleGame = () => {
 
   const { token, participants, battleStartData } = (location.state as LocationState) || {};
   console.log(location.state)
+  const { open: captureOpen, close: captureClose } = useBlockCapture();
 
   // Game state
   const [attackerId, setAttackerId] = useState<string>(battleStartData?.attackerId || '');
@@ -710,6 +713,7 @@ const BattleGame = () => {
           </div>
         </div>
       )}
+      <CaptureWarningModal open={captureOpen} onClose={captureClose} />
     </div>
   );
 };
