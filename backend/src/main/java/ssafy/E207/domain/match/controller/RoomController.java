@@ -97,6 +97,7 @@ public class RoomController {
 	// 명시적으로 참가자 퇴장 처리
 	@PostMapping("/room/{roomId}/exit")
 	public ResTemplate<?> handleExit(@AuthenticationPrincipal UserPrincipal principal, @PathVariable Long roomId) {
+		System.out.println("detected participant exit:"+principal);
 		roomService.handleUserExit(roomId, principal.getUserId());
 		return ResTemplate.success(HttpStatus.OK, "방 퇴장 성공", null);
 	}
