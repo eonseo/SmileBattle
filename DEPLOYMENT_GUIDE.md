@@ -137,8 +137,20 @@ sudo apt install make -y
 | `OPENVIDU_SECRET` | OpenVidu 시크릿 | OpenVidu 설치 시 생성 |
 | `GRAFANA_ADMIN_*` | Grafana 인증 | 모니터링 접근용 |
 | `VITE_API_URL` | Frontend API 경로 | `/api` |
+| `APP_CORS_ALLOWED_ORIGINS` | CORS 허용 도메인 | `https://i14e207.p.ssafy.io` |
+| `MINIO_EXTERNAL_ENDPOINT` | MinIO 외부 접근 (Presigned) | `https://.../objects` |
+| `DOCKER_GID` | Docker Group ID | `988` (호스트 GID) |
 
-#### 초기 설정 및 보안
+#### MinIO 설정 (중요)
+142: 
+143: MinIO는 Nginx를 통해 외부에서 접근 가능해야 합니다 (`/objects/` 경로).
+144: 프로필 이미지 등의 공개 리소스가 정상적으로 로드되려면 **Bucket Policy**를 `Public`으로 설정해야 합니다.
+145: 
+146: 1. MinIO Console 접속 (`https://도메인:9001` 또는 포트 포워딩)
+147: 2. Buckets -> `profile-images` (예시) 클릭
+148: 3. Access Policy를 `Public` (Read Only)으로 설정
+149: 
+150: #### 초기 설정 및 보안
 
 ```bash
 # 1. 프로젝트 루트에 환경 변수 파일 생성
