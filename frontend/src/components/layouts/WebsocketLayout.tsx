@@ -64,10 +64,28 @@ function WebsocketLayout() {
     return () => disconnect();
   }, [connect, disconnect]);
 
+  // 페이지 리로드/닫기 시 WebSocket 즉시 정리
+  // → 백엔드가 구 세션 끊김을 즉시 감지하여, 재접속 후 지연 퇴장 방지
+  useEffect(() => {
+    const handleBeforeUnload = () => {
+      if (stompClient.current) {
+        try {
+          stompClient.current.disconnect();
+        } catch (e) { /* ignore */ }
+        stompClient.current = null;
+      }
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, []);
+
   // 로그아웃 시(accessToken 제거) 즉시 WebSocket 연결 해제
   useEffect(() => {
-    if (!accessToken && stompClient.current?.connected) {
-      disconnect();
+    if (!accessToken) {
+      if (stompClient.current?.connected) {
+        disconnect();
+      }
+      setIsAttempted(true);
     }
   }, [accessToken, disconnect]);
 

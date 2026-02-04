@@ -34,7 +34,7 @@ const BattleGame = () => {
   const location = useLocation();
   const navigate = useNavigate();
   const { roomId } = useParams<{ roomId: string }>();
-  const { id: myUserId } = userStore();
+  const { id: myUserId, accessToken } = userStore();
   const { currentCameraId, currentMicId } = mediaDeviceStore();
   const { stompClient, isConnected } = useWebSocket();
 
@@ -55,6 +55,7 @@ const BattleGame = () => {
   const allowNavigationRef = useRef(false);
   const blocker = useBlocker(({ nextLocation }) => {
     if (allowNavigationRef.current) return false;
+    if (!userStore.getState().accessToken) return false;
     if (nextLocation.pathname === '/battle-result') return false;
     return true;
   });
@@ -65,6 +66,7 @@ const BattleGame = () => {
       setShowQuitModal(true);
     }
   }, [blocker.state]);
+
 
   // OpenVidu state
   const [session, setSession] = useState<Session | null>(null);
@@ -267,6 +269,15 @@ const BattleGame = () => {
       setSubscriber(null);
     }
   }, []);
+
+  // 로그아웃 감지 → 즉시 로비로 이동
+  useEffect(() => {
+    if (!accessToken) {
+      allowNavigationRef.current = true;
+      disconnectSession();
+      navigate('/');
+    }
+  }, [accessToken, disconnectSession, navigate]);
 
   // --- WebSocket subscription ---
   const handleSocketMessage = useCallback((payload: { type: string; message: string; data: Record<string, unknown> | null }) => {
