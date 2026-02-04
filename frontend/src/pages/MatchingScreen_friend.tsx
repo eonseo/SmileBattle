@@ -6,13 +6,20 @@ import { userStore } from '../stores/userStore';
 import { mediaDeviceStore } from '../stores/mediaDeviceStore';
 import VideoPreview from '../components/VideoPreview';
 
+interface ParticipantStats {
+  totalGames: number;
+  totalWins: number;
+  totalLosses: number;
+  totalDraws: number;
+  currentWinStreak: number;
+}
+
 interface Participant {
   userId: string;
   nickname: string;
   ready: boolean;
   host: boolean;
-  totalWins?: number;
-  totalLosses?: number;
+  stats?: ParticipantStats;
   profileImageUrl?: string | null;
 }
 
@@ -145,9 +152,8 @@ const InviteModal: React.FC<{ isOpen: boolean; onClose: () => void; roomLink: st
 
         <button
           onClick={handleCopy}
-          className={`w-full py-4 rounded-xl font-bold text-lg flex items-center justify-center gap-3 transition-all transform active:scale-95 ${
-            copied ? 'bg-white text-black' : 'bg-[#00ff88] text-black hover:bg-[#00dd77]'
-          }`}
+          className={`w-full py-4 rounded-xl font-bold text-lg flex items-center justify-center gap-3 transition-all transform active:scale-95 ${copied ? 'bg-white text-black' : 'bg-[#00ff88] text-black hover:bg-[#00dd77]'
+            }`}
         >
           {copied ? <FaCheck /> : <FaCopy />}
           {copied ? '복사 완료!' : '링크 복사하기'}
@@ -253,11 +259,11 @@ const RoomMatchingScreen: React.FC = () => {
         case 'RESPONSE_PARTICIPANT_JOINED': {
           console.log('[MatchingRoom] PARTICIPANT_JOINED:', payload.data);
           if (payload.data) {
-            const { userId, nickname: joinedNickname } = payload.data as { userId: string; nickname: string };
+            const { userId, nickname: joinedNickname, stats: joinedStats, profileImageUrl: joinedProfileImage } = payload.data as { userId: string; nickname: string; stats?: ParticipantStats; profileImageUrl?: string | null };
             setParticipants((prev) => {
               if (prev.some((p) => p.userId === userId)) return prev;
               console.log('[MatchingRoom] 참가자 추가:', joinedNickname);
-              return [...prev, { userId, nickname: joinedNickname, ready: false, host: false }];
+              return [...prev, { userId, nickname: joinedNickname, ready: false, host: false, stats: joinedStats, profileImageUrl: joinedProfileImage }];
             });
           }
           break;
@@ -384,17 +390,17 @@ const RoomMatchingScreen: React.FC = () => {
               const isMe = participant.userId === myId;
               const data: PlayerData = isMe
                 ? {
-                    nickname: nickname || participant.nickname || '나',
-                    wins: totalWins,
-                    losses: totalLosses,
-                    profileImageUrl: profileImage,
-                  }
+                  nickname: nickname || participant.nickname || '나',
+                  wins: totalWins,
+                  losses: totalLosses,
+                  profileImageUrl: profileImage,
+                }
                 : {
-                    nickname: participant.nickname || '상대방',
-                    wins: participant.totalWins ?? 0,
-                    losses: participant.totalLosses ?? 0,
-                    profileImageUrl: participant.profileImageUrl ?? null,
-                  };
+                  nickname: participant.nickname || '상대방',
+                  wins: participant.stats?.totalWins ?? 0,
+                  losses: participant.stats?.totalLosses ?? 0,
+                  profileImageUrl: participant.profileImageUrl ?? null,
+                };
 
               // 호스트는 항상 Ready 상태로 표시
               const readyState = participant.host ? true : (isMe ? isMyReady : isOpponentReady);
@@ -428,11 +434,10 @@ const RoomMatchingScreen: React.FC = () => {
               <button
                 onClick={handleStartGame}
                 disabled={isStartDisabled}
-                className={`justify-self-center py-4 px-12 md:py-5 md:px-20 text-lg md:text-xl font-bold rounded-xl border-[3px] transition-all transform active:scale-95 ${
-                  isStartDisabled
+                className={`justify-self-center py-4 px-12 md:py-5 md:px-20 text-lg md:text-xl font-bold rounded-xl border-[3px] transition-all transform active:scale-95 ${isStartDisabled
                     ? 'border-white/10 text-white/20 cursor-not-allowed'
                     : 'border-[#00ff88] bg-[#00ff88] text-black hover:bg-[#00dd77]'
-                }`}
+                  }`}
               >
                 게임 시작
               </button>
@@ -441,13 +446,12 @@ const RoomMatchingScreen: React.FC = () => {
               <button
                 onClick={handleReady}
                 disabled={isReadyDisabled}
-                className={`justify-self-center py-4 px-12 md:py-5 md:px-20 text-lg md:text-xl font-bold rounded-xl border-[3px] transition-all transform active:scale-95 ${
-                  isReadyDisabled
+                className={`justify-self-center py-4 px-12 md:py-5 md:px-20 text-lg md:text-xl font-bold rounded-xl border-[3px] transition-all transform active:scale-95 ${isReadyDisabled
                     ? 'border-white/10 text-white/20 cursor-not-allowed'
                     : isMyReady
                       ? 'border-[#00ff88] text-[#00ff88] hover:bg-[#00ff88]/10'
                       : 'border-[#00ff88] bg-[#00ff88] text-black hover:bg-[#00dd77]'
-                }`}
+                  }`}
               >
                 {isMyReady ? '취소' : 'READY'}
               </button>

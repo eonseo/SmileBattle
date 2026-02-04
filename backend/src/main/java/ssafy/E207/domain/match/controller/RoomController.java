@@ -21,6 +21,7 @@ import io.openvidu.java.client.OpenViduJavaClientException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
+import ssafy.E207.domain.auth.entity.User;
 import ssafy.E207.domain.match.dto.request.RoomCreateRequest;
 import ssafy.E207.domain.match.dto.request.RoomJoinByCodeRequest;
 import ssafy.E207.domain.match.dto.response.RoomCreateResponse;
@@ -38,7 +39,7 @@ public class RoomController {
 
 	// openVidu 웹훅
 	// 세션(방) 종료, 참가자 퇴장 처리
-	@PostMapping("/webhook")
+	@PostMapping("/api/webhook")
 	public ResponseEntity<String> handleWebhook(@RequestBody JSONObject json) {
 		System.out.println("Webhook Received: " + json.toJSONString());
 		roomService.handleWebhook(json);
@@ -91,5 +92,13 @@ public class RoomController {
 	public ResTemplate<?> getRoomCode(@AuthenticationPrincipal UserPrincipal principal, @PathVariable Long roomId) {
 		String roomCode = roomService.verifyAndRetrieveRoomCode(principal.getUserId(), roomId);
 		return ResTemplate.success(HttpStatus.OK, "방 코드 조회 성공", Map.of("roomCode", roomCode));
+	}
+
+	// 명시적으로 참가자 퇴장 처리
+	@PostMapping("/room/{roomId}/exit")
+	public ResTemplate<?> handleExit(@AuthenticationPrincipal UserPrincipal principal, @PathVariable Long roomId) {
+		System.out.println("detected participant exit:"+principal);
+		roomService.handleUserExit(roomId, principal.getUserId());
+		return ResTemplate.success(HttpStatus.OK, "방 퇴장 성공", null);
 	}
 }

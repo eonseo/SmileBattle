@@ -47,7 +47,8 @@ public class UserService {
 
         return MyInfoResponse.from(
                 user,
-                profileImageUrl
+                profileImageUrl,
+                recentResults
         );
     }
 

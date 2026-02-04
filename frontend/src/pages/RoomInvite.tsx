@@ -13,6 +13,7 @@ interface JoinByCodeResponse {
     nickname: string;
     ready: boolean;
     host: boolean;
+    profileImageUrl?: string | null;
   }[];
 }
 
@@ -77,16 +78,16 @@ function RoomInvite() {
         });
       } catch (error) {
         console.error('초대 코드 입장 실패:', error);
-        const message =
+        const message: string =
           typeof error === 'object' &&
           error !== null &&
           'response' in error &&
           (error as { response?: { data?: { message?: string } } }).response?.data?.message
-            ? (error as { response?: { data?: { message?: string } } }).response?.data?.message
+            ? (error as { response?: { data?: { message?: string } } }).response!.data!.message!
             : error instanceof Error
               ? error.message
               : '초대 코드로 방에 들어갈 수 없습니다.';
-        setErrorMessage(message);
+        setErrorMessage(message ?? null);
       }
     };
 

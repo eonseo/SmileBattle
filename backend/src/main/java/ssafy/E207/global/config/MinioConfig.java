@@ -28,6 +28,14 @@ public class MinioConfig {
                 .build();
     }
 
+    /**
+     * ⚠️ 사용 중단: minioExternalClient는 Nginx를 거쳐 XML 파싱 에러 발생
+     *
+     * 대신 minioClient를 사용하여 presigned URL을 생성한 후,
+     * URL의 도메인 부분만 externalEndpoint로 교체하는 방식 사용
+     * (MinioService.generatePresignedUrl 참조)
+     */
+    /*
     @Bean
     public MinioClient minioExternalClient() {
         // MinIO Client는 endpoint에 Path(예: /objects)가 들어가는 것을 허용하지 않음
@@ -46,4 +54,5 @@ public class MinioConfig {
                 .credentials(accessKey, secretKey)
                 .build();
     }
+    */
 }
