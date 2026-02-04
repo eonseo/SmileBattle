@@ -1,4 +1,4 @@
-import { Link } from "react-router-dom"
+import { Link, useLocation, useNavigate } from "react-router-dom"
 import wootjimaLogo from "../assets/brand/wootjima-logo.png.png"
 import { useModalRouter } from "../hooks/useModalRouter"
 import { userStore } from "../stores/userStore"
@@ -6,6 +6,8 @@ import { useEffect, useRef, useState } from "react"
 import { api } from "../lib/axios"
 
 function Navigation() {
+    const navigate = useNavigate()
+    const location = useLocation()
     const { openModal } = useModalRouter()
     const { nickname, profileImage, accessToken, logout } = userStore()
     const [showProfileMenu, setShowProfileMenu] = useState(false)
@@ -40,6 +42,7 @@ function Navigation() {
             console.error('로그아웃 API 실패:', error)
         }
         logout()
+        navigate('/')
     }
 
     return (
@@ -62,20 +65,20 @@ function Navigation() {
                         </div>
 
                         <div className="flex gap-[clamp(12px,1.8vw,28px)]">
-                            <Link 
-                                to='/' 
+                            <Link
+                                to='/'
                                 className={`text-[clamp(12px,1.1vw,16px)] font-medium transition-colors ${
-                                    location.pathname === '/' 
+                                    location.pathname === '/'
                                         ? 'text-white'
                                         : 'text-gray-400 hover:text-white'
                                 }`}
                             >
                                 Random
                             </Link>
-                            <Link 
-                                to='/room' 
+                            <Link
+                                to='/room'
                                 className={`text-[clamp(12px,1.1vw,16px)] font-medium transition-colors ${
-                                    location.pathname === '/room' 
+                                    location.pathname === '/room'
                                         ? 'text-white'
                                         : 'text-gray-400 hover:text-white'
                                 }`}

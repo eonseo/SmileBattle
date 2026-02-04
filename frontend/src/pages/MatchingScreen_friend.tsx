@@ -1,10 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useLocation, useNavigate, useParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams, useBlocker } from 'react-router-dom';
 import { FaCheck, FaCopy, FaCrown, FaSignal, FaTimes, FaUserCircle, FaUserPlus } from 'react-icons/fa';
 import { useWebSocket } from '../context/WebsocketContext';
 import { userStore } from '../stores/userStore';
 import { mediaDeviceStore } from '../stores/mediaDeviceStore';
 import VideoPreview from '../components/VideoPreview';
+import { api } from '../lib/axios';
 
 interface ParticipantStats {
   totalGames: number;
@@ -179,13 +180,45 @@ const RoomMatchingScreen: React.FC = () => {
   const [isGameStarting, setIsGameStarting] = useState(false);
   const battleStartSentRef = useRef(false);
   const myIdRef = useRef(myId);
+  const participantsRef = useRef(participants);
+
+  // exit API 호출 여부 추적: 언마운트 시 STOMP UNSUBSCRIBE 즉시 전송을 방지
+  const exitCalledRef = useRef(false);
+
+  // Nav 클릭 시 방 퇴장 처리: exit API 호출 후 네비게이션 진행 (WebSocket 연결 유지)
+  const blocker = useBlocker(({ nextLocation }) => {
+    if (!userStore.getState().accessToken) return false;
+    if (nextLocation.pathname.startsWith('/countdown/')) return false;
+    if (nextLocation.pathname.startsWith('/battle/')) return false;
+    if (nextLocation.pathname === '/battle-result') return false;
+    if (nextLocation.pathname === '/match-load') return false;
+    return true;
+  });
+
+  useEffect(() => {
+    if (blocker.state === 'blocked') {
+      exitCalledRef.current = true;
+      if (roomId) {
+        api.post(`/room/${roomId}/exit`)
+          .catch((err) => console.error('퇴장 API 실패:', err))
+          .finally(() => blocker.proceed());
+      } else {
+        blocker.proceed();
+      }
+    }
+  }, [blocker, roomId]);
 
   // myId가 변경되면 ref도 업데이트
   useEffect(() => {
     myIdRef.current = myId;
   }, [myId]);
 
-  const isDeviceReady = Boolean(cameraStream && micStream);
+  // participants가 변경되면 ref도 업데이트
+  useEffect(() => {
+    participantsRef.current = participants;
+  }, [participants]);
+
+  const isDeviceReady = Boolean(cameraStream && micStream && currentMicId);
   const myParticipant = participants.find((p) => p.userId === myId);
   const hostParticipant = participants.find((p) => p.host);
   const opponent = participants.find((p) => p.userId !== myId);
@@ -282,11 +315,21 @@ const RoomMatchingScreen: React.FC = () => {
           if (payload.data) {
             const { prevHostId, nextHostId } = payload.data as { prevHostId: string; nextHostId: string };
             setParticipants((prev) =>
-              prev.map((p) => ({
-                ...p,
-                host: p.userId === nextHostId ? true : p.userId === prevHostId ? false : p.host,
-              }))
+              prev
+                .filter((p) => p.userId !== prevHostId) // 이전 호스트 제거 (퇴장)
+                .map((p) => ({
+                  ...p,
+                  host: p.userId === nextHostId ? true : p.host,
+                }))
             );
+            // 내가 새 호스트가 되면 Ready 상태로 전환
+            if (nextHostId === myIdRef.current) {
+              setIsMyReady(true);
+            }
+            // 이전 호스트가 상대방이었으면 ready 초기화
+            if (prevHostId !== myIdRef.current) {
+              setIsOpponentReady(false);
+            }
           }
           break;
         }
@@ -295,7 +338,7 @@ const RoomMatchingScreen: React.FC = () => {
             state: {
               token,
               roomName,
-              participants,
+              participants: participantsRef.current,
               battleStartData: payload.data,
             },
           });
@@ -310,27 +353,35 @@ const RoomMatchingScreen: React.FC = () => {
           break;
       }
     },
-    [navigate, participants, roomId, roomName, token]
+    [navigate, roomId, roomName, token]
   );
 
   useEffect(() => {
     if (!isConnected || !stompClient?.current?.connected || !roomId) return;
 
     console.log('[MatchingRoom] 소켓 구독 시작 - roomId:', roomId, 'myIdRef:', myIdRef.current);
-    const subscription = stompClient.current.subscribe(`/topic/${roomId}`, (msg) =>
-      handleSocketMessage(JSON.parse(msg.body))
-    );
+    let active = true;
+
+    const subscription = stompClient.current.subscribe(`/topic/${roomId}`, (msg) => {
+      if (!active) return;
+      handleSocketMessage(JSON.parse(msg.body));
+    });
 
     const errorSubscription = stompClient.current.subscribe(`/user/queue/errors/${roomId}`, (message) => {
+      if (!active) return;
       const errorData = JSON.parse(message.body);
       console.error('소켓 에러:', errorData.message);
     });
 
     return () => {
-      if (stompClient.current?.connected) {
+      active = false;
+      if (!exitCalledRef.current && stompClient.current?.connected) {
+        // 일반 cleanup (의존성 변경 등): 즉시 구독 해지
         subscription.unsubscribe();
         errorSubscription.unsubscribe();
       }
+      // exit API로 나가는 경우: STOMP UNSUBSCRIBE를 보내지 않음
+      // → 백엔드 이중 퇴장 방지, 구독은 WebSocket 연결 종료 시 자동 정리
     };
   }, [handleSocketMessage, isConnected, roomId, stompClient]);
 
@@ -402,8 +453,10 @@ const RoomMatchingScreen: React.FC = () => {
                   profileImageUrl: participant.profileImageUrl ?? null,
                 };
 
-              // 호스트는 항상 Ready 상태로 표시
-              const readyState = participant.host ? true : (isMe ? isMyReady : isOpponentReady);
+              // 호스트는 Ready 상태로 표시 (본인 화면은 디바이스 설정 완료 후에만)
+              const readyState = participant.host
+                ? (isMe ? isDeviceReady : true)
+                : (isMe ? isMyReady : isOpponentReady);
 
               const previewContent = isMe && !isDeviceReady ? (
                 <div className="relative w-full">
@@ -424,6 +477,17 @@ const RoomMatchingScreen: React.FC = () => {
                 />
               );
             })}
+          {/* 상대가 나간 후 빈 슬롯 표시 */}
+          {orderedParticipants.filter((p) => p.userId).length === 1 && (
+            <PlayerScreen
+              nickname=""
+              wins={0}
+              losses={0}
+              isHost={false}
+              isReady={false}
+              isEmpty={true}
+            />
+          )}
         </div>
 
         <div className="w-full max-w-6xl flex flex-col gap-3">
