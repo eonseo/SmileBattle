@@ -4,6 +4,8 @@ import { OpenVidu, Session, Publisher, Subscriber } from 'openvidu-browser';
 import { userStore } from '../stores/userStore';
 import { mediaDeviceStore } from '../stores/mediaDeviceStore';
 import { useWebSocket } from '../context/WebsocketContext';
+import { useBlockCapture } from '../hooks/useBlockCapture';
+import { CaptureWarningModal } from '../components/CaptureWarningModal';
 import { SmileDetector, type DetectionResult } from '../services/smileDetector';
 
 interface Participant {
@@ -34,11 +36,12 @@ const BattleGame = () => {
   const location = useLocation();
   const navigate = useNavigate();
   const { roomId } = useParams<{ roomId: string }>();
-  const { id: myUserId } = userStore();
+  const { id: myUserId, accessToken } = userStore();
   const { currentCameraId, currentMicId } = mediaDeviceStore();
   const { stompClient, isConnected } = useWebSocket();
 
   const { token, participants, battleStartData } = (location.state as LocationState) || {};
+  const { open: captureOpen, close: captureClose } = useBlockCapture();
 
   // Game state
   const [attackerId, setAttackerId] = useState<string>(battleStartData?.attackerId || '');
@@ -54,6 +57,7 @@ const BattleGame = () => {
   const allowNavigationRef = useRef(false);
   const blocker = useBlocker(({ nextLocation }) => {
     if (allowNavigationRef.current) return false;
+    if (!userStore.getState().accessToken) return false;
     if (nextLocation.pathname === '/battle-result') return false;
     return true;
   });
@@ -64,6 +68,7 @@ const BattleGame = () => {
       setShowQuitModal(true);
     }
   }, [blocker.state]);
+
 
   // OpenVidu state
   const [session, setSession] = useState<Session | null>(null);
@@ -106,7 +111,8 @@ const BattleGame = () => {
     setupDetector();
 
     return () => {
-      detectorRef.current?.stop();
+      detectorRef.current?.dispose();
+      detectorRef.current = null;
       console.log('[AI] Smile Detector 정리');
     };
   }, []);
@@ -325,6 +331,15 @@ const BattleGame = () => {
       setSubscriber(null);
     }
   }, []);
+
+  // 로그아웃 감지 → 즉시 로비로 이동
+  useEffect(() => {
+    if (!accessToken) {
+      allowNavigationRef.current = true;
+      disconnectSession();
+      navigate('/');
+    }
+  }, [accessToken, disconnectSession, navigate]);
 
   // --- WebSocket subscription ---
   const handleSocketMessage = useCallback((payload: { type: string; message: string; data: Record<string, unknown> | null }) => {
@@ -697,6 +712,7 @@ const BattleGame = () => {
           </div>
         </div>
       )}
+      <CaptureWarningModal open={captureOpen} onClose={captureClose} />
     </div>
   );
 };
