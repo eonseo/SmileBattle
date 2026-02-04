@@ -5,6 +5,7 @@ import { useWebSocket } from '../context/WebsocketContext';
 import { userStore } from '../stores/userStore';
 import { mediaDeviceStore } from '../stores/mediaDeviceStore';
 import VideoPreview from '../components/VideoPreview';
+import { api } from '../lib/axios';
 
 interface ParticipantStats {
   totalGames: number;
@@ -170,7 +171,7 @@ const RoomMatchingScreen: React.FC = () => {
   const { participants: initialParticipants, token, roomName, roomCode } = (location.state as LocationState) || {};
   const { id: myId, nickname, totalWins, totalLosses, profileImage, accessToken, fetchUserData } = userStore();
   const { currentCameraId, currentMicId, cameraStream, micStream } = mediaDeviceStore();
-  const { stompClient, isConnected, disconnect, connect } = useWebSocket();
+  const { stompClient, isConnected } = useWebSocket();
 
   const [participants, setParticipants] = useState<Participant[]>(initialParticipants || []);
   const [isMyReady, setIsMyReady] = useState(false);
@@ -181,8 +182,12 @@ const RoomMatchingScreen: React.FC = () => {
   const myIdRef = useRef(myId);
   const participantsRef = useRef(participants);
 
-  // Nav 클릭 시 방 퇴장 처리: WebSocket 연결 해제 → 백엔드 handleUserExit 트리거
+  // exit API 호출 여부 추적: 언마운트 시 STOMP UNSUBSCRIBE 즉시 전송을 방지
+  const exitCalledRef = useRef(false);
+
+  // Nav 클릭 시 방 퇴장 처리: exit API 호출 후 네비게이션 진행 (WebSocket 연결 유지)
   const blocker = useBlocker(({ nextLocation }) => {
+    if (!userStore.getState().accessToken) return false;
     if (nextLocation.pathname.startsWith('/countdown/')) return false;
     if (nextLocation.pathname.startsWith('/battle/')) return false;
     if (nextLocation.pathname === '/battle-result') return false;
@@ -192,11 +197,16 @@ const RoomMatchingScreen: React.FC = () => {
 
   useEffect(() => {
     if (blocker.state === 'blocked') {
-      disconnect();
-      setTimeout(() => connect(), 500);
-      blocker.proceed();
+      exitCalledRef.current = true;
+      if (roomId) {
+        api.post(`/room/${roomId}/exit`)
+          .catch((err) => console.error('퇴장 API 실패:', err))
+          .finally(() => blocker.proceed());
+      } else {
+        blocker.proceed();
+      }
     }
-  }, [blocker, disconnect, connect]);
+  }, [blocker, roomId]);
 
   // myId가 변경되면 ref도 업데이트
   useEffect(() => {
@@ -350,20 +360,28 @@ const RoomMatchingScreen: React.FC = () => {
     if (!isConnected || !stompClient?.current?.connected || !roomId) return;
 
     console.log('[MatchingRoom] 소켓 구독 시작 - roomId:', roomId, 'myIdRef:', myIdRef.current);
-    const subscription = stompClient.current.subscribe(`/topic/${roomId}`, (msg) =>
-      handleSocketMessage(JSON.parse(msg.body))
-    );
+    let active = true;
+
+    const subscription = stompClient.current.subscribe(`/topic/${roomId}`, (msg) => {
+      if (!active) return;
+      handleSocketMessage(JSON.parse(msg.body));
+    });
 
     const errorSubscription = stompClient.current.subscribe(`/user/queue/errors/${roomId}`, (message) => {
+      if (!active) return;
       const errorData = JSON.parse(message.body);
       console.error('소켓 에러:', errorData.message);
     });
 
     return () => {
-      if (stompClient.current?.connected) {
+      active = false;
+      if (!exitCalledRef.current && stompClient.current?.connected) {
+        // 일반 cleanup (의존성 변경 등): 즉시 구독 해지
         subscription.unsubscribe();
         errorSubscription.unsubscribe();
       }
+      // exit API로 나가는 경우: STOMP UNSUBSCRIBE를 보내지 않음
+      // → 백엔드 이중 퇴장 방지, 구독은 WebSocket 연결 종료 시 자동 정리
     };
   }, [handleSocketMessage, isConnected, roomId, stompClient]);
 
