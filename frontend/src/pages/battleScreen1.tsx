@@ -119,7 +119,7 @@ const BattleGame = () => {
 
   // --- Smile + Face Detection Logic ---
   useEffect(() => {
-    if (!isAiReady || !localVideoRef.current || isMyTurn) {
+    if (!isAiReady || !localVideoRef.current) {
       detectorRef.current?.stop();
       setShowNoFaceWarning(false);
       noFaceStartRef.current = null;
@@ -179,28 +179,30 @@ const BattleGame = () => {
         }
       }
 
-      const smilingResult = results.find(r => r.isSmiling);
-      if (smilingResult && !turnSwapSentRef.current) {
-        console.log('[AI] 웃음 감지! REQUEST_LAUGHED 전송 (확률:', Math.round(smilingResult.smileProb * 100), '%)');
-        turnSwapSentRef.current = true;
+      if (!isMyTurn) {
+        const smilingResult = results.find(r => r.isSmiling);
+        if (smilingResult && !turnSwapSentRef.current) {
+          console.log('[AI] 웃음 감지! REQUEST_LAUGHED 전송 (확률:', Math.round(smilingResult.smileProb * 100), '%)');
+          turnSwapSentRef.current = true;
 
-        if (stompClient?.current?.connected && roomId) {
-          stompClient.current.send(
-            `/publish/${roomId}`,
-            JSON.stringify({ type: 'REQUEST_LAUGHED', message: null, data: null }),
-          );
-          console.log('[Battle] REQUEST_LAUGHED 전송 완료');
-        } else {
-          console.warn('[Battle] WebSocket 연결 실패, 재전송 대기');
-          setTimeout(() => {
-            if (stompClient?.current?.connected && roomId) {
-              stompClient.current.send(
-                `/publish/${roomId}`,
-                JSON.stringify({ type: 'REQUEST_LAUGHED', message: null, data: null }),
-              );
-              console.log('[Battle] REQUEST_LAUGHED 재전송 완료');
-            }
-          }, 200);
+          if (stompClient?.current?.connected && roomId) {
+            stompClient.current.send(
+              `/publish/${roomId}`,
+              JSON.stringify({ type: 'REQUEST_LAUGHED', message: null, data: null }),
+            );
+            console.log('[Battle] REQUEST_LAUGHED 전송 완료');
+          } else {
+            console.warn('[Battle] WebSocket 연결 실패, 재전송 대기');
+            setTimeout(() => {
+              if (stompClient?.current?.connected && roomId) {
+                stompClient.current.send(
+                  `/publish/${roomId}`,
+                  JSON.stringify({ type: 'REQUEST_LAUGHED', message: null, data: null }),
+                );
+                console.log('[Battle] REQUEST_LAUGHED 재전송 완료');
+              }
+            }, 200);
+          }
         }
       }
     });
