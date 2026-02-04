@@ -60,7 +60,7 @@ function Room() {
                 id: number
                 name: string
                 token: string
-                participants: { userId: string; nickname: string; ready: boolean; host: boolean }[]
+                participants: { userId: string; nickname: string; ready: boolean; host: boolean; profileImageUrl?: string | null }[]
             }
 
             const codeRes = await api.get(`/room/${created.id}/code`)
@@ -168,8 +168,8 @@ function Room() {
                         <button
                             disabled={!currentCameraId || !currentMicId}
                             className={`w-full py-[clamp(7.5px,1.2vw,18px)] rounded-full font-bold text-[clamp(12px,1.1vw,16px)] transition-all ${currentCameraId && currentMicId
-                                    ? 'bg-white text-black hover:bg-gray-100'
-                                    : 'bg-gray-700 text-gray-400 cursor-not-allowed opacity-70'
+                                ? 'bg-white text-black hover:bg-gray-100'
+                                : 'bg-gray-700 text-gray-400 cursor-not-allowed opacity-70'
                                 }`}
                             onClick={handleCreateRoom}
                         >

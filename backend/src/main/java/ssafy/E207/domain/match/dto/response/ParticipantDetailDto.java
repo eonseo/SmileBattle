@@ -12,6 +12,7 @@ public class ParticipantDetailDto {
 	private String nickname;
 	private boolean isHost;
 	private boolean isReady;
+	private String profileImageUrl;
 	private PlayerStats stats; // 내부 클래스를 필드로 사용
 
 	@Getter

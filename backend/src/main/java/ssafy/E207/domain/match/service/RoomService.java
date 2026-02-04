@@ -48,6 +48,7 @@ import ssafy.E207.global.common.enums.RoomStatus;
 import ssafy.E207.global.common.enums.RoomType;
 import ssafy.E207.domain.match.repository.RoomParticipantRepository;
 import ssafy.E207.domain.match.repository.RoomRepository;
+import ssafy.E207.global.config.MinioConfig;
 import ssafy.E207.domain.match.exception.InvalidRoomException;
 import ssafy.E207.domain.match.exception.NotFoundRoomException;
 import ssafy.E207.global.error.exception.NotFoundUserException;
@@ -60,6 +61,7 @@ public class RoomService {
 	private final RoomRepository roomRepository;
 	private final RoomParticipantRepository roomParticipantRepository;
 	private final SimpMessageSendingOperations messageTemplate;
+	private final MinioConfig minioConfig;
 	private OpenVidu openVidu;
 
 	// Map<세션고유식별자, 세션>
@@ -319,6 +321,7 @@ public class RoomService {
 			.isHost(false)
 			.nickname(p1.getUser().getNickname())
 			.userId(p1.getUser().getId())
+			.profileImageUrl(generateProfileImageUrl(p1.getUser().getProfileImage()))
 			.stats(ParticipantDetailDto.PlayerStats.builder()
 				.totalGames(p1.getUser().getTotalGames())
 				.totalWins(p1.getUser().getTotalWins())
@@ -335,6 +338,7 @@ public class RoomService {
 			.isHost(false)
 			.nickname(p2.getUser().getNickname())
 			.userId(p2.getUser().getId())
+			.profileImageUrl(generateProfileImageUrl(p2.getUser().getProfileImage()))
 			.stats(ParticipantDetailDto.PlayerStats.builder()
 				.totalGames(p2.getUser().getTotalGames())
 				.totalWins(p2.getUser().getTotalWins())
@@ -413,6 +417,7 @@ public class RoomService {
 				.isHost(p.getRole().equals(ParticipantRole.HOST) ? true : false)
 				.nickname(p.getUser().getNickname())
 				.userId(p.getUser().getId())
+				.profileImageUrl(generateProfileImageUrl(p.getUser().getProfileImage()))
 				.stats(ParticipantDetailDto.PlayerStats.builder()
 					.totalGames(p.getUser().getTotalGames())
 					.totalWins(p.getUser().getTotalWins())
@@ -438,6 +443,7 @@ public class RoomService {
 			ParticipantDetailDto myInfo = ParticipantDetailDto.builder()
 				.userId(chatParticipant.getUser().getId())
 				.nickname(chatParticipant.getUser().getNickname())
+				.profileImageUrl(generateProfileImageUrl(chatParticipant.getUser().getProfileImage()))
 				.isHost(false)
 				.isReady(chatParticipant.isReady())
 				.stats(ParticipantDetailDto.PlayerStats.builder()
@@ -528,6 +534,7 @@ public class RoomService {
 				.isHost(p.getRole().equals(ParticipantRole.HOST) ? true : false)
 				.nickname(p.getUser().getNickname())
 				.userId(p.getUser().getId())
+				.profileImageUrl(generateProfileImageUrl(p.getUser().getProfileImage()))
 				.stats(ParticipantDetailDto.PlayerStats.builder()
 					.totalGames(p.getUser().getTotalGames())
 					.totalWins(p.getUser().getTotalWins())
@@ -552,6 +559,7 @@ public class RoomService {
 			ParticipantDetailDto myInfo = ParticipantDetailDto.builder()
 				.userId(chatParticipant.getUser().getId())
 				.nickname(chatParticipant.getUser().getNickname())
+				.profileImageUrl(generateProfileImageUrl(chatParticipant.getUser().getProfileImage()))
 				.isHost(false)
 				.isReady(chatParticipant.isReady())
 				.stats(ParticipantDetailDto.PlayerStats.builder()
@@ -648,6 +656,24 @@ public class RoomService {
 
 		roomParticipantRepository.save(savedParticipant);
 		return savedParticipant;
+	}
+
+	private String generateProfileImageUrl(String objectKey) {
+		if (objectKey == null || objectKey.isBlank()) {
+			return null;
+		}
+		// http로 시작하면 그대로 반환
+		if (objectKey.startsWith("http")) {
+			return objectKey;
+		}
+
+		String endpoint = minioConfig.getExternalEndpoint();
+		String bucket = minioConfig.getBucket();
+
+		if (!endpoint.endsWith("/")) {
+			endpoint += "/";
+		}
+		return endpoint + bucket + "/" + objectKey;
 	}
 
 }
