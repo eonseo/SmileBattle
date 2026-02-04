@@ -662,11 +662,18 @@ public class RoomService {
 		if (objectKey == null || objectKey.isBlank()) {
 			return null;
 		}
+		// http로 시작하면 그대로 반환
+		if (objectKey.startsWith("http")) {
+			return objectKey;
+		}
+
 		String endpoint = minioConfig.getExternalEndpoint();
+		String bucket = minioConfig.getBucket();
+
 		if (!endpoint.endsWith("/")) {
 			endpoint += "/";
 		}
-		return endpoint + objectKey;
+		return endpoint + bucket + "/" + objectKey;
 	}
 
 }

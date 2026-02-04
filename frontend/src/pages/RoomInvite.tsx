@@ -13,6 +13,7 @@ interface JoinByCodeResponse {
     nickname: string;
     ready: boolean;
     host: boolean;
+    profileImageUrl?: string | null;
   }[];
 }
 
