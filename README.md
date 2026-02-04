@@ -89,7 +89,7 @@ make local-down
 │                  ┌─────────────┐                                        │
 │                  │    Nginx    │◀──────────────User                    │
 │                  │    Proxy    │               (Web)                    │
-│                  └─────────────┘                                        │
+│                  └─────────────┘          (/objects -> MinIO Proxy)     │
 │                                                                         │
 └─────────────────────────────────────────────────────────────────────────┘
 ```
@@ -103,18 +103,14 @@ S14P11E207/
 ├── ai/                    # AI 서버 (웃음 감지 모델)
 │   └── smile-detection-ai/
 ├── backend/               # Spring Boot 백엔드
-│   ├── src/
-│   ├── docker-compose.yml
-│   ├── docker-compose.local.yml   # 로컬 개발
-│   ├── docker-compose.dev.yml     # 개발 서버
 │   ├── docker-compose.prod.yml    # 운영 서버
-│   └── Jenkinsfile        # CI/CD 파이프라인
+│   └── src/
+├── Jenkinsfile            # CI/CD 파이프라인 (Root)
 ├── frontend/              # React 프론트엔드
 ├── infra/                 # 인프라 설정
 │   ├── docker-compose.yml         # Jenkins / nginx
 │   ├── docker-compose.data.dev.yml # MySQL, Redis, MinIO (Dev)
 │   ├── docker-compose.data.prod.yml # MySQL, Redis, MinIO (Prod)
-│   ├── docker-compose.monitoring.yml  # Grafana, Loki
 │   ├── jenkins/
 │   └── nginx-proxy/
 ├── scripts/               # 배포 스크립트
@@ -154,14 +150,15 @@ make switch-blue       # Blue로 트래픽 전환
 ## 🛠️ 기술 스택
 
 ### Backend
-- Java 17, Spring Boot 3.x
+- Java 21, Spring Boot 3.5.9
 - Spring Security, JWT
 - Spring Data JPA, QueryDSL
 - MySQL 8.0, Redis
 
 ### Frontend
-- React 18, TypeScript
+- React 19, TypeScript
 - Vite, TailwindCSS
+- Zustand, React Query
 
 ### AI
 - Python, FastAPI

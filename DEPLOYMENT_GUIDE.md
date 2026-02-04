@@ -14,7 +14,9 @@
 3. [초기 배포 절차](#3-초기-배포-절차)
 4. [일상 운영](#4-일상-운영)
 5. [Blue/Green 배포](#5-bluegreen-배포)
-6. [트러블슈팅](#6-트러블슈팅)
+6. [모니터링 시스템](#6-모니터링-시스템)
+7. [트러블슈팅](#7-트러블슈팅)
+8. [레거시 명령어](#8-레거시-명령어-호환)
 
 ---
 
@@ -137,8 +139,20 @@ sudo apt install make -y
 | `OPENVIDU_SECRET` | OpenVidu 시크릿 | OpenVidu 설치 시 생성 |
 | `GRAFANA_ADMIN_*` | Grafana 인증 | 모니터링 접근용 |
 | `VITE_API_URL` | Frontend API 경로 | `/api` |
+| `APP_CORS_ALLOWED_ORIGINS` | CORS 허용 도메인 | `https://i14e207.p.ssafy.io` |
+| `MINIO_EXTERNAL_ENDPOINT` | MinIO 외부 접근 (Presigned) | `https://.../objects` |
+| `DOCKER_GID` | Docker Group ID | `988` (호스트 GID) |
 
-#### 초기 설정 및 보안
+#### MinIO 설정 (중요)
+142: 
+143: MinIO는 Nginx를 통해 외부에서 접근 가능해야 합니다 (`/objects/` 경로).
+144: 프로필 이미지 등의 공개 리소스가 정상적으로 로드되려면 **Bucket Policy**를 `Public`으로 설정해야 합니다.
+145: 
+146: 1. MinIO Console 접속 (`https://도메인:9001` 또는 포트 포워딩)
+147: 2. Buckets -> `profile-images` (예시) 클릭
+148: 3. Access Policy를 `Public` (Read Only)으로 설정
+149: 
+150: #### 초기 설정 및 보안
 
 ```bash
 # 1. 프로젝트 루트에 환경 변수 파일 생성
@@ -336,9 +350,43 @@ make switch-blue
 
 ---
 
-## 6. 트러블슈팅
+---
 
-### 6.1 네트워크 오류
+## 6. 모니터링 시스템 (Monitoring System)
+
+프로젝트는 **Prometheus + Grafana + Loki** 스택을 사용하여 통합 모니터링을 제공합니다.
+
+### 6.1 아키텍처
+- **Metric 수집**: 
+  - **Prometheus**: 타겟(WAS, cAdvisor)으로부터 주기적으로(15s) 메트릭을 Pull 합니다.
+  - **cAdvisor**: Docker 컨테이너의 CPU, Memory, Network 사용량을 수집합니다.
+  - **Spring Boot Actuator**: JVM 상태(Heap, GC), DB Connection Pool, HTTP 요청 통계를 제공합니다.
+- **Log 수집**:
+  - **Promtail**: Docker 컨테이너 로그를 수집하고 라벨(Prod/Dev)을 부착하여 Loki로 전송합니다.
+  - **Loki**: 로그 저장 및 쿼리 엔진입니다.
+- **Visualization**:
+  - **Grafana**: 모든 데이터(Metric + Log)를 시각화합니다.
+
+### 6.2 접속 정보
+- **URL**: `https://i14e207.p.ssafy.io/grafana/`
+- **계정**: `admin` / `.env.prod`에 설정된 비밀번호
+
+### 6.3 주요 대시보드
+1. **JVM (Micrometer)**: WAS(Backend)의 상세 상태 (메모리, 스레드, DB 풀)
+2. **Prometheus 2.0 Stats**: Prometheus 서버 자체 상태
+3. **Docker Container Monitoring**: 전체 컨테이너 리소스 사용량 (cAdvisor 기반)
+4. **Logs (Loki)**: 통합 로그 탐색기
+
+### 6.4 문제 해결
+- **Grafana 데이터가 안 보일 때**: 
+  - `make infra-logs`로 Prometheus 컨테이너가 정상 동작 중인지 확인하세요.
+  - 타겟 상태 확인: 포트포워딩 후 `http://localhost:9090/targets` 접속
+
+---
+
+## 7. 트러블슈팅
+
+### 7.1 네트워크 오류
 
 **증상**: `network prod-net not found`
 
@@ -347,7 +395,7 @@ make switch-blue
 make data-prod-up
 ```
 
-### 6.2 DB 연결 실패
+### 7.2 DB 연결 실패
 
 **증상**: `Connection refused to prod-mysql`
 
@@ -362,7 +410,7 @@ docker logs prod-mysql
 docker inspect prod-mysql | grep -A 5 Health
 ```
 
-### 6.3 WAS 시작 실패
+### 7.3 WAS 시작 실패
 
 **증상**: `WAS container keeps restarting`
 
@@ -377,7 +425,7 @@ docker exec prod-was-blue env | grep MYSQL
 docker exec -it prod-was-blue curl http://prod-mysql:3306
 ```
 
-### 6.4 Nginx 502 Bad Gateway
+### 7.4 Nginx 502 Bad Gateway
 
 **증상**: `502 Bad Gateway`
 
@@ -392,7 +440,7 @@ docker exec nginx-proxy nginx -t
 cat infra/nginx-proxy/conf.d/upstream.conf
 ```
 
-### 6.5 전체 재시작 (비상시)
+### 7.5 전체 재시작 (비상시)
 
 ```bash
 # ⚠️ 주의: 다운타임 발생
@@ -414,11 +462,11 @@ make prod-app-up
 
 ---
 
-## 7. 레거시 명령어 호환
+## 8. 레거시 명령어 호환
 
 ADR#003 적용 이전 버전과의 호환성을 위해 레거시 명령어도 지원합니다.
 
-### 7.1 명령어 매핑
+### 8.1 명령어 매핑
 
 | 레거시 명령어 | 새 명령어 | 동작 |
 |--------------|----------|------|
@@ -427,7 +475,7 @@ ADR#003 적용 이전 버전과의 호환성을 위해 레거시 명령어도 �
 | `make dev-up` | `make data-dev-up` + `make dev-app-up` | 전체 Development 스택 시작 |
 | `make dev-down` | `make dev-app-down` | App만 중지 (DB 유지) |
 
-### 7.2 주요 변경사항
+### 8.2 주요 변경사항
 
 > [!IMPORTANT]
 > ADR#003 이후, Data(DB)와 App(WAS)이 분리되었습니다.
