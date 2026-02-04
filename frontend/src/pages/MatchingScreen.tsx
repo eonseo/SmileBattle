@@ -271,6 +271,19 @@ const MatchingScreen: React.FC = () => {
     sendGameEvent('REQUEST_READY_CHANGE', null, { isReady: next });
   };
 
+  // 건너뛰기: exit API 호출 후 재매칭
+  const handleSkip = async () => {
+    if (roomId) {
+      exitCalledRef.current = true;
+      try {
+        await api.post(`/room/${roomId}/exit`);
+      } catch (err) {
+        console.error('퇴장 API 실패:', err);
+      }
+    }
+    navigate('/match-load');
+  };
+
   return (
     <>
       {/* 플레이어 화면 + 컨트롤 섹션 */}
@@ -298,7 +311,7 @@ const MatchingScreen: React.FC = () => {
         </div>
 
         {/* 컨트롤 바 */}
-        <div className="flex items-center justify-center">
+        <div className="flex items-center justify-center relative">
           <button
             className={`
               py-3.5 px-10 text-lg font-bold rounded-lg cursor-pointer
@@ -311,6 +324,12 @@ const MatchingScreen: React.FC = () => {
             onClick={handleReady}
           >
             {isMyReady ? '취소' : 'READY'}
+          </button>
+          <button
+            onClick={handleSkip}
+            className="absolute right-0 py-2.5 px-5 text-sm font-medium rounded-lg border border-gray-600 text-gray-400 hover:text-white hover:border-gray-400 transition-colors"
+          >
+            건너뛰기 &rarr;
           </button>
         </div>
       </div>
