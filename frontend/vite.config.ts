@@ -22,6 +22,14 @@ export default defineConfig(({ mode }) => {
         ]
       })
     ],
+    optimizeDeps: {
+      exclude: ['onnxruntime-web'] // Vite가 이 패키지를 미리 최적화(번들링)하지 않게 설정
+    },
+    build: {
+      rollupOptions: {
+        external: ['worker_threads', 'fs', 'path'], // Node 전용 모듈들을 외부 모듈로 처리해 무시
+      }
+    },
     define: {
       global: 'globalThis',
     },
@@ -31,6 +39,7 @@ export default defineConfig(({ mode }) => {
           target: proxyTarget,
           changeOrigin: true,
           secure: false,
+          ws: true,
           rewrite: (path: string) => {
             // Local Backend (localhost:8081) doesn't have /api prefix, so remove it
             const isLocalTarget = env.VITE_PROXY_TARGET && env.VITE_PROXY_TARGET.includes('localhost')

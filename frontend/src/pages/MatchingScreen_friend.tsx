@@ -421,6 +421,19 @@ const RoomMatchingScreen: React.FC = () => {
       <main className="flex-1 flex flex-col items-center justify-start md:justify-center px-4 py-6 sm:px-6 relative">
         <div className="text-center mb-10">
           <h2 className="text-[#00ff88] font-bold tracking-[0.3em] uppercase text-sm mb-2">Matchmaking Room</h2>
+
+          {roomCode && (
+            <div className="inline-flex items-center gap-3 bg-white/5 border border-white/10 rounded-full px-6 py-2 mb-4 cursor-pointer hover:bg-white/10 transition-colors"
+              onClick={() => {
+                navigator.clipboard.writeText(roomCode);
+                alert('방 코드가 복사되었습니다: ' + roomCode);
+              }}>
+              <span className="text-white/60 text-sm">CODE</span>
+              <span className="text-white font-mono text-xl font-bold tracking-widest">{roomCode}</span>
+              <FaCopy className="text-white/40 text-sm" />
+            </div>
+          )}
+
           <p className="text-white/40 font-medium">친구가 준비되면 게임이 시작됩니다.</p>
         </div>
 
@@ -499,8 +512,8 @@ const RoomMatchingScreen: React.FC = () => {
                 onClick={handleStartGame}
                 disabled={isStartDisabled}
                 className={`justify-self-center py-4 px-12 md:py-5 md:px-20 text-lg md:text-xl font-bold rounded-xl border-[3px] transition-all transform active:scale-95 ${isStartDisabled
-                    ? 'border-white/10 text-white/20 cursor-not-allowed'
-                    : 'border-[#00ff88] bg-[#00ff88] text-black hover:bg-[#00dd77]'
+                  ? 'border-white/10 text-white/20 cursor-not-allowed'
+                  : 'border-[#00ff88] bg-[#00ff88] text-black hover:bg-[#00dd77]'
                   }`}
               >
                 게임 시작
@@ -511,10 +524,10 @@ const RoomMatchingScreen: React.FC = () => {
                 onClick={handleReady}
                 disabled={isReadyDisabled}
                 className={`justify-self-center py-4 px-12 md:py-5 md:px-20 text-lg md:text-xl font-bold rounded-xl border-[3px] transition-all transform active:scale-95 ${isReadyDisabled
-                    ? 'border-white/10 text-white/20 cursor-not-allowed'
-                    : isMyReady
-                      ? 'border-[#00ff88] text-[#00ff88] hover:bg-[#00ff88]/10'
-                      : 'border-[#00ff88] bg-[#00ff88] text-black hover:bg-[#00dd77]'
+                  ? 'border-white/10 text-white/20 cursor-not-allowed'
+                  : isMyReady
+                    ? 'border-[#00ff88] text-[#00ff88] hover:bg-[#00ff88]/10'
+                    : 'border-[#00ff88] bg-[#00ff88] text-black hover:bg-[#00dd77]'
                   }`}
               >
                 {isMyReady ? '취소' : 'READY'}
