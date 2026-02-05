@@ -64,7 +64,7 @@ public class StompMessageService {
 	public void handleReadyChange(Long roomId, UUID senderId, StompRequest stompRequest) {
 		Room room = roomRepository.findById(roomId).orElseThrow();
 		// 대기 상태에서만 준비 변경 가능
-		if(!RoomStatus.WAITING.equals(room.getStatus())){
+		if (!RoomStatus.WAITING.equals(room.getStatus())) {
 			sendSystemMessageToUser(senderId, roomId,
 				StompMessageType.RESPONSE_ERROR, "대기중일 때만 준비 상태 변경이 가능합니다.", null);
 			return;
@@ -130,7 +130,7 @@ public class StompMessageService {
 		List<RoomParticipant> participants = room.getRoomParticipants();
 
 		// 대기 상태에서만 게임 시작 가능
-		if(!RoomStatus.WAITING.equals(room.getStatus())){
+		if (!RoomStatus.WAITING.equals(room.getStatus())) {
 			sendSystemMessageToUser(senderId, roomId,
 				StompMessageType.RESPONSE_ERROR, "대기중일 때만 게임 시작이 가능합니다.", null);
 			return;
@@ -233,7 +233,7 @@ public class StompMessageService {
 
 			sendSystemMessageToRoom(roomId,
 				StompMessageType.RESPONSE_TURN_SWAP,
-				"공격자는 " + nextAttacker.getNickname() + "님입니다!",
+				"턴이 스왑됐습니다. 공격자는 " + nextAttacker.getNickname() + "님입니다!",
 				Map.of(
 					"reason", StompMessageType.REQUEST_TURN_SWAP,
 					"attackerId", nextAttacker.getId(),
@@ -310,7 +310,7 @@ public class StompMessageService {
 				roomRepository.save(room);
 				sendSystemMessageToRoom(roomId,
 					StompMessageType.RESPONSE_ROUND_END,
-					"무승부입니다. 새로운 공격자는 " + nextAttacker.getNickname() + "님입니다!",
+					"공수교대를 한 번씩 해 무승부입니다. 새로운 공격자는 " + nextAttacker.getNickname() + "님입니다!",
 					Map.of(
 						"reason", StompMessageType.REQUEST_TURN_SWAP,
 						"attackerId", nextAttacker.getId(),
@@ -338,8 +338,8 @@ public class StompMessageService {
 		}
 
 		// 공격자가 웃었다고 보냈는지 체크
-		User attacker = room.getCurrentAttacker();
-		UUID attackerId = attacker.getId();
+		User currentAttacker = room.getCurrentAttacker();
+		UUID attackerId = currentAttacker.getId();
 		if (senderId.equals(attackerId)) {
 			sendSystemMessageToUser(senderId, roomId, StompMessageType.RESPONSE_ERROR, "공격자는 웃어도 됩니다.", null);
 			return;
@@ -364,7 +364,7 @@ public class StompMessageService {
 
 			sendSystemMessageToRoom(roomId,
 				StompMessageType.RESPONSE_BATTLE_END,
-				"경기 종료! " + attacker.getNickname() + "님이 최종 승리하였습니다.",
+				"경기 종료! " + currentAttacker.getNickname() + "님이 최종 승리하였습니다.",
 				Map.of(
 					"reason", StompMessageType.REQUEST_LAUGHED,
 					"finalTurn", room.getTurnCount(),
@@ -374,76 +374,118 @@ public class StompMessageService {
 						participants.get(1).getUser().getId(), participants.get(1).getWinCount())
 				)
 			);
-			//3라운드 다했으면 경기 종료
-			// 이긴 사람이 있을 경우
-		} else if (room.getRoundCount() == 3) {
-			room.updateStatus(RoomStatus.TERMINATED);
-			roomRepository.save(room);
-			RoomParticipant p1 = participants.get(0);
-			RoomParticipant p2 = participants.get(1);
 
-			UUID winnerId = getWinnerId(p1, p2);
-			if (winnerId != null) {
-				userBattleService.recordBattleResult(room, winnerId);
-				sendSystemMessageToRoom(roomId,
-					StompMessageType.RESPONSE_BATTLE_END,
-					"경기 종료! 승자가 결정되었습니다.",
-					Map.of(
-						"reason", StompMessageType.REQUEST_LAUGHED,
-						"finalTurn", room.getTurnCount(),
-						"finalRound", room.getRoundCount(),
-						"winnerId", winnerId.toString(),
-						"finalScores", Map.of(participants.get(0).getUser().getId(), participants.get(0).getWinCount(),
-							participants.get(1).getUser().getId(), participants.get(1).getWinCount())
-					)
-				);
-				// 3라운드가 끝났는데 무승부인 경우
-			} else {
-				userBattleService.recordDraw(room, p1.getUser().getId());
-				sendSystemMessageToRoom(roomId,
-					StompMessageType.RESPONSE_BATTLE_END,
-					"경기 종료! 무승부입니다.",
-					Map.of(
-						"reason", StompMessageType.REQUEST_LAUGHED,
-						"finalTurn", room.getTurnCount(),
-						"finalRound", room.getRoundCount(),
-						"winnerId", "",
-						"finalScores", Map.of(participants.get(0).getUser().getId(), participants.get(0).getWinCount(),
-							participants.get(1).getUser().getId(), participants.get(1).getWinCount())
-					)
-				);
-			}
-
-			// 경기 계속 진행하는 경우
+			// 2승한 사람이 없음
 		} else {
-			room.incrementRoundCount();
-			room.resetTurnCount();
-			int currentIndex = -1;
-			for (int i = 0; i < participants.size(); i++) {
-				if (participants.get(i).getUser().equals(attacker)) {
-					currentIndex = i;
-					break;
+			// 그렇다면 턴 스왑하는 경우 / 라운드 넘어가는 경우.
+			// 턴 스왑하는 경우
+			if (room.getTurnCount() == 1) {
+				room.incrementTurnCount();
+
+				// 공수교대
+				int currentIndex = -1;
+				for (int i = 0; i < participants.size(); i++) {
+					if (participants.get(i).getUser().equals(currentAttacker)) {
+						currentIndex = i;
+						break;
+					}
+				}
+				int nextIndex = (currentIndex + 1) % participants.size();
+				User nextAttacker = participants.get(nextIndex).getUser();
+
+				room.updateAttacker(nextAttacker);
+				room.updateTurnStartedAt(LocalDateTime.now());
+				roomRepository.save(room);
+
+				sendSystemMessageToRoom(roomId,
+					StompMessageType.RESPONSE_TURN_SWAP,
+					"수비자가 웃어 턴이 스왑됩니다. 공격자는 " + nextAttacker.getNickname() + "님입니다!",
+					Map.of(
+						"reason", StompMessageType.REQUEST_LAUGHED,
+						"attackerId", nextAttacker.getId(),
+						"currentTurn", room.getTurnCount(),
+						"currentRound", room.getRoundCount(),
+						"currentScores",
+						Map.of(participants.get(0).getUser().getId(), participants.get(0).getWinCount(),
+							participants.get(1).getUser().getId(), participants.get(1).getWinCount())
+					)
+				);
+				// 공수교대 끝, 라운드 넘어가는 경우
+			} else {
+				// 라운드 넘어가는 경우에서, 지금 3라운드라면 종료
+				if (room.getRoundCount() == 3) {
+					room.updateStatus(RoomStatus.TERMINATED);
+					roomRepository.save(room);
+					RoomParticipant p1 = participants.get(0);
+					RoomParticipant p2 = participants.get(1);
+
+					UUID winnerId = getWinnerId(p1, p2);
+					// 3라운드에서 승자가 있는 경우
+					if (winnerId != null) {
+						userBattleService.recordBattleResult(room, winnerId);
+						sendSystemMessageToRoom(roomId,
+							StompMessageType.RESPONSE_BATTLE_END,
+							"경기 종료! 승자가 결정되었습니다.",
+							Map.of(
+								"reason", StompMessageType.REQUEST_LAUGHED,
+								"finalTurn", room.getTurnCount(),
+								"finalRound", room.getRoundCount(),
+								"winnerId", winnerId.toString(),
+								"finalScores",
+								Map.of(participants.get(0).getUser().getId(), participants.get(0).getWinCount(),
+									participants.get(1).getUser().getId(), participants.get(1).getWinCount())
+							)
+						);
+						// 3라운드가 끝났는데 무승부인 경우
+					} else {
+						userBattleService.recordDraw(room, p1.getUser().getId());
+						sendSystemMessageToRoom(roomId,
+							StompMessageType.RESPONSE_BATTLE_END,
+							"경기 종료! 무승부입니다.",
+							Map.of(
+								"reason", StompMessageType.REQUEST_LAUGHED,
+								"finalTurn", room.getTurnCount(),
+								"finalRound", room.getRoundCount(),
+								"winnerId", "",
+								"finalScores",
+								Map.of(participants.get(0).getUser().getId(), participants.get(0).getWinCount(),
+									participants.get(1).getUser().getId(), participants.get(1).getWinCount())
+							)
+						);
+					}
+					// 라운드 넘어가는 경우에서, 지금 2라운드 이하라면 +1라운드.
+				} else if (room.getRoundCount() < 3) {
+					room.incrementRoundCount();
+					room.resetTurnCount();
+					int currentIndex = -1;
+					for (int i = 0; i < participants.size(); i++) {
+						if (participants.get(i).getUser().equals(currentAttacker)) {
+							currentIndex = i;
+							break;
+						}
+					}
+					int nextIndex = (currentIndex + 1) % participants.size();
+					User nextAttacker = participants.get(nextIndex).getUser();
+
+					room.updateAttacker(nextAttacker);
+					room.updateTurnStartedAt(LocalDateTime.now());
+					roomRepository.save(room);
+
+					sendSystemMessageToRoom(roomId,
+						StompMessageType.RESPONSE_ROUND_END,
+						"수비자가 웃었습니다. 라운드가 새로 시작됩니다. 새로운 공격자는 " + nextAttacker.getNickname() + "님입니다!",
+						Map.of(
+							"reason", StompMessageType.REQUEST_LAUGHED,
+							"attackerId", nextAttacker.getId(),
+							"currentTurn", room.getTurnCount(),
+							"currentRound", room.getRoundCount(),
+							"currentScores",
+							Map.of(participants.get(0).getUser().getId(), participants.get(0).getWinCount(),
+								participants.get(1).getUser().getId(), participants.get(1).getWinCount())
+						)
+					);
 				}
 			}
-			int nextIndex = (currentIndex + 1) % participants.size();
-			User nextAttacker = participants.get(nextIndex).getUser();
-
-			room.updateAttacker(nextAttacker);
-			room.updateTurnStartedAt(LocalDateTime.now());
-			roomRepository.save(room);
-
-			sendSystemMessageToRoom(roomId,
-				StompMessageType.RESPONSE_ROUND_END,
-				"수비자가 웃었습니다. 라운드가 새로 시작됩니다. 새로운 공격자는 " + nextAttacker.getNickname() + "님입니다!",
-				Map.of(
-					"reason", StompMessageType.REQUEST_LAUGHED,
-					"attackerId", nextAttacker.getId(),
-					"currentTurn", room.getTurnCount(),
-					"currentRound", room.getRoundCount(),
-					"currentScores", Map.of(participants.get(0).getUser().getId(), participants.get(0).getWinCount(),
-						participants.get(1).getUser().getId(), participants.get(1).getWinCount())
-				)
-			);
 		}
 	}
 
