@@ -282,7 +282,7 @@ public class RoomService {
 
 		User user2 = userRepository.findById(pendingUser2.userId())
 			.orElseThrow(() -> new NotFoundUserException("해당 유저를 찾을 수 없습니다."));
-		System.out.println("user1, user2 found");
+
 		// 1. DB에 방 정보 저장
 		Room savedRoom = Room.builder()
 			.name(user1.getNickname() + " vs " + user2.getNickname())
@@ -293,7 +293,6 @@ public class RoomService {
 		roomRepository.save(savedRoom);
 		Long roomId = savedRoom.getId();
 
-		System.out.println("room saved");
 		// 2. OpenVidu 세션 및 커넥션 생성
 		// 2-1. 세션 생성(=방 생성)
 		Session session = createSession(roomId);
@@ -311,14 +310,12 @@ public class RoomService {
 		this.mapSessionNamesTokens.put(session.getSessionId(), new ConcurrentHashMap<>());
 		this.mapSessionNamesTokens.get(session.getSessionId()).put(token1, OpenViduRole.PUBLISHER);
 		this.mapSessionNamesTokens.get(session.getSessionId()).put(token2, OpenViduRole.PUBLISHER);
-		System.out.println("token saved");
 		// 4. 방 참가자 DB에 저장
 		RoomParticipant p1 = createAndSaveParticipant(savedRoom, user1, ParticipantRole.PARTICIPANT,
 			pendingUser1.isElectron());
 		RoomParticipant p2 = createAndSaveParticipant(savedRoom, user2, ParticipantRole.PARTICIPANT,
 			pendingUser2.isElectron());
 
-		System.out.println("created and saved participants");
 		// 5. 반환할 참가자 정보 생성
 		List<ParticipantDetailDto> participantInfos = new ArrayList<>();
 		ParticipantDetailDto participantInfo1 = ParticipantDetailDto.builder()
@@ -356,7 +353,6 @@ public class RoomService {
 				.build())
 			.build();
 		participantInfos.add(participantInfo2);
-		System.out.println("infos added");
 		// 6. 응답
 		return MatchmakingResultDto.builder()
 			.id(savedRoom.getId())
@@ -384,7 +380,6 @@ public class RoomService {
 			isElectron = electronSignatureCheckService.isElectronApp(request);
 		}
 
-		System.out.println("electron checked");
 		// 인원수 제한 검사
 		if (participants.size() >= room.getMaxParticipants()) {
 			throw new IllegalStateException("방이 꽉 찼습니다.");
@@ -411,7 +406,6 @@ public class RoomService {
 		// 3. 서버 메모리에 토큰 저장
 		this.mapSessionNamesTokens.get(sessionId).put(token, OpenViduRole.PUBLISHER);
 
-		System.out.println("token checked");
 
 		// 4. 기존 방 참가자 정보 생성, 신규 참가자 중복 체크
 		List<ParticipantDetailDto> participantInfos = new ArrayList<>();
@@ -439,7 +433,6 @@ public class RoomService {
 			participantInfos.add(participantInfo);
 		}
 
-		System.out.println("particiapntinfo checked");
 
 		// 5. 신규 참가자 DB에 저장
 		if (!hasJoined) {
@@ -451,7 +444,6 @@ public class RoomService {
 				.build();
 			roomParticipantRepository.save(chatParticipant);
 
-			System.out.println("particiapnt saved");
 
 			// 자신도 들어가게
 			ParticipantDetailDto myInfo = ParticipantDetailDto.builder()
@@ -471,7 +463,6 @@ public class RoomService {
 					.build())
 				.build();
 			participantInfos.add(myInfo);
-			System.out.println("myInfo made");
 
 			StompResponse joinedMessage = new StompResponse();
 			joinedMessage.setType(StompMessageType.RESPONSE_PARTICIPANT_JOINED);
@@ -486,7 +477,6 @@ public class RoomService {
 			data.put("stats", myInfo.getStats());
 			joinedMessage.setData(data);
 			messageTemplate.convertAndSend("/topic/" + sessionId, joinedMessage);
-			System.out.println("message sent");
 		}
 
 		// 6. 응답

@@ -48,11 +48,9 @@ public class MatchmakingService {
 			System.out.println("매칭 시작");
 			PendingUser user1 = waitingQueue.poll();
 			PendingUser user2 = waitingQueue.poll();
-			System.out.println("polled");
 
 			MatchmakingResultDto resultDto = roomService.createRoomFromMatchmaking(user1, user2);
 
-			System.out.println("vs");
 			messageTemplate.convertAndSendToUser(
 				user1.userId().toString(),
 				"/queue/match",
