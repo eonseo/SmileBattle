@@ -619,8 +619,8 @@ const BattleGame = () => {
   const opponentAttackResults = turnHistory.filter(t => t.attackerId !== myUserId);
 
   return (
-    <div className="bg-black text-white w-full flex-1 font-sans">
-      <div className="flex justify-center items-center px-[clamp(16px,3vw,40px)] py-[clamp(16px,3vh,40px)] gap-[clamp(16px,3vw,32px)] min-h-[calc(100dvh-200px)]">
+    <div className="bg-black text-white w-full flex-1 font-sans flex flex-col">
+      <div className="flex justify-center items-center px-[clamp(16px,3vw,40px)] py-[clamp(16px,3vh,40px)] gap-[clamp(16px,3vw,32px)] flex-1">
         {/* My video + scoreboard */}
         <div className="flex-1 min-w-0 flex flex-col items-center">
           <div className={`relative w-full aspect-[4/3] rounded-3xl overflow-hidden transition-all duration-300 ${getMyVideoBorderStyle()}`}
@@ -712,7 +712,7 @@ const BattleGame = () => {
       </div>
 
       {/* Bottom controls */}
-      <div className="fixed bottom-10 left-1/2 -translate-x-1/2 flex gap-5 z-[100]">
+      <div className="flex justify-center gap-5 pb-8">
         <button
           onClick={() => setShowQuitModal(true)}
           className="px-6 py-3 bg-red-500 hover:bg-red-600 rounded-lg text-white text-sm font-bold flex items-center gap-2 transition-colors"
