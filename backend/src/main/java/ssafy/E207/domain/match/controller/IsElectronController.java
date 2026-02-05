@@ -18,7 +18,7 @@ public class IsElectronController {
 	private final ElectronSignatureCheckService electronSignatureCheckService;
 
 	@GetMapping("/is-electron")
-	public ResTemplate<Void> cancelMatch(@AuthenticationPrincipal UserPrincipal principal, HttpServletRequest request) {
+	public ResTemplate<Void> isElectronCheck(HttpServletRequest request) {
 		boolean isElectron = electronSignatureCheckService.isElectronApp(request);
 		return ResTemplate.success(HttpStatus.OK, String.valueOf(isElectron));
 	}
