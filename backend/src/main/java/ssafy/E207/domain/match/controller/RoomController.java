@@ -71,6 +71,7 @@ public class RoomController {
 		OpenViduHttpException {
 		try {
 			RoomJoinResponse response = roomService.joinRoom(principal.getUserId(), roomJoinRequest, request);
+			System.out.println(response.toString());
 			return ResTemplate.success(HttpStatus.OK, "방 참여 성공", response);
 		} catch (Exception e) {
 			return ResTemplate.error(HttpStatus.BAD_REQUEST, e.getMessage());
@@ -82,6 +83,7 @@ public class RoomController {
 		@RequestBody RoomJoinByCodeRequest roomJoinByCodeRequest, HttpServletRequest request) {
 		try {
 			RoomJoinResponse response = roomService.joinRoomByCode(principal.getUserId(), roomJoinByCodeRequest, request);
+			System.out.println(response.toString());
 			return ResTemplate.success(HttpStatus.OK, "초대코드로 방 참여 성공", response);
 		} catch (Exception e) {
 			return ResTemplate.error(HttpStatus.BAD_REQUEST, e.getMessage());
