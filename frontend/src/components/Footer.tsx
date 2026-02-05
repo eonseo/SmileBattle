@@ -1,9 +1,9 @@
 const footerLinks = [
-    { label: "서비스 소개", href: "https://www.notion.so/ryuwon-project/2f7a58d49be6809ea63cf526392dc580?p=2f7a58d49be6802187f9fb3582e36401&pm=s" },
-    { label: "이용약관", href: "https://www.notion.so/ryuwon-project/2f7a58d49be6809ea63cf526392dc580?p=2f7a58d49be6819ba2ddf1dc505e19c9&pm=s" },
-    { label: "개인정보처리방침", href: "https://www.notion.so/ryuwon-project/2f7a58d49be6809ea63cf526392dc580?p=2f7a58d49be681e38f88f2b9502ab0b6&pm=s" },
-    { label: "커뮤니티 가이드라인", href: "https://www.notion.so/ryuwon-project/2f7a58d49be6809ea63cf526392dc580?p=2f7a58d49be681c0c1c7f0b0e1e3c4b5&pm=s" },
-    { label: "운영 정책(제재, 신고, 처리절차)", href: "https://www.notion.so/ryuwon-project/2f7a58d49be6809ea63cf526392dc580?p=2f7a58d49be6808a9eb8fb6bd43f02d8&pm=s" },
+    { label: "서비스 소개", href: "https://ryuwon-project.notion.site/2f7a58d49be6802187f9fb3582e36401?pvs=74" },
+    { label: "이용약관", href: "https://ryuwon-project.notion.site/2f7a58d49be6819ba2ddf1dc505e19c9" },
+    { label: "개인정보처리방침", href: "https://ryuwon-project.notion.site/2f7a58d49be681e38f88f2b9502ab0b6?pvs=74" },
+    { label: "커뮤니티 가이드라인", href: "https://ryuwon-project.notion.site/2f7a58d49be6812ebdaaf7e31f310402?pvs=74" },
+    { label: "운영 정책(제재, 신고, 처리절차)", href: "https://ryuwon-project.notion.site/2f7a58d49be6808a9eb8fb6bd43f02d8?pvs=74" },
 ]
 
 function Footer() {

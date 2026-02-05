@@ -7,6 +7,7 @@ const FACE_PADDING = 0.3;
 const IMAGE_SIZE = 224;
 const SMILE_THRESHOLD = 0.7;
 const SMILE_CONFIRM_DURATION = 0.2; // seconds
+const LOG_INTERVAL_MS = 5000;
 
 // [필수] ONNX Runtime이 Node.js로 오해하지 않게 완전히 속이기
 if (typeof window !== 'undefined') {
@@ -51,6 +52,8 @@ export class SmileDetector {
   private onResultsCallback: (results: DetectionResult[]) => void = () => {};
   private processingCanvas: HTMLCanvasElement;
   private frameBuffer: ort.Tensor[] = [];
+  private lastLogAt = 0;
+  private lastTimestamp = 0;
 
   constructor() {
     this.processingCanvas = document.createElement('canvas');
@@ -115,6 +118,7 @@ export class SmileDetector {
     this.nextTrackerId = 0;
     this.faceTrackers.clear();
     this.frameBuffer = [];
+    this.lastTimestamp = 0;
     console.log('[SmileDetector] Started');
     requestAnimationFrame(this.runDetectionLoop);
   }
@@ -125,7 +129,17 @@ export class SmileDetector {
     // 프레임 버퍼의 모든 텐서 정리 및 버퍼 비우기
     this.frameBuffer.forEach(tensor => tensor?.dispose());
     this.frameBuffer = []; // 확실하게 버퍼를 비웁니다.
+    this.lastTimestamp = 0;
     console.log('[SmileDetector] Stopped');
+  }
+
+  dispose() {
+    this.stop();
+    this.faceDetector?.close();
+    this.faceDetector = null;
+    this.session?.release();
+    this.session = null;
+    console.log('[SmileDetector] Disposed');
   }
 
   private runDetectionLoop = async (timestamp: number) => {
@@ -133,8 +147,20 @@ export class SmileDetector {
       return;
     }
 
+    // 비디오 스트림이 아직 준비되지 않은 경우 (dimensions이 0이면) 스킵
+    if (this.video.videoWidth === 0 || this.video.videoHeight === 0) {
+      requestAnimationFrame(this.runDetectionLoop);
+      return;
+    }
+
     try {
-      const detections = this.faceDetector.detectForVideo(this.video, timestamp);
+      if (this.video.videoWidth <= 0 || this.video.videoHeight <= 0) {
+        requestAnimationFrame(this.runDetectionLoop);
+        return;
+      }
+      const safeTimestamp = Math.max(timestamp, this.lastTimestamp + 1);
+      this.lastTimestamp = safeTimestamp;
+      const detections = this.faceDetector.detectForVideo(this.video, safeTimestamp);
       const results: DetectionResult[] = [];
 
       // Process each detected face
@@ -305,29 +331,37 @@ export class SmileDetector {
       const currentTime = performance.now() / 1000;
       const isAboveThreshold = tracker.emaSmile > SMILE_THRESHOLD;
 
-      console.log('[SmileDetector] Inference:', {
-        trackerId: tracker.id,
-        smileProb: smileProb.toFixed(4),
-        emaSmile: tracker.emaSmile.toFixed(4),
-        isAboveThreshold,
-        wasConfirmed: tracker.isConfirmedSmile,
-      });
+      if (this.shouldLog()) {
+        console.log('[SmileDetector] Inference:', {
+          trackerId: tracker.id,
+          smileProb: smileProb.toFixed(4),
+          emaSmile: tracker.emaSmile.toFixed(4),
+          isAboveThreshold,
+          wasConfirmed: tracker.isConfirmedSmile,
+        });
+      }
 
       if (isAboveThreshold) {
         if (tracker.smileStartTime === null) {
           tracker.smileStartTime = currentTime;
-          console.log('[SmileDetector] 웃음 시작 감지 (시간:', currentTime.toFixed(2), ')');
+          if (this.shouldLog()) {
+            console.log('[SmileDetector] 웃음 시작 감지 (시간:', currentTime.toFixed(2), ')');
+          }
         }
         const elapsedTime = currentTime - (tracker.smileStartTime || 0);
         if (elapsedTime >= SMILE_CONFIRM_DURATION) {
           if (!tracker.isConfirmedSmile) {
-            console.log('[SmileDetector] ✅ 웃음 확정! (경과시간:', elapsedTime.toFixed(3), 's)');
+            if (this.shouldLog()) {
+              console.log('[SmileDetector] ✅ 웃음 확정! (경과시간:', elapsedTime.toFixed(3), 's)');
+            }
             tracker.isConfirmedSmile = true;
           }
         }
       } else {
         if (tracker.isConfirmedSmile) {
-          console.log('[SmileDetector] 웃음 해제 (emaSmile:', tracker.emaSmile.toFixed(4), ')');
+          if (this.shouldLog()) {
+            console.log('[SmileDetector] 웃음 해제 (emaSmile:', tracker.emaSmile.toFixed(4), ')');
+          }
         }
         tracker.smileStartTime = null;
         tracker.isConfirmedSmile = false;
@@ -342,5 +376,12 @@ export class SmileDetector {
       tensors.flatMap((t) => Array.from(t.data as Float32Array))
     );
     return new ort.Tensor('float32', tensorData, [1, SEQUENCE_LENGTH, 3, IMAGE_SIZE, IMAGE_SIZE]);
+  }
+
+  private shouldLog() {
+    const now = performance.now();
+    if (now - this.lastLogAt < LOG_INTERVAL_MS) return false;
+    this.lastLogAt = now;
+    return true;
   }
 }

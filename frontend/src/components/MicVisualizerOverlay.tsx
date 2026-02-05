@@ -105,7 +105,7 @@ function MicVisualizerOverlay({
   }, [micStream])
 
   return (
-    <div className="absolute inset-0 bg-black/50 rounded-lg flex flex-col items-center justify-center p-4">
+    <div className="absolute inset-0 z-10 bg-black/50 rounded-lg flex flex-col items-center justify-center p-4">
       <div className="bg-black rounded-lg p-4 w-full max-w-md">
         <h3 className="text-white text-center mb-2">마이크 테스트</h3>
         <canvas

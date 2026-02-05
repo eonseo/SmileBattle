@@ -142,10 +142,6 @@ data-dev-down:
 # Helper Commands
 # =============================================================================
 
-setup-monitoring:
-	@echo "Downloading Grafana Dashboards..."
-	@bash ./scripts/setup-dashboards.sh
-	@echo "Done!"
 
 
 copy-certs:
@@ -264,7 +260,7 @@ local-down:
 # Monitoring (Production Only)
 # =============================================================================
 
-monitoring-up: setup-monitoring
+monitoring-up:
 	@echo "=============================================="
 	@echo "  Starting Monitoring Stack..."
 	@echo "  (Promtail, Loki, Grafana)"

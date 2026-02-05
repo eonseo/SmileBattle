@@ -1,8 +1,9 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useLocation, useNavigate, useParams, useBlocker } from 'react-router-dom';
 import { FaUserCircle, FaSignal } from 'react-icons/fa';
 import { userStore } from '../stores/userStore';
 import { useWebSocket } from '../context/WebsocketContext';
+import { api } from '../lib/axios';
 
 interface ParticipantStats {
   totalGames: number;
@@ -123,15 +124,18 @@ const MatchingScreen: React.FC = () => {
   const { id: myId, nickname, totalWins, totalLosses, profileImage } = userStore();
 
   // WebSocket
-  const { stompClient, isConnected, connect, disconnect } = useWebSocket();
+  const { stompClient, isConnected } = useWebSocket();
 
   // 상대방 퇴장 모달
   const [showOpponentLeftModal, setShowOpponentLeftModal] = useState(false);
 
-  // Nav 클릭 시 방 퇴장 처리: WebSocket 연결 해제 → 백엔드 handleUserExit 트리거
-  // 방이 이미 파괴된 경우(showOpponentLeftModal)는 disconnect 없이 통과
+  // exit API 호출 여부 추적: 언마운트 시 STOMP UNSUBSCRIBE 즉시 전송을 방지
+  const exitCalledRef = useRef(false);
+
+  // Nav 클릭 시 방 퇴장 처리: exit API 호출 후 네비게이션 진행 (WebSocket 연결 유지)
   const blocker = useBlocker(({ nextLocation }) => {
     if (showOpponentLeftModal) return false;
+    if (!userStore.getState().accessToken) return false;
     if (nextLocation.pathname.startsWith('/countdown/')) return false;
     if (nextLocation.pathname.startsWith('/battle/')) return false;
     if (nextLocation.pathname === '/battle-result') return false;
@@ -141,11 +145,16 @@ const MatchingScreen: React.FC = () => {
 
   useEffect(() => {
     if (blocker.state === 'blocked') {
-      disconnect();
-      setTimeout(() => connect(), 500);
-      blocker.proceed();
+      exitCalledRef.current = true;
+      if (roomId) {
+        api.post(`/room/${roomId}/exit`)
+          .catch((err) => console.error('퇴장 API 실패:', err))
+          .finally(() => blocker.proceed());
+      } else {
+        blocker.proceed();
+      }
     }
-  }, [blocker, disconnect, connect]);
+  }, [blocker, roomId]);
 
   // 내 데이터 (userStore에서)
   const myData: PlayerData = {
@@ -206,8 +215,13 @@ const MatchingScreen: React.FC = () => {
         });
         break;
       }
+      case 'RESPONSE_PARTICIPANT_LEFT': {
+        // 상대방 퇴장 모달 표시
+        setShowOpponentLeftModal(true);
+        break;
+      }
       case 'RESPONSE_ROOM_DESTROYED': {
-        // 상대방 퇴장 모달 표시 (WebSocket 유지)
+        // 방 파괴 → 상대방 퇴장 모달 표시 (WebSocket 유지)
         setShowOpponentLeftModal(true);
         break;
       }
@@ -222,23 +236,31 @@ const MatchingScreen: React.FC = () => {
     if (!isConnected || !stompClient?.current?.connected || !roomId) return;
 
     console.log(`매칭 화면: ${roomId}번 방 구독 시작`);
-    const subscription = stompClient.current.subscribe(`/topic/${roomId}`, (msg) =>
-      handleSocketMessage(JSON.parse(msg.body)),
-    );
+    let active = true;
+
+    const subscription = stompClient.current.subscribe(`/topic/${roomId}`, (msg) => {
+      if (!active) return;
+      handleSocketMessage(JSON.parse(msg.body));
+    });
 
     const errorSubscription = stompClient.current.subscribe(
       `/user/queue/errors/${roomId}`,
       (message) => {
+        if (!active) return;
         const errorData = JSON.parse(message.body);
         console.error('오류:', errorData.message);
       },
     );
 
     return () => {
-      if (stompClient.current?.connected) {
+      active = false;
+      if (!exitCalledRef.current && stompClient.current?.connected) {
+        // 일반 cleanup (의존성 변경 등): 즉시 구독 해지
         subscription.unsubscribe();
         errorSubscription.unsubscribe();
       }
+      // exit API로 나가는 경우: STOMP UNSUBSCRIBE를 보내지 않음
+      // → 백엔드 이중 퇴장 방지, 구독은 WebSocket 연결 종료 시 자동 정리
     };
   }, [isConnected, roomId, stompClient, handleSocketMessage]);
 
@@ -247,6 +269,19 @@ const MatchingScreen: React.FC = () => {
     const next = !isMyReady;
     setIsMyReady(next);
     sendGameEvent('REQUEST_READY_CHANGE', null, { isReady: next });
+  };
+
+  // 건너뛰기: exit API 호출 후 재매칭
+  const handleSkip = async () => {
+    if (roomId) {
+      exitCalledRef.current = true;
+      try {
+        await api.post(`/room/${roomId}/exit`);
+      } catch (err) {
+        console.error('퇴장 API 실패:', err);
+      }
+    }
+    navigate('/match-load');
   };
 
   return (
@@ -276,7 +311,7 @@ const MatchingScreen: React.FC = () => {
         </div>
 
         {/* 컨트롤 바 */}
-        <div className="flex items-center justify-center">
+        <div className="flex items-center justify-center relative">
           <button
             className={`
               py-3.5 px-10 text-lg font-bold rounded-lg cursor-pointer
@@ -289,6 +324,12 @@ const MatchingScreen: React.FC = () => {
             onClick={handleReady}
           >
             {isMyReady ? '취소' : 'READY'}
+          </button>
+          <button
+            onClick={handleSkip}
+            className="absolute right-0 py-2.5 px-5 text-sm font-medium rounded-lg border border-gray-600 text-gray-400 hover:text-white hover:border-gray-400 transition-colors"
+          >
+            건너뛰기 &rarr;
           </button>
         </div>
       </div>
