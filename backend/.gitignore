@@ -150,3 +150,8 @@ application*.yml
 ######################
 .env
 .env.*
+
+######################
+# 신고 연동 google sheets key
+######################
+/src/main/resources/google-credentials.json
