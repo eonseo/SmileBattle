@@ -54,6 +54,8 @@ public class StompMessageService {
 			handleSurrender(roomId, senderId, stompRequest);
 		} else if (StompMessageType.REQUEST_BATTLE_START == type) {
 			handleBattleStart(roomId, senderId, stompRequest);
+		} else if (StompMessageType.REQUEST_REPORT == type) {
+			handleReport(roomId, senderId, stompRequest);
 		} else {
 			sendSystemMessageToUser(senderId, roomId, StompMessageType.RESPONSE_ERROR, "알 수 없는 타입입니다.", null);
 		}
@@ -520,6 +522,30 @@ public class StompMessageService {
 				"winnerId", winner.getId(),
 				"finalScores", Map.of(participants.get(0).getUser().getId(), participants.get(0).getWinCount(),
 					participants.get(1).getUser().getId(), participants.get(1).getWinCount())
+			)
+		);
+	}
+
+	// 신고 처리
+	public void handleReport(Long roomId, UUID senderId, StompRequest stompRequest) {
+		Room room = roomRepository.findById(roomId).orElseThrow();
+		List<RoomParticipant> participants = room.getRoomParticipants();
+
+		int currentIndex = 0;
+		for (int i = 0; i < participants.size(); i++) {
+			if (participants.get(i).getUser().getId().equals(senderId)) {
+				currentIndex = i;
+				break;
+			}
+		}
+		int nextIndex = (currentIndex + 1) % participants.size();
+		User targetUser = participants.get(nextIndex).getUser();
+
+		sendSystemMessageToRoom(roomId,
+			StompMessageType.RESPONSE_REPORTED,
+			targetUser.getNickname() + "님이 신고당하셨습니다.",
+			Map.of(
+				"reportedUserId", targetUser.getId()
 			)
 		);
 	}
