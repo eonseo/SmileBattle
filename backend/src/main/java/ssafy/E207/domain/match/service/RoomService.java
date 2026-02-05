@@ -1,6 +1,7 @@
 package ssafy.E207.domain.match.service;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -29,6 +30,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import ssafy.E207.domain.auth.entity.User;
+import ssafy.E207.domain.match.dto.PendingUser;
 import ssafy.E207.domain.match.dto.request.RoomJoinByCodeRequest;
 import ssafy.E207.domain.match.exception.ElectronNeededException;
 import ssafy.E207.domain.user.repository.UserRepository;
@@ -229,8 +231,9 @@ public class RoomService {
 		User user = userRepository.findById(userId)
 			.orElseThrow(() -> new NotFoundUserException("해당 유저를 찾을 수 없습니다."));
 
+		boolean isElectron = false;
 		if (roomCreateRequest.isElectronNeeded()) {
-			electronSignatureCheckService.checkIsValidElectronApp(request);
+			 isElectron = electronSignatureCheckService.checkIsValidElectronApp(request);
 		}
 
 		// 1. DB에 방 정보 저장
@@ -259,7 +262,7 @@ public class RoomService {
 		this.mapSessionNamesTokens.get(String.valueOf(roomId)).put(token, OpenViduRole.PUBLISHER);
 
 		// 4. 방 참가자 DB에 저장
-		createAndSaveParticipant(savedRoom, user, ParticipantRole.HOST);
+		createAndSaveParticipant(savedRoom, user, ParticipantRole.HOST, isElectron);
 
 		// 5. 응답
 		RoomCreateResponse response = RoomCreateResponse.builder()
@@ -271,13 +274,13 @@ public class RoomService {
 		return response;
 	}
 
-	public MatchmakingResultDto createRoomFromMatchmaking(UUID userId1, UUID userId2) throws
+	public MatchmakingResultDto createRoomFromMatchmaking(PendingUser pendingUser1, PendingUser pendingUser2) throws
 		OpenViduJavaClientException,
 		OpenViduHttpException {
-		User user1 = userRepository.findById(userId1)
+		User user1 = userRepository.findById(pendingUser1.userId())
 			.orElseThrow(() -> new NotFoundUserException("해당 유저를 찾을 수 없습니다."));
 
-		User user2 = userRepository.findById(userId2)
+		User user2 = userRepository.findById(pendingUser2.userId())
 			.orElseThrow(() -> new NotFoundUserException("해당 유저를 찾을 수 없습니다."));
 
 		// 1. DB에 방 정보 저장
@@ -307,16 +310,18 @@ public class RoomService {
 		this.mapSessionNamesTokens.put(session.getSessionId(), new ConcurrentHashMap<>());
 		this.mapSessionNamesTokens.get(session.getSessionId()).put(token1, OpenViduRole.PUBLISHER);
 		this.mapSessionNamesTokens.get(session.getSessionId()).put(token2, OpenViduRole.PUBLISHER);
-
 		// 4. 방 참가자 DB에 저장
-		RoomParticipant p1 = createAndSaveParticipant(savedRoom, user1, ParticipantRole.PARTICIPANT);
-		RoomParticipant p2 = createAndSaveParticipant(savedRoom, user2, ParticipantRole.PARTICIPANT);
+		RoomParticipant p1 = createAndSaveParticipant(savedRoom, user1, ParticipantRole.PARTICIPANT,
+			pendingUser1.isElectron());
+		RoomParticipant p2 = createAndSaveParticipant(savedRoom, user2, ParticipantRole.PARTICIPANT,
+			pendingUser2.isElectron());
 
 		// 5. 반환할 참가자 정보 생성
 		List<ParticipantDetailDto> participantInfos = new ArrayList<>();
 		ParticipantDetailDto participantInfo1 = ParticipantDetailDto.builder()
 			.isReady(p1.isReady())
 			.isHost(false)
+			.isElectron(p1.isElectron())
 			.nickname(p1.getUser().getNickname())
 			.userId(p1.getUser().getId())
 			.profileImageUrl(generateProfileImageUrl(p1.getUser().getProfileImage()))
@@ -334,6 +339,7 @@ public class RoomService {
 		ParticipantDetailDto participantInfo2 = ParticipantDetailDto.builder()
 			.isReady(p2.isReady())
 			.isHost(false)
+			.isElectron(p2.isElectron())
 			.nickname(p2.getUser().getNickname())
 			.userId(p2.getUser().getId())
 			.profileImageUrl(generateProfileImageUrl(p2.getUser().getProfileImage()))
@@ -347,7 +353,6 @@ public class RoomService {
 				.build())
 			.build();
 		participantInfos.add(participantInfo2);
-
 		// 6. 응답
 		return MatchmakingResultDto.builder()
 			.id(savedRoom.getId())
@@ -368,10 +373,12 @@ public class RoomService {
 		List<RoomParticipant> participants = roomParticipantRepository.findAllByRoomId(room.getId());
 
 		// 일렉트론 앱이 필요한지 검사
+		boolean isElectron = false;
 		if (room.isElectronNeeded()) {
-			electronSignatureCheckService.checkIsValidElectronApp(request);
+			isElectron = electronSignatureCheckService.checkIsValidElectronApp(request);
+		}else{
+			isElectron = electronSignatureCheckService.isElectronApp(request);
 		}
-
 
 		// 인원수 제한 검사
 		if (participants.size() >= room.getMaxParticipants()) {
@@ -399,6 +406,7 @@ public class RoomService {
 		// 3. 서버 메모리에 토큰 저장
 		this.mapSessionNamesTokens.get(sessionId).put(token, OpenViduRole.PUBLISHER);
 
+
 		// 4. 기존 방 참가자 정보 생성, 신규 참가자 중복 체크
 		List<ParticipantDetailDto> participantInfos = new ArrayList<>();
 		boolean hasJoined = false;
@@ -409,6 +417,7 @@ public class RoomService {
 			ParticipantDetailDto participantInfo = ParticipantDetailDto.builder()
 				.isReady(p.isReady())
 				.isHost(p.getRole().equals(ParticipantRole.HOST) ? true : false)
+				.isElectron(p.isElectron())
 				.nickname(p.getUser().getNickname())
 				.userId(p.getUser().getId())
 				.profileImageUrl(generateProfileImageUrl(p.getUser().getProfileImage()))
@@ -424,14 +433,17 @@ public class RoomService {
 			participantInfos.add(participantInfo);
 		}
 
+
 		// 5. 신규 참가자 DB에 저장
 		if (!hasJoined) {
 			RoomParticipant chatParticipant = RoomParticipant.builder()
 				.room(room)
 				.user(user)
+				.isElectron(isElectron)
 				.role(ParticipantRole.PARTICIPANT)
 				.build();
 			roomParticipantRepository.save(chatParticipant);
+
 
 			// 자신도 들어가게
 			ParticipantDetailDto myInfo = ParticipantDetailDto.builder()
@@ -440,6 +452,7 @@ public class RoomService {
 				.profileImageUrl(generateProfileImageUrl(chatParticipant.getUser().getProfileImage()))
 				.isHost(false)
 				.isReady(chatParticipant.isReady())
+				.isElectron(chatParticipant.isElectron())
 				.stats(ParticipantDetailDto.PlayerStats.builder()
 					.totalGames(user.getTotalGames())
 					.totalWins(user.getTotalWins())
@@ -454,12 +467,15 @@ public class RoomService {
 			StompResponse joinedMessage = new StompResponse();
 			joinedMessage.setType(StompMessageType.RESPONSE_PARTICIPANT_JOINED);
 			joinedMessage.setMessage("새로운 참가자가 참여했습니다.");
-			joinedMessage.setData(Map.of(
-				"userId", myInfo.getUserId(),
-				"nickname", myInfo.getNickname(),
-				"isReady", myInfo.isReady(),
-				"stats", myInfo.getStats()
-			));
+			Map<String, Object> data = new HashMap<>();
+			data.put("isReady", myInfo.isReady());
+			data.put("isHost", myInfo.isHost());
+			data.put("isElectron", myInfo.isElectron());
+			data.put("nickname", myInfo.getNickname());
+			data.put("userId", myInfo.getUserId());
+			data.put("profileImageUrl", myInfo.getProfileImageUrl()); // null이어도 에러 안 남
+			data.put("stats", myInfo.getStats());
+			joinedMessage.setData(data);
 			messageTemplate.convertAndSend("/topic/" + sessionId, joinedMessage);
 		}
 
@@ -486,8 +502,11 @@ public class RoomService {
 		List<RoomParticipant> participants = roomParticipantRepository.findAllByRoomId(room.getId());
 
 		// 일렉트론 앱이 필요한지 검사
+		boolean isElectron = false;
 		if (room.isElectronNeeded()) {
-			electronSignatureCheckService.checkIsValidElectronApp(request);
+			isElectron = electronSignatureCheckService.checkIsValidElectronApp(request);
+		}else{
+			isElectron = electronSignatureCheckService.isElectronApp(request);
 		}
 
 
@@ -522,6 +541,7 @@ public class RoomService {
 			ParticipantDetailDto participantInfo = ParticipantDetailDto.builder()
 				.isReady(p.isReady())
 				.isHost(p.getRole().equals(ParticipantRole.HOST) ? true : false)
+				.isElectron(p.isElectron())
 				.nickname(p.getUser().getNickname())
 				.userId(p.getUser().getId())
 				.profileImageUrl(generateProfileImageUrl(p.getUser().getProfileImage()))
@@ -542,16 +562,18 @@ public class RoomService {
 			RoomParticipant chatParticipant = RoomParticipant.builder()
 				.room(room)
 				.user(user)
+				.isElectron(isElectron)
 				.role(ParticipantRole.PARTICIPANT)
 				.build();
 			roomParticipantRepository.save(chatParticipant);
 			// 자신도 들어가게
 			ParticipantDetailDto myInfo = ParticipantDetailDto.builder()
-				.userId(chatParticipant.getUser().getId())
-				.nickname(chatParticipant.getUser().getNickname())
-				.profileImageUrl(generateProfileImageUrl(chatParticipant.getUser().getProfileImage()))
-				.isHost(false)
 				.isReady(chatParticipant.isReady())
+				.isHost(false)
+				.isElectron(chatParticipant.isElectron())
+				.nickname(chatParticipant.getUser().getNickname())
+				.userId(chatParticipant.getUser().getId())
+				.profileImageUrl(generateProfileImageUrl(chatParticipant.getUser().getProfileImage()))
 				.stats(ParticipantDetailDto.PlayerStats.builder()
 					.totalGames(user.getTotalGames())
 					.totalWins(user.getTotalWins())
@@ -566,12 +588,16 @@ public class RoomService {
 			StompResponse joinedMessage = new StompResponse();
 			joinedMessage.setType(StompMessageType.RESPONSE_PARTICIPANT_JOINED);
 			joinedMessage.setMessage("새로운 참가자가 참여했습니다.");
-			joinedMessage.setData(Map.of(
-				"userId", myInfo.getUserId(),
-				"nickname", myInfo.getNickname(),
-				"isReady", myInfo.isReady(),
-				"stats", myInfo.getStats()
-			));
+			Map<String, Object> data = new HashMap<>();
+			data.put("isReady", myInfo.isReady());
+			data.put("isHost", myInfo.isHost());
+			data.put("isElectron", myInfo.isElectron());
+			data.put("nickname", myInfo.getNickname());
+			data.put("userId", myInfo.getUserId());
+			data.put("profileImageUrl", myInfo.getProfileImageUrl()); // null이어도 에러 안 남
+			data.put("stats", myInfo.getStats());
+
+			joinedMessage.setData(data);
 			messageTemplate.convertAndSend("/topic/" + sessionId, joinedMessage);
 		}
 
@@ -631,7 +657,7 @@ public class RoomService {
 		return session.createConnection(connectionProperties);
 	}
 
-	public RoomParticipant createAndSaveParticipant(Room room, User user, ParticipantRole role) {
+	public RoomParticipant createAndSaveParticipant(Room room, User user, ParticipantRole role, boolean isElectron) {
 		boolean isReady = false;
 		if (role.equals(ParticipantRole.HOST)) {
 			isReady = true;
@@ -642,6 +668,7 @@ public class RoomService {
 			.user(user)
 			.role(role)
 			.isReady(isReady)
+			.isElectron(isElectron)
 			.build();
 
 		roomParticipantRepository.save(savedParticipant);

@@ -13,6 +13,7 @@ import io.openvidu.java.client.OpenViduJavaClientException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
+import ssafy.E207.domain.match.dto.PendingUser;
 import ssafy.E207.domain.match.dto.request.RoomCreateRequest;
 import ssafy.E207.domain.match.dto.response.MatchmakingResultDto;
 import ssafy.E207.domain.match.dto.response.StompResponse;
@@ -23,39 +24,35 @@ import ssafy.E207.global.common.enums.StompMessageType;
 @RequiredArgsConstructor
 @Service
 public class MatchmakingService {
-	private final Queue<UUID> waitingQueue = new ConcurrentLinkedQueue<>();
+	private final Queue<PendingUser> waitingQueue = new ConcurrentLinkedQueue<>();
 	private final RoomService roomService;
 	private final SimpMessageSendingOperations messageTemplate;
 	private final ElectronSignatureCheckService electronSignatureCheckService;
 
-	public synchronized void addToQueue(UUID userId
-	// , HttpServletRequest request
+	public synchronized void addToQueue(UUID userId, HttpServletRequest request
 	) throws OpenViduJavaClientException, OpenViduHttpException {
-		// electronSignatureCheckService.checkIsValidElectronApp(request);
-
-		if (waitingQueue.contains(userId)) {
+		if (waitingQueue.stream().anyMatch(pu -> pu.userId().equals(userId))) {
 			return;
 		}
 
-		waitingQueue.add(userId);
+		boolean isElectron = electronSignatureCheckService.isElectronApp(request);
+
+
+		waitingQueue.add(new PendingUser(userId, isElectron));
 		System.out.println("현재 큐에 있는 유저:");
-		for(UUID id : waitingQueue){
-			System.out.println(id.toString());
+		for(PendingUser pu : waitingQueue){
+			System.out.println(pu.toString());
 		}
 
 		if (waitingQueue.size() >= 2) {
 			System.out.println("매칭 시작");
-			UUID userId1 = waitingQueue.poll();
-			UUID userId2 = waitingQueue.poll();
+			PendingUser user1 = waitingQueue.poll();
+			PendingUser user2 = waitingQueue.poll();
 
-
-			RoomCreateRequest roomCreateRequest = RoomCreateRequest.builder()
-				.name(userId1 + "vs" + userId2)
-				.build();
-			MatchmakingResultDto resultDto = roomService.createRoomFromMatchmaking(userId1, userId2);
+			MatchmakingResultDto resultDto = roomService.createRoomFromMatchmaking(user1, user2);
 
 			messageTemplate.convertAndSendToUser(
-				userId1.toString(),
+				user1.userId().toString(),
 				"/queue/match",
 				StompResponse.builder()
 					.type(StompMessageType.RESPONSE_MATCHMAKING_SUCCESS)
@@ -66,7 +63,7 @@ public class MatchmakingService {
 					.build()
 			);
 			messageTemplate.convertAndSendToUser(
-				userId2.toString(),
+				user2.userId().toString(),
 				"/queue/match",
 				StompResponse.builder()
 					.type(StompMessageType.RESPONSE_MATCHMAKING_SUCCESS)

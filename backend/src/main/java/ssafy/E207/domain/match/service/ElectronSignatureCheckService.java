@@ -70,4 +70,17 @@ public class ElectronSignatureCheckService {
 		}
 		return true;
 	}
+
+	public boolean isElectronApp(HttpServletRequest request) {
+		String signature = request.getHeader("X-Signature");
+		String timestamp = request.getHeader("X-Timestamp");
+
+		// 2. 헤더 누락 확인
+		if (signature == null || timestamp == null) {
+			return false;
+		}
+
+		// 3. 서명 검증 (Data 제외, Timestamp만 사용)
+		return isValidElectronSignature(signature, timestamp);
+	}
 }

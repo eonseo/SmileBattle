@@ -30,14 +30,13 @@ public class MatchmakingController {
 	// 매칭을 시작하고, 클라이언트에게 매칭 시작되었다는 메세지 보냄
 	// /matchmaking/start
 	@PostMapping("/start")
-	public ResTemplate<Void> startMatchmaking(@AuthenticationPrincipal UserPrincipal principal
-	// , HttpServletRequest request
+	public ResTemplate<Void> startMatchmaking(@AuthenticationPrincipal UserPrincipal principal, HttpServletRequest request
 	) throws
 		OpenViduJavaClientException,
 		OpenViduHttpException {
 		System.out.println("started matchmaking: " + principal);
 
-		matchmakingService.addToQueue(principal.getUserId());
+		matchmakingService.addToQueue(principal.getUserId(), request);
 		// matchmakingService.addToQueue(principal.getUserId(), request);
 
 		return ResTemplate.success(HttpStatus.OK, "매칭이 시작되었습니다.");
