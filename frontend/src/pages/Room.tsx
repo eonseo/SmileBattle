@@ -119,12 +119,12 @@ function Room() {
     return (
         <div className="w-full h-full flex flex-col justify-center p-4">
             {accessToken !== null ? (
-                <div className="w-full h-[70%] grid grid-rows-2 gap-3">
+                <div className={`w-full transition-all duration-300 ease-in-out flex flex-col gap-3 ${isEnteringCode ? 'h-[80%]' : 'h-[70%]'}`}>
                     {/* Create Room Section */}
                     <button
                         onClick={handleCreateRoom}
                         disabled={!currentCameraId || !currentMicId || isCreating}
-                        className={`group relative flex flex-col items-center justify-center rounded-3xl transition-all duration-300 border border-white/5 
+                        className={`group relative flex-1 flex flex-col items-center justify-center rounded-3xl transition-all duration-300 border border-white/5 overflow-hidden
                         ${currentCameraId && currentMicId
                                 ? 'bg-[#2b2b2b] hover:bg-[#383838] hover:scale-[1.02] hover:border-white/20 cursor-pointer'
                                 : 'bg-[#1a1a1a] opacity-70 cursor-not-allowed'}`}
@@ -144,7 +144,7 @@ function Room() {
                         <button
                             onClick={() => setIsEnteringCode(true)}
                             disabled={!currentCameraId || !currentMicId}
-                            className={`group relative flex flex-col items-center justify-center rounded-3xl transition-all duration-300 border border-white/5 
+                            className={`group relative flex-1 flex flex-col items-center justify-center rounded-3xl transition-all duration-300 border border-white/5 overflow-hidden
                             ${currentCameraId && currentMicId
                                     ? 'bg-[#2b2b2b] hover:bg-[#383838] hover:scale-[1.02] hover:border-white/20 cursor-pointer'
                                     : 'bg-[#1a1a1a] opacity-70 cursor-not-allowed'}`}
@@ -158,7 +158,7 @@ function Room() {
                             </p>
                         </button>
                     ) : (
-                        <div className="flex flex-col items-center justify-center bg-[#2b2b2b] rounded-3xl border border-white/5 p-4 animate-fadeIn">
+                        <div className="flex-[1.3] flex flex-col items-center justify-center bg-[#2b2b2b] rounded-3xl border border-white/5 p-4 animate-fadeIn overflow-hidden transition-all duration-300">
                             <div className="w-full max-w-sm flex flex-col items-center space-y-3">
                                 <span className="text-4xl mb-1">🔑</span>
                                 <h3 className="text-xl font-bold text-white">코드 입력</h3>
