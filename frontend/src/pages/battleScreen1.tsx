@@ -41,7 +41,7 @@ const BattleGame = () => {
   const { stompClient, isConnected } = useWebSocket();
 
   const { token, participants, battleStartData } = (location.state as LocationState) || {};
-  const { open: captureOpen, close: captureClose } = useBlockCapture();
+  const { open: captureOpen, close: captureClose, blurred } = useBlockCapture();
 
   // Game state
   const [attackerId, setAttackerId] = useState<string>(battleStartData?.attackerId || '');
@@ -631,6 +631,12 @@ const BattleGame = () => {
               ? '공격 차례입니다!'
               : '상대방의 공격입니다!'}
           </div>
+        </div>
+      )}
+      {/* 포커스 잃음 감지 — 화면 가림 */}
+      {blurred && (
+        <div className="fixed inset-0 bg-black flex items-center justify-center z-[9999]">
+          <p className="text-white text-xl">다른 작업 중에는 화면이 가려집니다. 👾</p>
         </div>
       )}
       <CaptureWarningModal open={captureOpen} onClose={captureClose} />
