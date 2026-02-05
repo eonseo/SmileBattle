@@ -165,7 +165,7 @@ export default function BattleResult() {
         )}
 
         {/* Player 1 - Me (Left) */}
-        <div className={`relative flex-1 min-w-0 max-w-[600px] ${
+        <div className={`relative flex-1 min-w-0 ${
           result === 'victory'
             ? 'border-4 rounded-2xl ' + getMyBorder()
             : result === 'draw'
@@ -247,7 +247,7 @@ export default function BattleResult() {
         </div>
 
         {/* Player 2 - Opponent (Right) */}
-        <div className={`relative flex-1 min-w-0 max-w-[600px] ${
+        <div className={`relative flex-1 min-w-0 ${
           result === 'defeat'
             ? 'border-4 rounded-2xl ' + getOpponentBorder()
             : result === 'draw'

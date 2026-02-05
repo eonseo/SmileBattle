@@ -622,8 +622,8 @@ const BattleGame = () => {
     <div className="bg-black text-white w-full flex-1 font-sans">
       <div className="flex justify-center items-center px-[clamp(16px,3vw,40px)] py-[clamp(16px,3vh,40px)] gap-[clamp(16px,3vw,32px)] min-h-[calc(100dvh-200px)]">
         {/* My video + scoreboard */}
-        <div className="flex flex-col items-center">
-          <div className={`relative w-full max-w-[600px] aspect-[4/3] rounded-3xl overflow-hidden transition-all duration-300 ${getMyVideoBorderStyle()}`}
+        <div className="flex-1 min-w-0 flex flex-col items-center">
+          <div className={`relative w-full aspect-[4/3] rounded-3xl overflow-hidden transition-all duration-300 ${getMyVideoBorderStyle()}`}
             style={{ background: 'linear-gradient(45deg, #2a2a2a 25%, #3a3a3a 25%, #3a3a3a 50%, #2a2a2a 50%, #2a2a2a 75%, #3a3a3a 75%, #3a3a3a)', backgroundSize: '40px 40px' }}>
             <video
               ref={localVideoRef}
@@ -677,8 +677,8 @@ const BattleGame = () => {
         </div>
 
         {/* Opponent video + scoreboard */}
-        <div className="flex flex-col items-center">
-          <div className={`relative w-full max-w-[600px] aspect-[4/3] rounded-3xl overflow-hidden transition-all duration-300 ${getOpponentVideoBorderStyle()}`}
+        <div className="flex-1 min-w-0 flex flex-col items-center">
+          <div className={`relative w-full aspect-[4/3] rounded-3xl overflow-hidden transition-all duration-300 ${getOpponentVideoBorderStyle()}`}
             style={{ background: 'linear-gradient(45deg, #2a2a2a 25%, #3a3a3a 25%, #3a3a3a 50%, #2a2a2a 50%, #2a2a2a 75%, #3a3a3a 75%, #3a3a3a)', backgroundSize: '40px 40px' }}>
             <video
               ref={remoteVideoRef}

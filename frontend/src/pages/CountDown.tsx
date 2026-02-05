@@ -56,9 +56,9 @@ const Countdown: React.FC = () => {
         <h1 
           key={isGameStart ? "start" : count} // key를 변경하여 숫자가 바뀔 때마다 애니메이션 재실행
           className={`text-white font-bold transition-all duration-300 ${
-            isGameStart 
-              ? 'text-8xl text-[#00ff88] animate-[pulse-scale_1s_ease-in-out_infinite]' 
-              : 'text-[240px] animate-[bounce-updown_0.5s_ease-out]'
+            isGameStart
+              ? 'text-[clamp(4rem,8vw,10rem)] text-[#00ff88] animate-[pulse-scale_1s_ease-in-out_infinite]'
+              : 'text-[clamp(12rem,15vw,28rem)] animate-[bounce-updown_0.5s_ease-out]'
           }`}
         >
           {isGameStart ? "게임 시작!" : count}
@@ -67,7 +67,7 @@ const Countdown: React.FC = () => {
 
       {/* 하단 TIP 영역 */}
       <div className="pb-32 px-10 text-center animate-[fadeIn_1s_ease-in]">
-        <p className="text-white text-xl md:text-2xl font-medium tracking-tight">
+        <p className="text-white text-[clamp(1.25rem,2vw,2.5rem)] font-medium tracking-tight">
           <span className="opacity-60 font-bold">TIP : </span>
           <span className="opacity-90">{randomTip}</span>
         </p>

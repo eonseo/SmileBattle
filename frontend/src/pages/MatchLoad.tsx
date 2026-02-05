@@ -55,12 +55,12 @@ const MatchLoad: React.FC = () => {
   return (
     <div className="h-screen flex flex-col items-center justify-center bg-black text-white font-sans p-4 overflow-hidden">
       {/* 타이머 영역 */}
-      <div className="text-5xl font-black mb-6 tracking-widest tabular-nums">
+      <div className="text-[clamp(3rem,5vw,8rem)] font-black mb-6 tracking-widest tabular-nums">
         {formatTime(seconds)}
       </div>
 
       {/* 로딩 원 영역 */}
-      <div className="relative w-28 h-28 mb-6">
+      <div className="relative w-[clamp(7rem,8vw,14rem)] h-[clamp(7rem,8vw,14rem)] mb-6">
         {/* 가이드 배경 고리 (16px 두께) */}
         <div className="absolute inset-0 border-[16px] border-white/5 rounded-full" />
 
@@ -69,11 +69,11 @@ const MatchLoad: React.FC = () => {
       </div>
 
       {/* TIP 영역 */}
-      <div className="max-w-xl w-full text-center space-y-2 mb-6 bg-white/5 p-5 rounded-2xl backdrop-blur-md border border-white/10 px-8">
-        <p className="text-lg">
+      <div className="max-w-3xl w-full text-center space-y-2 mb-6 bg-white/5 p-5 rounded-2xl backdrop-blur-md border border-white/10 px-8">
+        <p className="text-[clamp(1.125rem,1.5vw,1.75rem)]">
           <span className="font-bold text-green-500">TIP:</span> 웃기는 방법을 모르겠다고요?
         </p>
-        <p className="text-base text-white/90 leading-relaxed">
+        <p className="text-[clamp(1rem,1.2vw,1.5rem)] text-white/90 leading-relaxed">
           과일 성대모사를 해보는 건 어때요?
         </p>
       </div>

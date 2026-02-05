@@ -58,7 +58,7 @@ const PlayerScreen: React.FC<PlayerScreenProps> = ({
   const borderStyle = isEmpty ? 'border-white/10' : 'border-[#00ff88]';
 
   return (
-    <div className={`flex-1 rounded-2xl p-6 md:p-8 min-h-[320px] md:min-h-[450px] flex flex-col relative border-[3px] ${borderStyle} transition-all duration-300 bg-black`}>
+    <div className={`aspect-[3/4] h-[65vh] max-w-full rounded-2xl p-6 md:p-8 flex flex-col relative border-[3px] ${borderStyle} transition-all duration-300 bg-black`}>
       <div className="flex justify-end mb-5">
         <FaSignal className="text-white text-2xl" />
       </div>
@@ -437,7 +437,7 @@ const RoomMatchingScreen: React.FC = () => {
           <p className="text-white/40 font-medium">친구가 준비되면 게임이 시작됩니다.</p>
         </div>
 
-        <div className="flex flex-col lg:flex-row gap-6 mb-10 max-w-6xl w-full items-stretch">
+        <div className="flex flex-col lg:flex-row gap-6 mb-10 max-w-[90vw] w-full items-center justify-center">
           {orderedParticipants.length === 0 && (
             <PlayerScreen
               nickname={nickname || '나'}
@@ -503,7 +503,7 @@ const RoomMatchingScreen: React.FC = () => {
           )}
         </div>
 
-        <div className="w-full max-w-6xl flex flex-col gap-3">
+        <div className="w-full max-w-[90vw] flex flex-col gap-3">
           <div className="grid grid-cols-1 md:grid-cols-3 items-center gap-4">
             <div className="hidden md:block" />
             {isHost ? (
