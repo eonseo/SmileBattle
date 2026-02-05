@@ -1,4 +1,5 @@
 import * as ort from 'onnxruntime-web';
+
 import { FaceDetector, FilesetResolver } from '@mediapipe/tasks-vision';
 
 const SEQUENCE_LENGTH = 5; // AI 모델 입력 형태: (1, 5, 3, 224, 224) - 5프레임
@@ -7,7 +8,17 @@ const FACE_PADDING = 0.3;
 const IMAGE_SIZE = 224;
 const SMILE_THRESHOLD = 0.7;
 const SMILE_CONFIRM_DURATION = 0.2; // seconds
-const LOG_INTERVAL_MS = 5000;
+
+
+// [필수] ONNX Runtime이 Node.js로 오해하지 않게 완전히 속이기
+if (typeof window !== 'undefined') {
+    // 1. process 객체를 브라우저처럼 보이게 조작
+    const win = window as any;
+    if (win.process && win.process.versions) {
+        // Node.js 버전을 없애버려서 브라우저 환경으로 인식하게 유도
+        delete win.process.versions.node;
+    }
+}
 
 export interface DetectionResult {
   id: number;
@@ -41,8 +52,8 @@ export class SmileDetector {
   private onResultsCallback: (results: DetectionResult[]) => void = () => {};
   private processingCanvas: HTMLCanvasElement;
   private frameBuffer: ort.Tensor[] = [];
-  private lastLogAt = 0;
-  private lastTimestamp = 0;
+private lastTimestamp = -1;
+  private isProcessing = false;
 
   constructor() {
     this.processingCanvas = document.createElement('canvas');
@@ -53,7 +64,9 @@ export class SmileDetector {
   async initialize(): Promise<void> {
     console.log('[SmileDetector] Initializing...');
     try {
-      // Set WASM paths for ONNX Runtime
+      ort.env.wasm.proxy = false; 
+      ort.env.wasm.numThreads = 1; 
+
       ort.env.wasm.wasmPaths = '/ort-wasm/';
       ort.env.logLevel = 'warning';
 
@@ -62,6 +75,12 @@ export class SmileDetector {
       this.session = await ort.InferenceSession.create(modelPath, {
         executionProviders: ['wasm'],
         graphOptimizationLevel: 'all',
+        // --- 아래 5줄 추가 ---
+        extra: {
+          session: {
+            num_threads: "1"
+          }
+        }
       });
       console.log('[SmileDetector] ONNX model loaded');
 
@@ -98,7 +117,7 @@ export class SmileDetector {
     this.nextTrackerId = 0;
     this.faceTrackers.clear();
     this.frameBuffer = [];
-    this.lastTimestamp = 0;
+    this.lastTimestamp = -1;
     console.log('[SmileDetector] Started');
     requestAnimationFrame(this.runDetectionLoop);
   }
@@ -109,38 +128,60 @@ export class SmileDetector {
     // 프레임 버퍼의 모든 텐서 정리 및 버퍼 비우기
     this.frameBuffer.forEach(tensor => tensor?.dispose());
     this.frameBuffer = []; // 확실하게 버퍼를 비웁니다.
-    this.lastTimestamp = 0;
     console.log('[SmileDetector] Stopped');
   }
 
   dispose() {
-    this.stop();
-    this.faceDetector?.close();
-    this.faceDetector = null;
-    this.session?.release();
-    this.session = null;
+    this.stop(); // 루프 중단 및 버퍼 비우기
+
+    if (this.faceDetector) {
+      this.faceDetector.close(); // MediaPipe 자원 해제
+      this.faceDetector = null;
+    }
+
+    if (this.session) {
+      // ONNX Runtime 세션은 별도의 dispose가 없으나 
+      // 참조를 제거하여 가비지 컬렉션을 돕습니다.
+      this.session = null;
+    }
+    
     console.log('[SmileDetector] Disposed');
   }
 
   private runDetectionLoop = async (timestamp: number) => {
-    if (!this.isRunning || !this.video || !this.faceDetector) {
+
+
+    // [수정] 기본 체크 및 비디오 크기 유효성 검사 추가
+    if (
+      !this.isRunning || 
+      !this.video || 
+      !this.faceDetector || 
+      this.isProcessing ||
+      this.video.videoWidth === 0 || // 비디오 가로가 0이면 스킵
+      this.video.videoHeight === 0   // 비디오 세로가 0이면 스킵
+    ) {
+      if (this.isRunning) {
+        requestAnimationFrame(this.runDetectionLoop);
+      }
       return;
     }
 
-    // 비디오 스트림이 아직 준비되지 않은 경우 (dimensions이 0이면) 스킵
-    if (this.video.videoWidth === 0 || this.video.videoHeight === 0) {
+    // 2. MediaPipe 타임스탬프 역전 방지 가드 추가
+    if (timestamp <= this.lastTimestamp) {
       requestAnimationFrame(this.runDetectionLoop);
       return;
     }
 
     try {
-      if (this.video.videoWidth <= 0 || this.video.videoHeight <= 0) {
-        requestAnimationFrame(this.runDetectionLoop);
+      this.isProcessing = true; // [추가] 처리 시작 표시
+      this.lastTimestamp = timestamp; // [추가] 마지막 타임스탬프 기록
+
+      // 비디오 요소 자체의 상태도 한 번 더 확인 (안전빵)
+      if (this.video.readyState < 2) { // HAVE_CURRENT_DATA 이상이어야 함
         return;
       }
-      const safeTimestamp = Math.max(timestamp, this.lastTimestamp + 1);
-      this.lastTimestamp = safeTimestamp;
-      const detections = this.faceDetector.detectForVideo(this.video, safeTimestamp);
+
+      const detections = this.faceDetector.detectForVideo(this.video, timestamp);
       const results: DetectionResult[] = [];
 
       // Process each detected face
@@ -190,9 +231,14 @@ export class SmileDetector {
       this.onResultsCallback(results);
     } catch (error) {
       console.error('[SmileDetector] Detection error:', error);
+    } finally {
+      // 3. [추가] 처리가 끝났으므로 다음 프레임을 받을 준비 완료
+      this.isProcessing = false; 
+      
+      if (this.isRunning) {
+        requestAnimationFrame(this.runDetectionLoop);
+      }
     }
-
-    requestAnimationFrame(this.runDetectionLoop);
   };
 
   private findMatchingTracker(detection: any): FaceTracker | undefined {
@@ -250,7 +296,7 @@ export class SmileDetector {
   }
 
   private preprocessFace(detection: any): ort.Tensor | null {
-    if (!this.video) return null;
+    if (!this.video || !detection.boundingBox) return null; // boundingBox 체크 추가
 
     const { boundingBox } = detection;
     const h = this.video.videoHeight;
@@ -311,37 +357,29 @@ export class SmileDetector {
       const currentTime = performance.now() / 1000;
       const isAboveThreshold = tracker.emaSmile > SMILE_THRESHOLD;
 
-      if (this.shouldLog()) {
-        console.log('[SmileDetector] Inference:', {
-          trackerId: tracker.id,
-          smileProb: smileProb.toFixed(4),
-          emaSmile: tracker.emaSmile.toFixed(4),
-          isAboveThreshold,
-          wasConfirmed: tracker.isConfirmedSmile,
-        });
-      }
+      console.log('[SmileDetector] Inference:', {
+        trackerId: tracker.id,
+        smileProb: smileProb.toFixed(4),
+        emaSmile: tracker.emaSmile.toFixed(4),
+        isAboveThreshold,
+        wasConfirmed: tracker.isConfirmedSmile,
+      });
 
       if (isAboveThreshold) {
         if (tracker.smileStartTime === null) {
           tracker.smileStartTime = currentTime;
-          if (this.shouldLog()) {
-            console.log('[SmileDetector] 웃음 시작 감지 (시간:', currentTime.toFixed(2), ')');
-          }
+          console.log('[SmileDetector] 웃음 시작 감지 (시간:', currentTime.toFixed(2), ')');
         }
         const elapsedTime = currentTime - (tracker.smileStartTime || 0);
         if (elapsedTime >= SMILE_CONFIRM_DURATION) {
           if (!tracker.isConfirmedSmile) {
-            if (this.shouldLog()) {
-              console.log('[SmileDetector] ✅ 웃음 확정! (경과시간:', elapsedTime.toFixed(3), 's)');
-            }
+            console.log('[SmileDetector] ✅ 웃음 확정! (경과시간:', elapsedTime.toFixed(3), 's)');
             tracker.isConfirmedSmile = true;
           }
         }
       } else {
         if (tracker.isConfirmedSmile) {
-          if (this.shouldLog()) {
-            console.log('[SmileDetector] 웃음 해제 (emaSmile:', tracker.emaSmile.toFixed(4), ')');
-          }
+          console.log('[SmileDetector] 웃음 해제 (emaSmile:', tracker.emaSmile.toFixed(4), ')');
         }
         tracker.smileStartTime = null;
         tracker.isConfirmedSmile = false;
@@ -356,12 +394,5 @@ export class SmileDetector {
       tensors.flatMap((t) => Array.from(t.data as Float32Array))
     );
     return new ort.Tensor('float32', tensorData, [1, SEQUENCE_LENGTH, 3, IMAGE_SIZE, IMAGE_SIZE]);
-  }
-
-  private shouldLog() {
-    const now = performance.now();
-    if (now - this.lastLogAt < LOG_INTERVAL_MS) return false;
-    this.lastLogAt = now;
-    return true;
   }
 }
