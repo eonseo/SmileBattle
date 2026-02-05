@@ -34,4 +34,12 @@ public interface UserRepository extends JpaRepository<User, UUID> {
      * @return 등록 시 true
      */
     boolean existsByProfileImage(String profileImage);
+
+    /**
+     * 닉네임으로 사용자 조회.
+     *
+     * @param nickname 조회할 닉네임
+     * @return 사용자 엔티티 (Optional)
+     */
+    Optional<User> findByNickname(String nickname);
 }
