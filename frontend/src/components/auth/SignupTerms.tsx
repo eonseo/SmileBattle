@@ -227,7 +227,7 @@ function SignupTerms() {
                                 </span>
                             </label>
                             <a
-                                href="/terms"
+                                href="https://ryuwon-project.notion.site/2f7a58d49be6819ba2ddf1dc505e19c9?pvs=74"
                                 target="_blank"
                                 className="text-xs text-gray-400 hover:text-[#00d9a3] ml-2"
                             >
@@ -260,7 +260,7 @@ function SignupTerms() {
                                 </span>
                             </label>
                             <a
-                                href="/privacy"
+                                href="https://ryuwon-project.notion.site/2f7a58d49be681e38f88f2b9502ab0b6?pvs=74"
                                 target="_blank"
                                 className="text-xs text-gray-400 hover:text-[#00d9a3] ml-2"
                             >
@@ -293,7 +293,7 @@ function SignupTerms() {
                                 </span>
                             </label>
                             <a
-                                href="/marketing"
+                                href="https://ryuwon-project.notion.site/2fea58d49be680d88fbfdb59a6ce4081?pvs=74"
                                 target="_blank"
                                 className="text-xs text-gray-400 hover:text-[#00d9a3] ml-2"
                             >
