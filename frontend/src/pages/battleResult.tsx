@@ -96,7 +96,7 @@ export default function BattleResult() {
   };
 
   return (
-    <div className="h-full bg-black flex flex-col overflow-hidden">
+    <div className="w-full flex-1 bg-black flex flex-col overflow-hidden">
       <style>{`
         @keyframes prisonDrop {
           0% { transform: translateY(-100%); opacity: 0; }
@@ -165,7 +165,7 @@ export default function BattleResult() {
         )}
 
         {/* Player 1 - Me (Left) */}
-        <div className={`relative w-full max-w-2xl ${
+        <div className={`relative flex-1 min-w-0 max-w-[600px] ${
           result === 'victory'
             ? 'border-4 rounded-2xl ' + getMyBorder()
             : result === 'draw'
@@ -247,7 +247,7 @@ export default function BattleResult() {
         </div>
 
         {/* Player 2 - Opponent (Right) */}
-        <div className={`relative w-full max-w-2xl ${
+        <div className={`relative flex-1 min-w-0 max-w-[600px] ${
           result === 'defeat'
             ? 'border-4 rounded-2xl ' + getOpponentBorder()
             : result === 'draw'
