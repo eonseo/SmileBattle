@@ -56,7 +56,7 @@ const PlayerScreen: React.FC<PlayerScreenProps> = ({
   return (
     <div 
       className={`
-        flex-1 rounded-2xl p-8 min-h-[450px] flex flex-col relative
+        flex-1 rounded-2xl p-8 min-h-[45vh] flex flex-col relative
         transition-all duration-300 bg-black border-[3px] border-[#00ff88]
       `}
     >
@@ -287,7 +287,7 @@ const MatchingScreen: React.FC = () => {
   return (
     <>
       {/* 플레이어 화면 + 컨트롤 섹션 */}
-      <div className="w-full max-w-[1400px] mb-16">
+      <div className="w-full max-w-[90vw] mb-16">
         {/* 플레이어 화면 컨테이너 */}
         <div className="flex flex-col lg:flex-row gap-6 mb-8">
           {/* 내 화면 */}
