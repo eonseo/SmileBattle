@@ -25,6 +25,12 @@ interface BattleStartData {
   scores: Record<string, number>;
 }
 
+interface TurnResultEntry {
+  turnNumber: number;
+  attackerId: string;
+  success: boolean; // true = 상대를 웃김, false = 못 웃김
+}
+
 interface LocationState {
   token: string;
   roomName: string;
@@ -52,6 +58,13 @@ const BattleGame = () => {
   const [showCountdown, setShowCountdown] = useState<boolean>(true);
   const [countdownNumber, setCountdownNumber] = useState<number>(3);
   const [showQuitModal, setShowQuitModal] = useState(false);
+  const [turnHistory, setTurnHistory] = useState<TurnResultEntry[]>([]);
+  const [showTurnResultModal, setShowTurnResultModal] = useState(false);
+  const [lastTurnResult, setLastTurnResult] = useState<{
+    wasAttacker: boolean;
+    success: boolean;
+  } | null>(null);
+  const turnResultTimerRef = useRef<number | null>(null);
 
   // Navigation blocker — intercept nav clicks during battle
   const allowNavigationRef = useRef(false);
@@ -119,7 +132,7 @@ const BattleGame = () => {
 
   // --- Smile + Face Detection Logic ---
   useEffect(() => {
-    if (!isAiReady || !localVideoRef.current || isMyTurn) {
+    if (!isAiReady || !localVideoRef.current || isMyTurn || showCountdown || showTurnResultModal) {
       detectorRef.current?.stop();
       setShowNoFaceWarning(false);
       noFaceStartRef.current = null;
@@ -219,6 +232,7 @@ const BattleGame = () => {
     stompClient,
     roomId,
     showCountdown,
+    showTurnResultModal,
     myUserId,
     NO_FACE_WARNING_MS,
     NO_FACE_FORFEIT_MS,
@@ -343,6 +357,57 @@ const BattleGame = () => {
     }
   }, [accessToken, disconnectSession, navigate]);
 
+  // --- 60s turn timer ---
+  const startTimer = () => {
+    if (timerIntervalRef.current) {
+      window.clearInterval(timerIntervalRef.current);
+    }
+
+    timerIntervalRef.current = window.setInterval(() => {
+      setTimeRemaining(prev => {
+        const newTime = prev - 1;
+        if (newTime <= 0) {
+          if (timerIntervalRef.current) {
+            window.clearInterval(timerIntervalRef.current);
+            timerIntervalRef.current = null;
+          }
+          return 0;
+        }
+        return newTime;
+      });
+    }, 1000);
+  };
+
+  // --- Turn countdown (3-2-1 then start timer) ---
+  const startTurnCountdown = useCallback(() => {
+    if (timerIntervalRef.current) {
+      window.clearInterval(timerIntervalRef.current);
+      timerIntervalRef.current = null;
+    }
+
+    setShowCountdown(true);
+    setCountdownNumber(3);
+    setTimeRemaining(60);
+
+    let count = 3;
+    const countdownInterval = window.setInterval(() => {
+      count--;
+      if (count === 0) {
+        window.clearInterval(countdownInterval);
+        setShowCountdown(false);
+        startTimer();
+      } else {
+        setCountdownNumber(count);
+      }
+    }, 1000);
+  }, []);
+
+  // Initial turn countdown on mount
+  useEffect(() => {
+    startTurnCountdown();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // --- WebSocket subscription ---
   const handleSocketMessage = useCallback((payload: { type: string; message: string; data: Record<string, unknown> | null }) => {
     console.log('[Battle] 메세지 수신:', payload);
@@ -352,18 +417,46 @@ const BattleGame = () => {
       case 'RESPONSE_ROUND_END': {
         if (payload.data) {
           const data = payload.data as {
+            reason?: string;
             attackerId?: string;
-            turn?: number;
-            round?: number;
-            scores?: Record<string, number>;
+            currentTurn?: number;
+            currentRound?: number;
+            currentScores?: Record<string, number>;
           };
+
+          // reason 필드로 공격 성공 여부 판정
+          // REQUEST_LAUGHED = 수비자가 웃음 (공격 성공), REQUEST_TURN_SWAP = 타이머 만료 (공격 실패)
+          const attackSuccess = data.reason === 'REQUEST_LAUGHED';
+          const previousAttacker = attackerId;
+
+          // 턴 결과 기록
+          setTurnHistory(prev => [...prev, {
+            turnNumber: turn,
+            attackerId: previousAttacker,
+            success: attackSuccess,
+          }]);
+
+          // 턴 결과 모달 설정
+          const wasAttacker = previousAttacker === myUserId;
+          setLastTurnResult({ wasAttacker, success: attackSuccess });
+          setShowTurnResultModal(true);
+
           if (data.attackerId) setAttackerId(data.attackerId);
-          if (data.turn !== undefined) setTurn(data.turn);
-          if (data.round !== undefined) setRound(data.round);
-          if (data.scores) setScores(data.scores);
+          if (data.currentTurn !== undefined) setTurn(data.currentTurn);
+          if (data.currentRound !== undefined) setRound(data.currentRound);
+          if (data.currentScores) setScores(data.currentScores);
           turnSwapSentRef.current = false;
-          // Restart turn countdown
-          startTurnCountdown();
+
+          // 모달 3초 표시 후 카운트다운 시작
+          if (turnResultTimerRef.current) {
+            window.clearTimeout(turnResultTimerRef.current);
+          }
+          turnResultTimerRef.current = window.setTimeout(() => {
+            setShowTurnResultModal(false);
+            setLastTurnResult(null);
+            turnResultTimerRef.current = null;
+            startTurnCountdown();
+          }, 3000);
         }
         break;
       }
@@ -404,7 +497,7 @@ const BattleGame = () => {
         console.log('[Battle] 알 수 없는 메세지:', payload);
         break;
     }
-  }, [disconnectSession, navigate, scores, participants, myUserId]);
+  }, [disconnectSession, navigate, scores, participants, myUserId, attackerId, turn, startTurnCountdown]);
 
   useEffect(() => {
     if (!isConnected || !stompClient?.current?.connected || !roomId) return;
@@ -430,57 +523,6 @@ const BattleGame = () => {
     };
   }, [isConnected, roomId, stompClient, handleSocketMessage]);
 
-  // --- Turn countdown (3-2-1 then start timer) ---
-  const startTurnCountdown = useCallback(() => {
-    if (timerIntervalRef.current) {
-      window.clearInterval(timerIntervalRef.current);
-      timerIntervalRef.current = null;
-    }
-
-    setShowCountdown(true);
-    setCountdownNumber(3);
-    setTimeRemaining(60);
-
-    let count = 3;
-    const countdownInterval = window.setInterval(() => {
-      count--;
-      if (count === 0) {
-        window.clearInterval(countdownInterval);
-        setShowCountdown(false);
-        startTimer();
-      } else {
-        setCountdownNumber(count);
-      }
-    }, 1000);
-  }, []);
-
-  // Initial turn countdown on mount
-  useEffect(() => {
-    startTurnCountdown();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  // --- 60s turn timer ---
-  const startTimer = () => {
-    if (timerIntervalRef.current) {
-      window.clearInterval(timerIntervalRef.current);
-    }
-
-    timerIntervalRef.current = window.setInterval(() => {
-      setTimeRemaining(prev => {
-        const newTime = prev - 1;
-        if (newTime <= 0) {
-          if (timerIntervalRef.current) {
-            window.clearInterval(timerIntervalRef.current);
-            timerIntervalRef.current = null;
-          }
-          return 0;
-        }
-        return newTime;
-      });
-    }, 1000);
-  };
-
   // When timer hits 0, attacker sends REQUEST_TURN_SWAP
   useEffect(() => {
     if (timeRemaining === 0 && !showCountdown && isMyTurn && !turnSwapSentRef.current) {
@@ -489,11 +531,14 @@ const BattleGame = () => {
     }
   }, [timeRemaining, showCountdown, isMyTurn, sendGameEvent]);
 
-  // Cleanup timer on unmount
+  // Cleanup timers on unmount
   useEffect(() => {
     return () => {
       if (timerIntervalRef.current) {
         window.clearInterval(timerIntervalRef.current);
+      }
+      if (turnResultTimerRef.current) {
+        window.clearTimeout(turnResultTimerRef.current);
       }
     };
   }, []);
@@ -567,43 +612,55 @@ const BattleGame = () => {
       : 'border-green-500 text-green-500';
   };
 
-  const myScore = myUserId ? (scores[myUserId] ?? 0) : 0;
-  const opponentScore = opponentInfo ? (scores[opponentInfo.userId] ?? 0) : 0;
   const smileProb = aiResults[0]?.smileProb ?? 0;
 
+  // 승부차기 스타일 점수판 데이터
+  const myAttackResults = turnHistory.filter(t => t.attackerId === myUserId);
+  const opponentAttackResults = turnHistory.filter(t => t.attackerId !== myUserId);
+
   return (
-    <div className="bg-black text-white min-h-screen font-sans">
-      <div className="flex justify-center items-center px-10 py-10 gap-8 min-h-[calc(100vh-200px)]">
-        {/* My video */}
-        <div className={`relative w-[600px] h-[450px] rounded-3xl overflow-hidden transition-all duration-300 ${getMyVideoBorderStyle()}`}
-          style={{ background: 'linear-gradient(45deg, #2a2a2a 25%, #3a3a3a 25%, #3a3a3a 50%, #2a2a2a 50%, #2a2a2a 75%, #3a3a3a 75%, #3a3a3a)', backgroundSize: '40px 40px' }}>
-          <video
-            ref={localVideoRef}
-            autoPlay
-            muted
-            playsInline
-            className="w-full h-full object-cover scale-x-[-1]"
-          />
-          {showNoFaceWarning && (
-            <div className="absolute inset-0 z-10 flex items-center justify-center pointer-events-none">
-              <div className="bg-red-600/30 text-white text-center px-6 py-3 text-sm font-bold rounded-lg shadow-lg">
-                얼굴이 감지되지 않습니다. 5초 내로 얼굴을 화면에 보여주세요. 5초 뒤 자동 패배합니다.
+    <div className="bg-black text-white min-h-dvh font-sans">
+      <div className="flex justify-center items-center px-[clamp(16px,3vw,40px)] py-[clamp(16px,3vh,40px)] gap-[clamp(16px,3vw,32px)] min-h-[calc(100dvh-200px)]">
+        {/* My video + scoreboard */}
+        <div className="flex flex-col items-center">
+          <div className={`relative w-full max-w-[600px] aspect-[4/3] rounded-3xl overflow-hidden transition-all duration-300 ${getMyVideoBorderStyle()}`}
+            style={{ background: 'linear-gradient(45deg, #2a2a2a 25%, #3a3a3a 25%, #3a3a3a 50%, #2a2a2a 50%, #2a2a2a 75%, #3a3a3a 75%, #3a3a3a)', backgroundSize: '40px 40px' }}>
+            <video
+              ref={localVideoRef}
+              autoPlay
+              muted
+              playsInline
+              className="w-full h-full object-cover scale-x-[-1]"
+            />
+            {showNoFaceWarning && (
+              <div className="absolute inset-0 z-10 flex items-center justify-center pointer-events-none">
+                <div className="bg-red-600/30 text-white text-center px-6 py-3 text-sm font-bold rounded-lg shadow-lg">
+                  얼굴이 감지되지 않습니다. 5초 내로 얼굴을 화면에 보여주세요. 5초 뒤 자동 패배합니다.
+                </div>
               </div>
+            )}
+            <div className="absolute bottom-5 left-5 bg-black/60 px-3 py-1 rounded text-white text-sm">
+              나
             </div>
-          )}
-          <div className="absolute bottom-5 left-5 bg-black/60 px-3 py-1 rounded text-white text-sm">
-            나 · {myScore}점
+            {/* Smile detection debug info */}
+            {!isMyTurn && isAiReady && (
+              <div className="absolute bottom-12 left-5 bg-black/60 px-3 py-1 rounded text-white text-sm">
+                웃음 확률: {Math.round(smileProb * 100)}%
+              </div>
+            )}
+            <div className="absolute top-5 right-5 flex gap-1">
+              <div className="w-1 h-2 bg-white rounded-sm"></div>
+              <div className="w-1 h-3 bg-white rounded-sm"></div>
+              <div className="w-1 h-4 bg-white rounded-sm"></div>
+            </div>
           </div>
-          {/* Smile detection debug info */}
-          {!isMyTurn && isAiReady && (
-            <div className="absolute bottom-12 left-5 bg-black/60 px-3 py-1 rounded text-white text-sm">
-              웃음 확률: {Math.round(smileProb * 100)}%
-            </div>
-          )}
-          <div className="absolute top-5 right-5 flex gap-1">
-            <div className="w-1 h-2 bg-white rounded-sm"></div>
-            <div className="w-1 h-3 bg-white rounded-sm"></div>
-            <div className="w-1 h-4 bg-white rounded-sm"></div>
+          {/* 내 공격 결과 점수판 */}
+          <div className="flex gap-2 mt-3 h-8 items-center">
+            {myAttackResults.map((result, idx) => (
+              <span key={idx} className={`text-xl font-bold ${result.success ? 'text-green-400' : 'text-red-400'}`}>
+                {result.success ? 'O' : 'X'}
+              </span>
+            ))}
           </div>
         </div>
 
@@ -619,27 +676,37 @@ const BattleGame = () => {
           </div>
         </div>
 
-        {/* Opponent video */}
-        <div className={`relative w-[600px] h-[450px] rounded-3xl overflow-hidden transition-all duration-300 ${getOpponentVideoBorderStyle()}`}
-          style={{ background: 'linear-gradient(45deg, #2a2a2a 25%, #3a3a3a 25%, #3a3a3a 50%, #2a2a2a 50%, #2a2a2a 75%, #3a3a3a 75%, #3a3a3a)', backgroundSize: '40px 40px' }}>
-          <video
-            ref={remoteVideoRef}
-            autoPlay
-            playsInline
-            className="w-full h-full object-cover"
-          />
-          {!subscriber && (
-            <div className="absolute inset-0 flex items-center justify-center text-gray-600 text-lg">
-              <h3>상대방 영상 연결 대기...</h3>
+        {/* Opponent video + scoreboard */}
+        <div className="flex flex-col items-center">
+          <div className={`relative w-[600px] h-[450px] rounded-3xl overflow-hidden transition-all duration-300 ${getOpponentVideoBorderStyle()}`}
+            style={{ background: 'linear-gradient(45deg, #2a2a2a 25%, #3a3a3a 25%, #3a3a3a 50%, #2a2a2a 50%, #2a2a2a 75%, #3a3a3a 75%, #3a3a3a)', backgroundSize: '40px 40px' }}>
+            <video
+              ref={remoteVideoRef}
+              autoPlay
+              playsInline
+              className="w-full h-full object-cover"
+            />
+            {!subscriber && (
+              <div className="absolute inset-0 flex items-center justify-center text-gray-600 text-lg">
+                <h3>상대방 영상 연결 대기...</h3>
+              </div>
+            )}
+            <div className="absolute bottom-5 left-5 bg-black/60 px-3 py-1 rounded text-white text-sm">
+              {opponentInfo?.nickname || '상대'}
             </div>
-          )}
-          <div className="absolute bottom-5 left-5 bg-black/60 px-3 py-1 rounded text-white text-sm">
-            {opponentInfo?.nickname || '상대'} · {opponentScore}점
+            <div className="absolute top-5 right-5 flex gap-1">
+              <div className="w-1 h-2 bg-white rounded-sm"></div>
+              <div className="w-1 h-3 bg-white rounded-sm"></div>
+              <div className="w-1 h-4 bg-white rounded-sm"></div>
+            </div>
           </div>
-          <div className="absolute top-5 right-5 flex gap-1">
-            <div className="w-1 h-2 bg-white rounded-sm"></div>
-            <div className="w-1 h-3 bg-white rounded-sm"></div>
-            <div className="w-1 h-4 bg-white rounded-sm"></div>
+          {/* 상대 공격 결과 점수판 */}
+          <div className="flex gap-2 mt-3 h-8 items-center">
+            {opponentAttackResults.map((result, idx) => (
+              <span key={idx} className={`text-xl font-bold ${result.success ? 'text-green-400' : 'text-red-400'}`}>
+                {result.success ? 'O' : 'X'}
+              </span>
+            ))}
           </div>
         </div>
       </div>
@@ -696,6 +763,28 @@ const BattleGame = () => {
               >
                 종료하기
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Turn result modal */}
+      {showTurnResultModal && lastTurnResult && (
+        <div className="fixed inset-0 bg-black/80 flex items-center justify-center z-[2000]">
+          <div className="bg-[#1a1a1a] p-10 rounded-3xl text-center max-w-md">
+            <div className={`text-2xl font-bold ${
+              (lastTurnResult.wasAttacker ? lastTurnResult.success : !lastTurnResult.success)
+                ? 'text-green-400'
+                : 'text-red-400'
+            }`}>
+              {lastTurnResult.wasAttacker
+                ? lastTurnResult.success
+                  ? `${opponentInfo?.nickname || '상대'}님을 웃기는데 성공했습니다!`
+                  : `${opponentInfo?.nickname || '상대'}님을 웃기는데 실패했습니다.`
+                : lastTurnResult.success
+                  ? '웃음을 참는데 실패했습니다.'
+                  : '웃음을 참아내는데 성공했습니다!'
+              }
             </div>
           </div>
         </div>
