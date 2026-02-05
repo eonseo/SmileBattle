@@ -34,32 +34,33 @@ public class MinioInitializer {
                 minioClient.makeBucket(
                         MakeBucketArgs.builder().bucket(bucket).build()
                 );
-                
-                // 설정: 퍼블릭 읽기 정책 적용 (누구나 이미지 보기 가능)
-                // JSON 정책 생성
-                String policy = "{\n" +
-                        "    \"Version\": \"2012-10-17\",\n" +
-                        "    \"Statement\": [\n" +
-                        "        {\n" +
-                        "            \"Effect\": \"Allow\",\n" +
-                        "            \"Principal\": {\"AWS\": [\"*\"]},\n" +
-                        "            \"Action\": [\"s3:GetObject\"],\n" +
-                        "            \"Resource\": [\"arn:aws:s3:::" + bucket + "/*\"]\n" +
-                        "        }\n" +
-                        "    ]\n" +
-                        "}";
-
-                minioClient.setBucketPolicy(
-                        io.minio.SetBucketPolicyArgs.builder()
-                                .bucket(bucket)
-                                .config(policy)
-                                .build()
-                );
-                
-                log.info("[MinIO] 버킷 생성 및 정책 설정 완료: {}", bucket);
+                log.info("[MinIO] 버킷 생성 완료: {}", bucket);
             } else {
                 log.info("[MinIO] 버킷 이미 존재: {}", bucket);
             }
+
+            // 설정: 퍼블릭 읽기 정책 적용 (누구나 이미지 보기 가능) - 기존 버킷에도 강제 적용
+            // JSON 정책 생성
+            String policy = "{\n" +
+                    "    \"Version\": \"2012-10-17\",\n" +
+                    "    \"Statement\": [\n" +
+                    "        {\n" +
+                    "            \"Effect\": \"Allow\",\n" +
+                    "            \"Principal\": {\"AWS\": [\"*\"]},\n" +
+                    "            \"Action\": [\"s3:GetObject\"],\n" +
+                    "            \"Resource\": [\"arn:aws:s3:::" + bucket + "/*\"]\n" +
+                    "        }\n" +
+                    "    ]\n" +
+                    "}";
+
+            minioClient.setBucketPolicy(
+                    io.minio.SetBucketPolicyArgs.builder()
+                            .bucket(bucket)
+                            .config(policy)
+                            .build()
+            );
+
+            log.info("[MinIO] 버킷 정책 설정 완료 (Public Read): {}", bucket);
         } catch (Exception e) {
             log.error("[MinIO] 버킷 초기화 실패: bucket={}, error={}", bucket, e.getMessage(), e);
         }
