@@ -4,9 +4,11 @@ import { useEffect, useState, useCallback } from 'react';
  * 스크린 캡처 감지 시 경고 모달을 제어하는 커스텀 훅
  * - Win+Shift+S (keydown으로 키 수집 → keyup으로 조합 판별)
  * - PrintScreen (keyup)
+ * - 포커스 잃음 감지 (blur/focus)
  */
 export function useBlockCapture() {
   const [open, setOpen] = useState(false);
+  const [blurred, setBlurred] = useState(false);
   const close = useCallback(() => setOpen(false), []);
 
   useEffect(() => {
@@ -32,17 +34,24 @@ export function useBlockCapture() {
 
     const onBlur = () => {
       pressed.clear();
+      setBlurred(true);
+    };
+
+    const onFocus = () => {
+      setBlurred(false);
     };
 
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
     window.addEventListener('blur', onBlur);
+    window.addEventListener('focus', onFocus);
     return () => {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('blur', onBlur);
+      window.removeEventListener('focus', onFocus);
     };
   }, []);
 
-  return { open, close };
+  return { open, close, blurred };
 }

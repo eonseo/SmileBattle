@@ -112,6 +112,11 @@ pipeline {
                             withCredentials([file(credentialsId: 'app-yml', variable: 'APP_YML')]) {
                                 sh 'cp $APP_YML src/main/resources/application.yml'
                             }
+
+                            // google-credentials.json 주입
+                            withCredentials([file(credentialsId: 'google-sheet-credentials', variable: 'GOOGLE_SHEET_CREDENTIALS')]) {
+                                sh 'cp $GOOGLE_SHEET_CREDENTIALS src/main/resources/google-credentials.json'
+                            }
                             
                             sh "echo '🚫 로컬 빌드 생략: 배포 과정에서 Docker 내부 빌드가 수행됩니다.'"
                         }
@@ -345,6 +350,11 @@ pipeline {
                             // application.yml 주입
                             withCredentials([file(credentialsId: 'app-yml', variable: 'APP_YML')]) {
                                 sh 'cp $APP_YML src/main/resources/application.yml'
+                            }
+
+                            // google-credentials.json 주입
+                            withCredentials([file(credentialsId: 'google-sheet-credentials', variable: 'GOOGLE_SHEET_CREDENTIALS')]) {
+                                sh 'cp $GOOGLE_SHEET_CREDENTIALS src/main/resources/google-credentials.json'
                             }
                             
                             sh "echo '🚫 로컬 빌드 생략: 배포 과정에서 Docker 내부 빌드가 수행됩니다.'"

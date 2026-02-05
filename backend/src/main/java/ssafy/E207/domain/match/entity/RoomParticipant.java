@@ -65,5 +65,7 @@ public class RoomParticipant extends BaseEntity {
 
 	private LocalDateTime lastDisconnectedAt;
 
+	@Builder.Default
+	private boolean isElectron = false;
 
 }
