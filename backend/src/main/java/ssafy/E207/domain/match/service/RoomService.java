@@ -59,6 +59,7 @@ import ssafy.E207.global.error.exception.NotFoundUserException;
 public class RoomService {
 	private final UserRepository userRepository;
 	private final RoomRepository roomRepository;
+	private final ElectronSignatureCheckService electronSignatureCheckService;
 	private final RoomParticipantRepository roomParticipantRepository;
 	private final SimpMessageSendingOperations messageTemplate;
 	private final MinioConfig minioConfig;
@@ -229,12 +230,7 @@ public class RoomService {
 			.orElseThrow(() -> new NotFoundUserException("해당 유저를 찾을 수 없습니다."));
 
 		if (roomCreateRequest.isElectronNeeded()) {
-			String userAgent = request.getHeader("User-Agent");
-			if (userAgent == null || !userAgent.contains("Electron")) {
-				throw new ElectronNeededException("일렉트론 앱 전용 방을 생성하려면 일렉트론으로 접속해야 합니다.");
-			} else {
-				System.out.println("is electron app");
-			}
+			electronSignatureCheckService.checkIsValidElectronApp(request);
 		}
 
 		// 1. DB에 방 정보 저장
@@ -373,13 +369,9 @@ public class RoomService {
 
 		// 일렉트론 앱이 필요한지 검사
 		if (room.isElectronNeeded()) {
-			String userAgent = request.getHeader("User-Agent");
-			if (userAgent == null || !userAgent.contains("Electron")) {
-				throw new ElectronNeededException("현재 방에 들어가려면 일렉트론 앱이 필요합니다.");
-			} else {
-				System.out.println("is electron app");
-			}
+			electronSignatureCheckService.checkIsValidElectronApp(request);
 		}
+
 
 		// 인원수 제한 검사
 		if (participants.size() >= room.getMaxParticipants()) {
@@ -495,13 +487,9 @@ public class RoomService {
 
 		// 일렉트론 앱이 필요한지 검사
 		if (room.isElectronNeeded()) {
-			String userAgent = request.getHeader("User-Agent");
-			if (userAgent == null || !userAgent.contains("Electron")) {
-				throw new ElectronNeededException("현재 방에 들어가려면 일렉트론 앱이 필요합니다.");
-			} else {
-				System.out.println("is electron app");
-			}
+			electronSignatureCheckService.checkIsValidElectronApp(request);
 		}
+
 
 		// 인원수 제한 검사
 		if (participants.size() >= room.getMaxParticipants()) {

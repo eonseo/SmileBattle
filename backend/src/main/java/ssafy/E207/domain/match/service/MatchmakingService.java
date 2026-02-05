@@ -10,6 +10,7 @@ import org.springframework.stereotype.Service;
 
 import io.openvidu.java.client.OpenViduHttpException;
 import io.openvidu.java.client.OpenViduJavaClientException;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import ssafy.E207.domain.match.dto.request.RoomCreateRequest;
@@ -25,8 +26,13 @@ public class MatchmakingService {
 	private final Queue<UUID> waitingQueue = new ConcurrentLinkedQueue<>();
 	private final RoomService roomService;
 	private final SimpMessageSendingOperations messageTemplate;
+	private final ElectronSignatureCheckService electronSignatureCheckService;
 
-	public synchronized void addToQueue(UUID userId) throws OpenViduJavaClientException, OpenViduHttpException {
+	public synchronized void addToQueue(UUID userId
+	// , HttpServletRequest request
+	) throws OpenViduJavaClientException, OpenViduHttpException {
+		// electronSignatureCheckService.checkIsValidElectronApp(request);
+
 		if (waitingQueue.contains(userId)) {
 			return;
 		}
