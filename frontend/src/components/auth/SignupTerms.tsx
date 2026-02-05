@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useRef } from 'react'
 import axios from 'axios'
 import { api } from '../../lib/axios'
 import { signupStore } from '../../stores/signupStore'
@@ -23,9 +23,11 @@ function SignupTerms() {
     const [isSubmitting, setIsSubmitting] = useState(false)
 
     const allRequiredAgreed = termsAgreed && privacyAgreed
+    const isClosingRef = useRef(false)
 
     // 권한 검증
     useEffect(() => {
+        if (isClosingRef.current) return
         if (!isNicknameComplete) {
             openModal('signup-nickname')
         } else if (!isProfileComplete) {
@@ -65,6 +67,8 @@ function SignupTerms() {
     }
 
     const handleClose = async () => {
+        isClosingRef.current = true
+
         // MinIO에 업로드된 이미지가 있으면 삭제
         await deleteUploadedImage()
 
@@ -223,7 +227,7 @@ function SignupTerms() {
                                 </span>
                             </label>
                             <a
-                                href="/terms"
+                                href="https://ryuwon-project.notion.site/2f7a58d49be6819ba2ddf1dc505e19c9?pvs=74"
                                 target="_blank"
                                 className="text-xs text-gray-400 hover:text-[#00d9a3] ml-2"
                             >
@@ -256,7 +260,7 @@ function SignupTerms() {
                                 </span>
                             </label>
                             <a
-                                href="/privacy"
+                                href="https://ryuwon-project.notion.site/2f7a58d49be681e38f88f2b9502ab0b6?pvs=74"
                                 target="_blank"
                                 className="text-xs text-gray-400 hover:text-[#00d9a3] ml-2"
                             >
@@ -289,7 +293,7 @@ function SignupTerms() {
                                 </span>
                             </label>
                             <a
-                                href="/marketing"
+                                href="https://ryuwon-project.notion.site/2fea58d49be680d88fbfdb59a6ce4081?pvs=74"
                                 target="_blank"
                                 className="text-xs text-gray-400 hover:text-[#00d9a3] ml-2"
                             >

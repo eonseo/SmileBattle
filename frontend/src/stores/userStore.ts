@@ -47,6 +47,7 @@ interface UserState {
     // 액션
     logout: () => void
     setLoginData: (data: LoginData) => void
+    setTokens: (accessToken: string, refreshToken: string) => void
     fetchUserData: () => Promise<void>
     updateMarketingConsent: (consent: boolean) => void
     updateUserProfile: (data: { nickname?: string; profileImageUrl?: string; isMarketing?: boolean }) => void
@@ -92,6 +93,12 @@ export const userStore = create<UserState>((set, get) => ({
         localStorage.removeItem('refreshToken')
     },
 
+    setTokens: (accessToken: string, refreshToken: string) => {
+        set({ accessToken, refreshToken })
+        localStorage.setItem('accessToken', accessToken)
+        localStorage.setItem('refreshToken', refreshToken)
+    },
+
     setLoginData: (data: LoginData) => {
         set({
             accessToken: data.accessToken,
@@ -109,6 +116,7 @@ export const userStore = create<UserState>((set, get) => ({
         try {
             const response = await api.get('/user')
             const userData: UserData = response.data.data
+            console.log(response)
 
             set({
                 id: userData.id,
@@ -121,7 +129,7 @@ export const userStore = create<UserState>((set, get) => ({
                 totalLosses: userData.totalLosses,
                 currentWinStreak: userData.currentWinStreak,
                 maxWinStreak: userData.maxWinStreak,
-                recentResults: userData.recentResults,
+                recentResults: userData.recentResults ?? [],
             })
         } catch (error) {
             console.error('유저 정보 조회 실패:', error)

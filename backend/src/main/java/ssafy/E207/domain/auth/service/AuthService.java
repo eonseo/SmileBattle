@@ -22,6 +22,7 @@ import ssafy.E207.global.jwt.JwtProperties;
 import ssafy.E207.global.jwt.JwtTokenProvider;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 
@@ -55,6 +56,9 @@ public class AuthService {
     private final RefreshTokenRepository refreshTokenRepository;
     private final CompositeSocialAuthService compositeSocialAuthService;
     private final UserService userService;
+    private final ssafy.E207.domain.match.repository.RoomRepository roomRepository;
+    private final ssafy.E207.domain.match.repository.RoomParticipantRepository roomParticipantRepository;
+    private final ssafy.E207.domain.match.service.RoomService roomService;
 
     /**
      * [Login] OAuth 로그인 성공 시 토큰 발급.
@@ -67,7 +71,8 @@ public class AuthService {
         // 1. 인가 코드로 소셜 플랫폼에서 사용자 정보 조회 (Strategy Pattern)
         SocialUserInfo socialUser = compositeSocialAuthService.getUserInfo(
                 request.oauthProvider(),
-                request.authorizationCode());
+                request.authorizationCode(),
+                request.redirectUri());
 
         // 2. DB에서 사용자 조회
         User user = userRepository.findByOauthProviderAndOauthId(socialUser.provider(), socialUser.id())
@@ -187,14 +192,36 @@ public class AuthService {
      * [Withdraw] 회원 탈퇴 시 사용자 및 리프레시 토큰 제거.
      */
     @Transactional
-    public void deleteUser(UUID userId) {
-        User user = userRepository.findById(userId)
-                .orElseThrow(AuthNotFoundException::userNotFound);
+	public void deleteUser(UUID userId) {
+		User user = userRepository.findById(userId)
+				.orElseThrow(AuthNotFoundException::userNotFound);
 
-        refreshTokenRepository.deleteById(userId.toString());
-        userRepository.delete(user);
-        log.info("[WITHDRAW] userId={} removed", userId);
-    }
+		// 1. 참여 중인 모든 방에서 "정상 퇴장" 처리 (방장 권한 위임, 방 폭파 등 로직 수행)
+		// RoomService.handleUserExit을 호출하여 RoomService의 로직을 재사용
+		List<ssafy.E207.domain.match.entity.RoomParticipant> participants = roomParticipantRepository.findAllByUserId(userId);
+		for (ssafy.E207.domain.match.entity.RoomParticipant participant : participants) {
+			try {
+				roomService.handleUserExit(participant.getRoom().getId(), userId);
+			} catch (Exception e) {
+				log.error("[WITHDRAW] Error while exiting room: {}", e.getMessage());
+				// 방 퇴장 실패해도 계정 탈퇴는 계속 진행 (Safe Fail)
+			}
+		}
+		
+		// 2. 혹시 남아있을 수 있는 방장/공격자 참조 제거 (Double Check)
+		roomRepository.nullifyHostId(userId);
+		roomRepository.nullifyCurrentAttackerId(userId);
+		roomParticipantRepository.deleteByUserId(userId); // 만약 handleUserExit이 실패했을 경우를 대비
+
+		// 3. 리프레시 토큰 삭제
+		refreshTokenRepository.deleteById(userId.toString());
+
+		// 4. 유저 익명화 (Soft Withdrawal)
+		user.withdraw();
+		// user is managed by JPA context, so changes will be flushed automatically at transaction commit.
+
+		log.info("[WITHDRAW] userId={} anonymized", userId);
+	}
 
     /**
      * [Token Issuance] Access/Refresh 토큰 생성 및 리프레시 토큰 저장.

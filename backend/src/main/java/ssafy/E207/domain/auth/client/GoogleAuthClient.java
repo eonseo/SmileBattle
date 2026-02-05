@@ -48,7 +48,7 @@ public class GoogleAuthClient implements SocialAuthClient {
 	 * @throws SocialAuthException 토큰 발급 실패 시
 	 */
 	@Override
-	public String requestAccessToken(String code) {
+	public String requestAccessToken(String code, String redirectUri) {
 		HttpHeaders headers = new HttpHeaders();
 		headers.setContentType(MediaType.APPLICATION_FORM_URLENCODED);
 
@@ -59,7 +59,7 @@ public class GoogleAuthClient implements SocialAuthClient {
 		body.add("grant_type", "authorization_code");
 		body.add("client_id", googleProperties.getClientId());
 		body.add("client_secret", googleProperties.getClientSecret());
-		body.add("redirect_uri", googleProperties.getRedirectUri());
+		body.add("redirect_uri", redirectUri);
 		body.add("code", decodedCode);
 
 		HttpEntity<MultiValueMap<String, String>> request = new HttpEntity<>(body, headers);

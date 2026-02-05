@@ -55,16 +55,20 @@ public class SecurityConfig {
 								"/*.svg",
 								"/auth/login",
 								"/auth/regist",
+								"/auth/logout",
+								"/auth/delete",
 								"/auth/refresh",
 								"/oauth2/**",
 								"/user/check/nickname",
+								"/user/change",
+								"/user",
 								"/user/upload/profileImage",  // 회원가입 시 registerToken으로 접근
 								"/user/confirm/profileImage", // 회원가입 시 registerToken으로 접근
 								"/user/delete/profileImage",  // 회원가입 시 registerToken으로 접근
-								"/user",
 								"/error",
 								"/connect/**",  // 웹소켓 프로토콜은 StompJwtInterceptor에서 jwt 토큰 검사
-								"/api/webhook") // openvidu 웹훅 이벤트(participant left, session destroyed) 들어오는 경로
+								"/webhook", // openvidu 웹훅 이벤트(participant left, session destroyed) 들어오는 경로
+								"/actuator/**") // Spring Actuator (Health Check)
 						.permitAll()
 
 						.anyRequest().authenticated())
@@ -85,14 +89,17 @@ public class SecurityConfig {
 		CorsConfiguration configuration = new CorsConfiguration();
 
 		// 1. 허용할 Origin 설정 (application.yml 참고)
-		// NOTE: setAllowedOrigins는 호출할 때마다 값을 "덮어쓰기" 하므로 한 번만 설정합니다.
-		// application.yml(app.cors.allowed-origins) + 로컬 테스트(3000/5173) 모두 허용
+		// setAllowedOriginPatterns를 사용하여 와일드카드 매칭 지원
 		java.util.List<String> origins = new java.util.ArrayList<>();
 		if (corsProperties.getAllowedOrigins() != null) {
 			origins.addAll(corsProperties.getAllowedOrigins());
 		}
-		origins.addAll(java.util.List.of("http://localhost:3000", "https://localhost:3000", "http://localhost:5173"));
-		configuration.setAllowedOrigins(origins);
+		// 로컬 개발 환경 허용
+		origins.add("http://localhost:3000");
+		origins.add("http://localhost:5173");
+		
+		configuration.setAllowedOriginPatterns(Collections.singletonList("*")); // 개발용 전체 허용 (운영 시 제한 필요)
+		// configuration.setAllowedOrigins(origins); // Credentials=true일 경우 * 사용 불가하므로 Patterns 사용 권장
 
 		// 2. 허용할 HTTP Method 명시
 		configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"));

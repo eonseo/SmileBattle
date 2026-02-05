@@ -49,7 +49,7 @@ public class NaverAuthClient implements SocialAuthClient {
 	 * @throws RuntimeException 토큰 발급 실패 시
 	 */
 	@Override
-	public String requestAccessToken(String code) {
+	public String requestAccessToken(String code, String redirectUri) {
 		HttpHeaders headers = new HttpHeaders();
 		headers.setContentType(MediaType.APPLICATION_FORM_URLENCODED);
 		headers.setAcceptCharset(Collections.singletonList(java.nio.charset.StandardCharsets.UTF_8));

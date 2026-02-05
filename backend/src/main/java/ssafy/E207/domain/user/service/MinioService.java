@@ -31,6 +31,7 @@ import java.util.concurrent.TimeUnit;
 public class MinioService {
 
     private final MinioClient minioClient;
+    // minioExternalClient 제거: 사용하지 않음 (XML 파싱 에러 원인)
     private final MinioConfig minioConfig;
     private final JwtTokenProvider jwtTokenProvider;
 
@@ -70,6 +71,8 @@ public class MinioService {
 
         // 5. Presigned PUT URL 생성
         try {
+            // ⚠️ 중요: 내부 minioClient를 사용해야 함!
+            // minioExternalClient를 사용하면 Nginx를 거쳐 XML 파싱 에러 발생
             String presignedUrl = minioClient.getPresignedObjectUrl(
                     GetPresignedObjectUrlArgs.builder()
                             .method(Method.PUT)
@@ -78,6 +81,29 @@ public class MinioService {
                             .expiry(minioConfig.getPresignedUrlExpiry(), TimeUnit.SECONDS)
                             .build()
             );
+
+            // MinioClient는 내부 엔드포인트(예: http://dev-minio:9000)로 URL을 생성
+            // 프론트엔드에서 접근 가능하도록 외부 엔드포인트로 도메인 교체
+            // 예: http://dev-minio:9000/bucket/key?sig=xxx
+            //  → http://i14e207.p.ssafy.io/dev/objects/bucket/key?sig=xxx
+            try {
+                java.net.URI internalUri = new java.net.URI(minioConfig.getEndpoint());
+                String internalBase = internalUri.getScheme() + "://" + internalUri.getAuthority();
+
+                String cleanExternalEndpoint = minioConfig.getExternalEndpoint();
+                if (cleanExternalEndpoint.endsWith("/")) {
+                    cleanExternalEndpoint = cleanExternalEndpoint.substring(0, cleanExternalEndpoint.length() - 1);
+                }
+                
+                presignedUrl = presignedUrl.replaceFirst(
+                    java.util.regex.Pattern.quote(internalBase),
+                    cleanExternalEndpoint
+                );
+
+            } catch (Exception e) {
+                log.warn("[MinIO] URL Domain Replacement Failed: {}", e.getMessage());
+                // 실패해도 원본 유지
+            }
 
             log.info("[MinIO] Presigned URL 생성 완료: userIdentifier={}, objectKey={}", userIdentifier, objectKey);
             return UploadProfileImageResponse.of(presignedUrl, objectKey);

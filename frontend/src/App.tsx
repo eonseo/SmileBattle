@@ -2,6 +2,7 @@ import { Outlet } from 'react-router-dom'
 import Login from './components/auth/Login'
 import Nickname from './components/auth/SignupNickname'
 import { useModalRouter } from './hooks/useModalRouter'
+
 import SignupProfile from './components/auth/SignupProfile'
 import SignupTerms from './components/auth/SignupTerms'
 import SignupSuccess from './components/auth/SignupSuccess'
@@ -11,13 +12,16 @@ import DeleteAccount from './components/auth/DeleteAccount'
 function App() {
   const { modal } = useModalRouter()
 
+
   return (
     <div className="bg-black min-h-screen flex flex-col">
 
-      <Outlet />
+      <div className={modal ? 'pointer-events-none' : undefined}>
+        <Outlet />
+      </div>
 
       {modal && (
-        <div className='fixed inset-0 bg-black/40 flex items-center justify-center'>
+        <div className='fixed inset-0 bg-black/40 flex items-center justify-center z-[2000] pointer-events-auto'>
           {/* 로그인 모달 */}
           {modal === 'login' && (
             <Login />

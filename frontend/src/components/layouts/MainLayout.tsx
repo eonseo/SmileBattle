@@ -1,21 +1,16 @@
 import { Outlet } from "react-router-dom"
-import VideoPreview from "../VideoPreview"
 import Navigation from "../Navigation"
 import Footer from "../Footer"
 
 function MainLayout() {
     return (
-        <>
+        <div className="min-h-dvh flex flex-col">
             <Navigation />
-            <div className='flex-1 flex justify-center items-center gap-[2.5vw] px-[2.5vw]'>
-                {/* 왼쪽: 화상 카메라 */}
-                <VideoPreview />
-
-                {/* 오른쪽: Random 또는 Room 컴포넌트 */}
+            <div className="flex-1 w-full flex flex-col items-center justify-start px-[clamp(16px,3vw,48px)] py-[clamp(24px,4vh,48px)]">
                 <Outlet />
             </div>
             <Footer />
-        </>
+        </div>
     )
 }
 

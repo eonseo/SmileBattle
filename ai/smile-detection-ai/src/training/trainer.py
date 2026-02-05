@@ -306,7 +306,7 @@ class DualHeadTrainer:
                     val_loss=val_metrics['loss'],
                     filename='best_model.pth'
                 )
-                print(f"  ✓ Best model saved! (val_loss: {val_metrics['loss']:.4f})")
+                print(f"  [OK] Best model saved! (val_loss: {val_metrics['loss']:.4f})")
             else:
                 self.epochs_without_improvement += 1
 
@@ -365,7 +365,7 @@ class DualHeadTrainer:
         self.best_val_loss = checkpoint['best_val_loss']
         self.history = checkpoint['history']
 
-        print(f"✓ Checkpoint loaded: {filename}")
+        print(f"[OK] Checkpoint loaded: {filename}")
         print(f"  Epoch: {checkpoint['epoch']}")
         print(f"  Val loss: {checkpoint['val_loss']:.4f}")
 
@@ -376,4 +376,4 @@ class DualHeadTrainer:
         with open(history_path, 'w') as f:
             json.dump(self.history, f, indent=2)
 
-        print(f"✓ Training history saved: {history_path}")
+        print(f"[OK] Training history saved: {history_path}")

@@ -1,5 +1,6 @@
 import axios from 'axios';
 import type { AxiosError, InternalAxiosRequestConfig } from 'axios';
+import { userStore } from '../stores/userStore';
 
 export const api = axios.create({
   baseURL: import.meta.env.VITE_API_URL || '/api',
@@ -22,13 +23,47 @@ const addRefreshSubscriber = (callback: (token: string) => void) => {
   refreshSubscribers.push(callback);
 };
 
+// 회원가입 시 registerToken을 사용하는 엔드포인트 (Authorization 헤더 제외)
+const REGISTER_TOKEN_ENDPOINTS = [
+  '/user/upload/profileImage',
+  '/user/confirm/profileImage',
+  '/user/delete/profileImage',
+  '/auth/regist',
+];
+
 // Request interceptor
 api.interceptors.request.use(
   (config) => {
-    // 토큰이 있다면 헤더에 추가
-    const token = localStorage.getItem('accessToken');
-    if (token) {
-      config.headers.Authorization = `Bearer ${token}`;
+    // 회원가입 관련 API이고 registerToken이 body에 있으면 Authorization 헤더 사용 안함
+    const isRegisterTokenEndpoint = REGISTER_TOKEN_ENDPOINTS.some(
+      (endpoint) => config.url?.includes(endpoint)
+    );
+
+    // config.data가 문자열일 수 있으므로 파싱 시도
+    let hasRegisterToken = false;
+    if (config.data) {
+      if (typeof config.data === 'string') {
+        try {
+          const parsed = JSON.parse(config.data);
+          hasRegisterToken = !!parsed.registerToken;
+        } catch {
+          hasRegisterToken = false;
+        }
+      } else {
+        hasRegisterToken = !!config.data.registerToken;
+      }
+    }
+
+    // registerToken을 사용하는 회원가입 요청인 경우 Authorization 헤더 제거
+    if (isRegisterTokenEndpoint && hasRegisterToken) {
+      delete config.headers.Authorization;
+      console.log('회원가입 요청 - Authorization 헤더 제외:', config.url);
+    } else {
+      // 일반 요청은 토큰 추가
+      const token = localStorage.getItem('accessToken');
+      if (token) {
+        config.headers.Authorization = `Bearer ${token}`;
+      }
     }
     return config;
   },
@@ -47,8 +82,8 @@ api.interceptors.response.use(
     if (error.response?.status === 401 && !originalRequest._retry) {
       // 토큰 재발급 요청 자체가 실패한 경우 무한 루프 방지
       if (originalRequest.url === '/auth/refresh') {
-        localStorage.removeItem('accessToken');
-        localStorage.removeItem('refreshToken');
+        userStore.getState().logout();
+        window.location.href = '/?modal=login';
         return Promise.reject(error);
       }
 
@@ -68,7 +103,8 @@ api.interceptors.response.use(
       const refreshToken = localStorage.getItem('refreshToken');
 
       if (!refreshToken) {
-        localStorage.removeItem('accessToken');
+        userStore.getState().logout();
+        window.location.href = '/?modal=login';
         isRefreshing = false;
         return Promise.reject(error);
       }
@@ -77,9 +113,8 @@ api.interceptors.response.use(
         const response = await api.post('/auth/refresh', { refreshToken });
         const { accessToken, refreshToken: newRefreshToken } = response.data.data;
 
-        // 새 토큰 저장
-        localStorage.setItem('accessToken', accessToken);
-        localStorage.setItem('refreshToken', newRefreshToken);
+        // 새 토큰 저장 (Zustand + localStorage 동기화)
+        userStore.getState().setTokens(accessToken, newRefreshToken);
 
         // 대기 중인 요청들에게 새 토큰 전달
         onRefreshed(accessToken);
@@ -88,9 +123,9 @@ api.interceptors.response.use(
         originalRequest.headers.Authorization = `Bearer ${accessToken}`;
         return api(originalRequest);
       } catch (refreshError) {
-        // 토큰 재발급 실패 - 로그아웃 처리
-        localStorage.removeItem('accessToken');
-        localStorage.removeItem('refreshToken');
+        // 토큰 재발급 실패 - 로그아웃 처리 (Zustand + localStorage 동기화)
+        userStore.getState().logout();
+        window.location.href = '/?modal=login';
         return Promise.reject(refreshError);
       } finally {
         isRefreshing = false;

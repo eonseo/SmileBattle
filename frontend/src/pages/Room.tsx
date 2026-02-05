@@ -1,7 +1,22 @@
-// Random.tsx
+import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { api } from '../lib/axios'
 import { mediaDeviceStore } from '../stores/mediaDeviceStore'
 import { userStore } from '../stores/userStore'
 import { useModalRouter } from '../hooks/useModalRouter'
+
+interface JoinByCodeResponse {
+    id: number;
+    name: string;
+    token: string;
+    participants: {
+        userId: string;
+        nickname: string;
+        ready: boolean;
+        host: boolean;
+        profileImageUrl?: string | null;
+    }[];
+}
 
 function Room() {
     const {
@@ -11,145 +26,194 @@ function Room() {
 
     const {
         accessToken,
-        winningRate,
-        totalWin,
-        totalDraw,
-        totalLose,
-        maxWinningStreak,
-        winningStreak,
-        fiveResult,
+        nickname,
     } = userStore()
 
     const { openModal } = useModalRouter()
+    const navigate = useNavigate()
+    const [isCreating, setIsCreating] = useState(false)
+
+    // State for Join Room Logic
+    const [isEnteringCode, setIsEnteringCode] = useState(false)
+    const [roomCode, setRoomCode] = useState('')
+    const [isJoining, setIsJoining] = useState(false)
+
+    const handleCreateRoom = async () => {
+        if (!currentCameraId || !currentMicId) return
+        if (isCreating) return
+        setIsCreating(true)
+        try {
+            const roomName = nickname ? `${nickname}의 방` : '친구 초대 방'
+            const createRes = await api.post('/room/create', {
+                name: roomName,
+                password: '',
+                isElectronNeeded: false,
+            })
+            const created = createRes.data.data as { id: number; name: string; token: string }
+
+            const joinRes = await api.post('/room/join', {
+                id: created.id,
+                password: '',
+            })
+            const joined = joinRes.data.data as {
+                id: number
+                name: string
+                token: string
+                participants: { userId: string; nickname: string; ready: boolean; host: boolean; profileImageUrl?: string | null }[]
+            }
+
+            const codeRes = await api.get(`/room/${created.id}/code`)
+            const code = codeRes.data.data.roomCode as string
+
+            navigate(`/room/matching/${joined.id}`, {
+                state: {
+                    token: joined.token,
+                    roomName: joined.name || created.name,
+                    participants: joined.participants,
+                    roomCode: code,
+                },
+            })
+        } catch (error) {
+            console.error('방 생성 실패:', error)
+            alert('방을 만들 수 없습니다.')
+        } finally {
+            setIsCreating(false)
+        }
+    }
+
+    const handleJoinByCode = async () => {
+        if (!roomCode.trim()) return
+        if (isJoining) return
+        setIsJoining(true)
+        try {
+            const res = await api.post('/room/join-by-code', { roomCode })
+            const payload = res.data?.data as JoinByCodeResponse | undefined
+
+            if (!payload?.id || !payload?.token) {
+                throw new Error('방 정보를 불러올 수 없습니다.')
+            }
+
+            navigate(`/room/matching/${payload.id}`, {
+                state: {
+                    token: payload.token,
+                    roomName: payload.name,
+                    participants: payload.participants,
+                    roomCode,
+                },
+                replace: true,
+            })
+        } catch (error) {
+            console.error('입장 실패:', error)
+            alert('입장에 실패했습니다. 코드를 확인해주세요.')
+        } finally {
+            setIsJoining(false)
+        }
+    }
+
+    const handleKeyDown = (e: React.KeyboardEvent) => {
+        if (e.key === 'Enter') {
+            handleJoinByCode()
+        }
+    }
 
     return (
-        <div className='w-[46vw] aspect-[4/3] flex flex-col justify-between'>
+        <div className="w-full h-full flex flex-col justify-center p-4">
             {accessToken !== null ? (
-                <>
-                    {/* 상단 영역 */}
-                    <div className="space-y-3">
-                        {/* 전체 전적 박스 */}
-                        <div className="bg-[#2b2b2b] rounded-2xl p-5">
-                            {/* 헤더 */}
-                            <div className="flex items-center justify-between mb-4">
-                                <div className="flex items-center gap-2">
-                                    <span className="text-lg">🏆</span>
-                                    <h2 className="text-white text-base font-bold">전체 전적</h2>
-                                </div>
-                                <span className="text-gray-400 text-xs">{(totalWin || 0) + (totalDraw || 0) + (totalLose || 0)}전</span>
-                            </div>
-
-                            {/* 승률 */}
-                            <div className="mb-4">
-                                <div className="flex items-end justify-between mb-1">
-                                    <p className="text-gray-400 text-xs">승률</p>
-                                    <p className="text-white text-3xl font-bold">{winningRate}%</p>
-                                </div>
-                                <div className="w-full bg-gray-700 rounded-full h-1.5">
-                                    <div
-                                        className="bg-white rounded-full h-1.5"
-                                        style={{ width: `${winningRate}%` }}
-                                    ></div>
-                                </div>
-                            </div>
-
-                            {/* 전적 */}
-                            <div className="flex justify-around">
-                                <div className="text-center">
-                                    <p className="text-white text-xl font-bold">{totalWin}</p>
-                                    <p className="text-gray-400 text-xs">승</p>
-                                </div>
-                                <div className="text-center">
-                                    <p className="text-white text-xl font-bold">{totalDraw}</p>
-                                    <p className="text-gray-400 text-xs">무</p>
-                                </div>
-                                <div className="text-center">
-                                    <p className="text-white text-xl font-bold">{totalLose}</p>
-                                    <p className="text-gray-400 text-xs">패</p>
-                                </div>
-                            </div>
+                <div className={`w-full transition-all duration-300 ease-in-out flex flex-col gap-3 ${isEnteringCode ? 'h-[80%]' : 'h-[70%]'}`}>
+                    {/* Create Room Section */}
+                    <button
+                        onClick={handleCreateRoom}
+                        disabled={!currentCameraId || !currentMicId || isCreating}
+                        className={`group relative flex-1 flex flex-col items-center justify-center rounded-3xl transition-all duration-300 border border-white/5 overflow-hidden
+                        ${currentCameraId && currentMicId
+                                ? 'bg-[#2b2b2b] hover:bg-[#383838] hover:scale-[1.02] hover:border-white/20 cursor-pointer'
+                                : 'bg-[#1a1a1a] opacity-70 cursor-not-allowed'}`}
+                    >
+                        <div className={`text-[48px] mb-2 transition-transform duration-300 ${currentCameraId && currentMicId ? 'group-hover:scale-110 group-hover:rotate-3' : 'grayscale'}`}>
+                            🏠
                         </div>
+                        <h2 className="text-white text-2xl font-bold mb-1">방 만들기</h2>
+                        <p className="text-gray-400 text-sm font-medium">
+                            {isCreating ? '방을 생성하는 중...' :
+                                (!currentCameraId || !currentMicId) ? '카메라/마이크 연결이 필요합니다' : '새로운 게임 방을 개설합니다'}
+                        </p>
+                    </button>
 
-                        {/* 연승 정보 */}
-                        <div className="grid grid-cols-2 gap-3">
-                            <div className="bg-[#2b2b2b] rounded-2xl p-3">
-                                <div className="flex items-center gap-1 mb-1">
-                                    <span className="text-sm">🔥</span>
-                                    <p className="text-gray-400 text-xs">지금까지 최대연승</p>
-                                </div>
-                                <p className="text-white text-2xl font-bold">{maxWinningStreak}</p>
-                            </div>
-                            <div className="bg-[#2b2b2b] rounded-2xl p-3">
-                                <div className="flex items-center gap-1 mb-1">
-                                    <span className="text-sm">🔥</span>
-                                    <p className="text-gray-400 text-xs">연속 승리</p>
-                                </div>
-                                <p className="text-white text-2xl font-bold">{winningStreak}</p>
-                            </div>
-                        </div>
-
-                        <div className="border-t border-gray-600"></div>
-
-                        {/* 최근 5경기 */}
-                        <div className="rounded-2xl p-3">
-                            <p className="text-white text-xs mb-2">최근 5경기</p>
-                            <div className="flex gap-2">
-                                {fiveResult?.map((res, index) => (
-                                    <div
-                                        key={index}
-                                        className={`flex-1 text-center py-1.5 rounded-lg text-sm font-bold ${res === 0 ? 'bg-gray-700 text-white' :
-                                                res === 1 ? 'bg-gray-800 text-white' :
-                                                    res === 2 ? 'bg-gray-800 text-gray-500' : ''
-                                            }`}
-                                    >
-                                        {res === 0 && 'W'}
-                                        {res === 1 && 'D'}
-                                        {res === 2 && 'L'}
-                                    </div>
-                                ))}
-                            </div>
-                        </div>
-                    </div>
-
-                    {/* 하단 - 시작 버튼 */}
-                    <div className="pb-6">
+                    {/* Enter Room Code Section */}
+                    {!isEnteringCode ? (
                         <button
+                            onClick={() => setIsEnteringCode(true)}
                             disabled={!currentCameraId || !currentMicId}
-                            className={`w-full py-3 rounded-full font-bold transition-all ${currentCameraId && currentMicId
-                                    ? 'bg-white text-black hover:bg-gray-100'
-                                    : 'bg-gray-700 text-gray-400 cursor-not-allowed text-sm'
-                                }`}
+                            className={`group relative flex-1 flex flex-col items-center justify-center rounded-3xl transition-all duration-300 border border-white/5 overflow-hidden
+                            ${currentCameraId && currentMicId
+                                    ? 'bg-[#2b2b2b] hover:bg-[#383838] hover:scale-[1.02] hover:border-white/20 cursor-pointer'
+                                    : 'bg-[#1a1a1a] opacity-70 cursor-not-allowed'}`}
                         >
-                            {currentCameraId && currentMicId ? (
-                                <span className="flex items-center justify-center gap-2">
-                                    ▶ 랜덤배틀 시작하기
-                                </span>
-                            ) : (
-                                `${!currentCameraId && !currentMicId ? '카메라, 마이크 테스트가 필요합니다' :
-                                    !currentCameraId ? '카메라 테스트가 필요합니다' :
-                                        '마이크 테스트가 필요합니다'}`
-                            )}
+                            <div className={`text-[48px] mb-2 transition-transform duration-300 ${currentCameraId && currentMicId ? 'group-hover:scale-110 group-hover:-rotate-3' : 'grayscale'}`}>
+                                ⌨️
+                            </div>
+                            <h2 className="text-white text-2xl font-bold mb-1">방 코드 입력하기</h2>
+                            <p className="text-gray-400 text-sm font-medium">
+                                {(!currentCameraId || !currentMicId) ? '카메라/마이크 연결이 필요합니다' : '공유받은 코드로 입장합니다'}
+                            </p>
                         </button>
-                    </div>
-                </>
+                    ) : (
+                        <div className="flex-[1.3] flex flex-col items-center justify-center bg-[#2b2b2b] rounded-3xl border border-white/5 p-4 animate-fadeIn overflow-hidden transition-all duration-300">
+                            <div className="w-full max-w-sm flex flex-col items-center space-y-3">
+                                <span className="text-4xl mb-1">🔑</span>
+                                <h3 className="text-xl font-bold text-white">코드 입력</h3>
+
+                                <input
+                                    autoFocus
+                                    value={roomCode}
+                                    onChange={(e) => setRoomCode(e.target.value.toUpperCase())}
+                                    onKeyDown={handleKeyDown}
+                                    className="w-full bg-black/40 border border-white/10 rounded-xl px-4 py-2 text-white text-center text-2xl font-bold tracking-[0.5em] placeholder:text-gray-600 outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent transition-all uppercase"
+                                    placeholder="AB12CD"
+                                    maxLength={6}
+                                />
+
+                                <div className="flex gap-2 w-full pt-1">
+                                    <button
+                                        onClick={() => {
+                                            setIsEnteringCode(false)
+                                            setRoomCode('')
+                                        }}
+                                        className="flex-1 py-2 rounded-lg bg-gray-700/50 hover:bg-gray-700 text-gray-300 font-bold transition-colors text-sm"
+                                    >
+                                        취소
+                                    </button>
+                                    <button
+                                        onClick={handleJoinByCode}
+                                        disabled={!roomCode || isJoining}
+                                        className={`flex-1 py-2 rounded-lg font-bold transition-all text-sm
+                                            ${roomCode && !isJoining
+                                                ? 'bg-white text-black hover:bg-gray-100'
+                                                : 'bg-gray-600 text-gray-400 cursor-not-allowed'}`}
+                                    >
+                                        {isJoining ? '입장 중...' : '입장하기'}
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+                </div>
             ) : (
-                <>
-                    {/* 상단 - 로고 영역 */}
-                    <div className="flex flex-col items-center pt-20">
-                        <p className="text-gray-400 text-sm mb-4">친구들과 즐기는 웃음배틀</p>
-                        <h1 className="text-white text-5xl font-black">웃지마</h1>
+                <div className="flex flex-col items-center justify-center h-full space-y-8">
+                    <div className="flex flex-col items-center text-center space-y-4">
+                        <span className="text-6xl animate-bounce">👋</span>
+                        <h1 className="text-white text-5xl font-black tracking-tight">웃지마 게임</h1>
+                        <p className="text-gray-400 text-lg">친구들과 함께 즐기는 웃음 참기 챌린지</p>
                     </div>
 
-                    {/* 하단 - 버튼 */}
-                    <div className="pb-6">
-                        <button
-                            onClick={() => openModal('login')}
-                            className="w-full py-3 bg-white text-black rounded-full font-bold hover:bg-gray-100 transition-colors flex items-center justify-center gap-2"
-                        >
-                            ▶ 랜덤배틀 시작하기
-                        </button>
-                    </div>
-                </>
+                    <button
+                        onClick={() => openModal('login')}
+                        className="group px-10 py-5 bg-white text-black rounded-full font-bold text-xl hover:bg-gray-100 transition-all hover:scale-105 flex items-center justify-center gap-3 shadow-lg hover:shadow-xl"
+                    >
+                        <span>시작하기</span>
+                        <span className="group-hover:translate-x-1 transition-transform">→</span>
+                    </button>
+                </div>
             )}
         </div>
     )

@@ -12,4 +12,18 @@ public class ParticipantDetailDto {
 	private String nickname;
 	private boolean isHost;
 	private boolean isReady;
+	private boolean isElectron;
+	private String profileImageUrl;
+	private PlayerStats stats; // 내부 클래스를 필드로 사용
+
+	@Getter
+	@Builder
+	public static class PlayerStats {
+		private int totalGames;
+		private int totalWins;
+		private int totalLosses;
+		private int totalDraws;
+		private int currentWinStreak;
+		private int maxWinStreak;
+	}
 }

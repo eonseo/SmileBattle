@@ -14,19 +14,19 @@ public record UserChangeResponse(
             String profileImageUrl,
             Boolean isMarketing
     ) {
-        public static UserDto from(User user) {
+        public static UserDto from(User user, String profileImageUrl) {
             return UserDto.builder()
                     .id(user.getId().toString())
                     .nickname(user.getNickname())
-                    .profileImageUrl(user.getProfileImage())
+                    .profileImageUrl(profileImageUrl)
                     .isMarketing(user.isMarketing())
                     .build();
         }
     }
 
-    public static UserChangeResponse from(User user) {
+    public static UserChangeResponse from(User user, String profileImageUrl) {
         return UserChangeResponse.builder()
-                .user(UserDto.from(user))
+                .user(UserDto.from(user, profileImageUrl))
                 .build();
     }
 }

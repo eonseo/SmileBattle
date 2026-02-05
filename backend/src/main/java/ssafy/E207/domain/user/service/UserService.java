@@ -26,6 +26,7 @@ public class UserService {
 
     private final UserRepository userRepository;
     private final BattleRecordRepository battleRecordRepository;
+    private final ssafy.E207.global.config.MinioConfig minioConfig; // Config 주입
 
     //닉네임 정책: 1~10자, 한글/영문/숫자만 허용
     private static final Pattern NICKNAME_PATTERN = Pattern.compile("^[a-zA-Z0-9가-힣]+$");
@@ -41,17 +42,12 @@ public class UserService {
         List<BattleResult> recent = battleRecordRepository.findRecentResults(userId, PageRequest.of(0, 5));
         List<String> recentResults = recent.stream().map(Enum::name).toList();
 
-        return new MyInfoResponse(
-                user.getId(),
-                user.getNickname(),
-                user.getProfileImage(),
-                user.isMarketing(),
-                user.getTotalGames(),
-                user.getTotalWins(),
-                user.getTotalDraws(),
-                user.getTotalLosses(),
-                user.getCurrentWinStreak(),
-                user.getMaxWinStreak(),
+        // URL 변환
+        String profileImageUrl = resolveProfileImageUrl(user.getProfileImage());
+
+        return MyInfoResponse.from(
+                user,
+                profileImageUrl,
                 recentResults
         );
     }
@@ -94,7 +90,11 @@ public class UserService {
         }
 
         User saved = userRepository.save(user);
-        return UserChangeResponse.from(saved);
+        
+        // URL 변환
+        String profileImageUrl = resolveProfileImageUrl(saved.getProfileImage());
+        
+        return UserChangeResponse.from(saved, profileImageUrl);
     }
 
     /**
@@ -109,11 +109,41 @@ public class UserService {
 
         user.updateProfileImage(objectKey);
         userRepository.save(user);
-
-        return objectKey;
+        
+        // URL 변환해서 반환
+        return resolveProfileImageUrl(objectKey);
     }
 
     /******* 메서드 ********/
+
+    /**
+     * ObjectKey -> Full URL 변환
+     * 
+     * DB에는 "profile/user1/image.png" 같은 키만 저장됨.
+     * 프론트엔드에 줄 때는 "https://도메인/objects/버킷명/profile/user1/image.png" 형태로 반환.
+     * 
+     * 만약 null이면 null 반환
+     */
+    private String resolveProfileImageUrl(String objectKey) {
+        if (objectKey == null || objectKey.isBlank()) {
+            return null;
+        }
+        // 이미 http로 시작하면(혹시 모를 구 데이터) 그대로 반환
+        if (objectKey.startsWith("http")) {
+            return objectKey;
+        }
+        
+        String externalEndpoint = minioConfig.getExternalEndpoint();
+        String bucket = minioConfig.getBucket();
+
+        // externalEndpoint가 '/'로 끝나는지 확인하여 처리
+        if (!externalEndpoint.endsWith("/")) {
+            externalEndpoint += "/";
+        }
+
+        return externalEndpoint + bucket + "/" + objectKey;
+    }
+
     public boolean isValidNickname(String nickname) {
         if (nickname == null) return false;
         String v = nickname.trim();

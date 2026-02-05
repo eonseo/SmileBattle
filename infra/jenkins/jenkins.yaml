@@ -24,35 +24,28 @@ jenkins:
   #         home: "git"
 
 # Credentials 설정 (환경변수로 주입)
+# Credentials 설정 (환경변수로 주입)
+# 보안 강화를 위해 JCasC(파일) 대신 Jenkins Web UI 또는 Credentials Plugin을 통해 암호화된 방식으로 관리하는 것을 권장합니다.
+# 아래 설정은 초기화 시에만 사용되거나, 테스트 목적으로만 사용해야 합니다.
 credentials:
   system:
     domainCredentials:
       - credentials:
-          # GitLab 접근용
-          - usernamePassword:
-              scope: GLOBAL
-              id: "gitlab-credentials"
-              username: "${GITLAB_USERNAME}"
-              password: "${GITLAB_TOKEN}"
-              description: "GitLab Access Token"
-
+          # GitLab 접근용 (토큰 방식 권장)
+          # - usernamePassword:
+          #     scope: GLOBAL
+          #     id: "gitlab-credentials"
+          #     username: "${GITLAB_USERNAME}"
+          #     password: "${GITLAB_TOKEN}"
+          #     description: "GitLab Access Token"
+          
           # Docker Registry 접근용 (필요시)
-          - usernamePassword:
-              scope: GLOBAL
-              id: "docker-registry"
-              username: "${DOCKER_USERNAME}"
-              password: "${DOCKER_PASSWORD}"
-              description: "Docker Registry Credentials"
-
-          # EC2 SSH 접근용
-          - basicSSHUserPrivateKey:
-              scope: GLOBAL
-              id: "ec2-ssh-key"
-              username: "ubuntu"
-              privateKeySource:
-                directEntry:
-                  privateKey: "${EC2_SSH_PRIVATE_KEY}"
-              description: "EC2 SSH Key"
+          # - usernamePassword:
+          #     scope: GLOBAL
+          #     id: "docker-registry"
+          #     username: "${DOCKER_USERNAME}"
+          #     password: "${DOCKER_PASSWORD}"
+          #     description: "Docker Registry Credentials"
 
 # Unclassified 설정
 unclassified:

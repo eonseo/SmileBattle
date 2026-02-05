@@ -20,11 +20,11 @@ public record MyInfoResponse(
         int maxWinStreak,
         List<String> recentResults
 ) {
-    public static MyInfoResponse from(User user) {
+    public static MyInfoResponse from(User user, String profileImageUrl, List<String> recentResults) {
         return MyInfoResponse.builder()
                 .id(user.getId())
                 .nickname(user.getNickname())
-                .profileImageUrl(user.getProfileImage())
+                .profileImageUrl(profileImageUrl) // 해결된 URL 사용
                 .isMarketing(user.isMarketing())
                 .totalGames(user.getTotalGames())
                 .totalWins(user.getTotalWins())
@@ -32,6 +32,7 @@ public record MyInfoResponse(
                 .totalLosses(user.getTotalLosses())
                 .currentWinStreak(user.getCurrentWinStreak())
                 .maxWinStreak(user.getMaxWinStreak())
+                .recentResults(recentResults)
                 .build();
     }
 }

@@ -1,5 +1,6 @@
 // components/SignupSuccessModal.tsx
 import { useEffect } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { useModalRouter } from '../../hooks/useModalRouter'
 import { signupStore } from '../../stores/signupStore'
 import { userStore } from '../../stores/userStore'
@@ -8,6 +9,7 @@ function SignupSuccess() {
   const { nickname } = userStore()
   const { closeModal } = useModalRouter()
   const { reset } = signupStore()
+  const navigate = useNavigate()
 
   // 모달이 열릴 때 reset
   useEffect(() => {
@@ -16,6 +18,11 @@ function SignupSuccess() {
 
   const handleStart = () => {
     closeModal()
+    const redirectPath = sessionStorage.getItem('postLoginRedirect')
+    if (redirectPath) {
+      sessionStorage.removeItem('postLoginRedirect')
+      navigate(redirectPath)
+    }
   }
 
   return (

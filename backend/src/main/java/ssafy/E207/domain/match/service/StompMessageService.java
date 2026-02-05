@@ -13,6 +13,7 @@ import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import ssafy.E207.domain.auth.entity.User;
+import ssafy.E207.global.error.exception.NotFoundUserException;
 import ssafy.E207.domain.user.repository.UserRepository;
 import ssafy.E207.domain.match.dto.request.StompRequest;
 import ssafy.E207.domain.match.dto.response.StompResponse;
@@ -24,7 +25,6 @@ import ssafy.E207.global.common.enums.RoomStatus;
 import ssafy.E207.global.common.enums.RoomType;
 import ssafy.E207.domain.match.repository.RoomParticipantRepository;
 import ssafy.E207.domain.match.repository.RoomRepository;
-import ssafy.E207.global.error.exception.NotFoundUserException;
 import ssafy.E207.domain.user.service.UserBattleService;
 
 @Slf4j
@@ -235,6 +235,7 @@ public class StompMessageService {
 				StompMessageType.RESPONSE_TURN_SWAP,
 				"공격자는 " + nextAttacker.getNickname() + "님입니다!",
 				Map.of(
+					"reason", StompMessageType.REQUEST_TURN_SWAP,
 					"attackerId", nextAttacker.getId(),
 					"currentTurn", room.getTurnCount(),
 					"currentRound", room.getRoundCount(),
@@ -258,10 +259,12 @@ public class StompMessageService {
 				UUID winnerId = getWinnerId(p1, p2);
 				if (winnerId == null) {
 					// 무승부인 경우 전적 처리
+					userBattleService.recordDraw(room, p1.getUser().getId());
 					sendSystemMessageToRoom(roomId,
 						StompMessageType.RESPONSE_BATTLE_END,
 						"경기 종료! 무승부입니다.",
 						Map.of(
+							"reason", StompMessageType.REQUEST_TURN_SWAP,
 							"winnerId", "",
 							"finalTurn", room.getTurnCount(),
 							"finalRound", room.getRoundCount(),
@@ -276,6 +279,7 @@ public class StompMessageService {
 						StompMessageType.RESPONSE_BATTLE_END,
 						"경기 종료! 승자가 결정되었습니다.",
 						Map.of(
+							"reason", StompMessageType.REQUEST_TURN_SWAP,
 							"winnerId", winnerId.toString(),
 							"finalTurn", room.getTurnCount(),
 							"finalRound", room.getRoundCount(),
@@ -291,16 +295,25 @@ public class StompMessageService {
 				room.resetTurnCount();
 				room.incrementRoundCount();
 
-				Collections.shuffle(participants);
-				User firstAttacker = participants.getFirst().getUser();
-				room.updateAttacker(firstAttacker);
+				int currentIndex = -1;
+				for (int i = 0; i < participants.size(); i++) {
+					if (participants.get(i).getUser().equals(currentAttacker)) {
+						currentIndex = i;
+						break;
+					}
+				}
+				int nextIndex = (currentIndex + 1) % participants.size();
+				User nextAttacker = participants.get(nextIndex).getUser();
+
+				room.updateAttacker(nextAttacker);
 				room.updateTurnStartedAt(LocalDateTime.now());
 				roomRepository.save(room);
 				sendSystemMessageToRoom(roomId,
 					StompMessageType.RESPONSE_ROUND_END,
-					"무승부입니다. 새로운 공격자는 " + firstAttacker.getNickname() + "님입니다!",
+					"무승부입니다. 새로운 공격자는 " + nextAttacker.getNickname() + "님입니다!",
 					Map.of(
-						"attackerId", firstAttacker.getId(),
+						"reason", StompMessageType.REQUEST_TURN_SWAP,
+						"attackerId", nextAttacker.getId(),
 						"currentTurn", room.getTurnCount(),
 						"currentRound", room.getRoundCount(),
 						"currentScores",
@@ -353,6 +366,7 @@ public class StompMessageService {
 				StompMessageType.RESPONSE_BATTLE_END,
 				"경기 종료! " + attacker.getNickname() + "님이 최종 승리하였습니다.",
 				Map.of(
+					"reason", StompMessageType.REQUEST_LAUGHED,
 					"finalTurn", room.getTurnCount(),
 					"finalRound", room.getRoundCount(),
 					"winnerId", attackerId,
@@ -375,6 +389,7 @@ public class StompMessageService {
 					StompMessageType.RESPONSE_BATTLE_END,
 					"경기 종료! 승자가 결정되었습니다.",
 					Map.of(
+						"reason", StompMessageType.REQUEST_LAUGHED,
 						"finalTurn", room.getTurnCount(),
 						"finalRound", room.getRoundCount(),
 						"winnerId", winnerId.toString(),
@@ -384,10 +399,12 @@ public class StompMessageService {
 				);
 				// 3라운드가 끝났는데 무승부인 경우
 			} else {
+				userBattleService.recordDraw(room, p1.getUser().getId());
 				sendSystemMessageToRoom(roomId,
 					StompMessageType.RESPONSE_BATTLE_END,
 					"경기 종료! 무승부입니다.",
 					Map.of(
+						"reason", StompMessageType.REQUEST_LAUGHED,
 						"finalTurn", room.getTurnCount(),
 						"finalRound", room.getRoundCount(),
 						"winnerId", "",
@@ -401,18 +418,26 @@ public class StompMessageService {
 		} else {
 			room.incrementRoundCount();
 			room.resetTurnCount();
+			int currentIndex = -1;
+			for (int i = 0; i < participants.size(); i++) {
+				if (participants.get(i).getUser().equals(attacker)) {
+					currentIndex = i;
+					break;
+				}
+			}
+			int nextIndex = (currentIndex + 1) % participants.size();
+			User nextAttacker = participants.get(nextIndex).getUser();
 
-			Collections.shuffle(participants);
-			User firstAttacker = participants.getFirst().getUser();
-			room.updateAttacker(firstAttacker);
+			room.updateAttacker(nextAttacker);
 			room.updateTurnStartedAt(LocalDateTime.now());
 			roomRepository.save(room);
 
 			sendSystemMessageToRoom(roomId,
 				StompMessageType.RESPONSE_ROUND_END,
-				"수비자가 웃었습니다. 라운드가 새로 시작됩니다. 새로운 공격자는 " + firstAttacker.getNickname() + "님입니다!",
+				"수비자가 웃었습니다. 라운드가 새로 시작됩니다. 새로운 공격자는 " + nextAttacker.getNickname() + "님입니다!",
 				Map.of(
-					"attackerId", firstAttacker.getId(),
+					"reason", StompMessageType.REQUEST_LAUGHED,
+					"attackerId", nextAttacker.getId(),
 					"currentTurn", room.getTurnCount(),
 					"currentRound", room.getRoundCount(),
 					"currentScores", Map.of(participants.get(0).getUser().getId(), participants.get(0).getWinCount(),
@@ -447,6 +472,7 @@ public class StompMessageService {
 			StompMessageType.RESPONSE_BATTLE_END,
 			"경기 종료! " + sender.getNickname() + "님이 기권하셨습니다.",
 			Map.of(
+				"reason", StompMessageType.REQUEST_SURRENDER,
 				"finalTurn", room.getTurnCount(),
 				"finalRound", room.getRoundCount(),
 				"winnerId", winner.getId(),
