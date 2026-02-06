@@ -159,7 +159,7 @@ function Random() {
                         <button
                             onClick={handleStartBattle}
                             disabled={!currentCameraId || !currentMicId}
-                            className={`w-full py-[clamp(7.5px,1.2vw,18px)] rounded-full font-bold text-[clamp(12px,1.1vw,16px)] transition-all ${currentCameraId && currentMicId
+                            className={`w-full py-4 md:py-[clamp(7.5px,1.2vw,18px)] rounded-full font-bold text-[clamp(12px,1.1vw,16px)] transition-all ${currentCameraId && currentMicId
                                 ? 'bg-white text-black hover:bg-gray-100'
                                 : 'bg-gray-700 text-gray-400 cursor-not-allowed opacity-70'
                                 }`}

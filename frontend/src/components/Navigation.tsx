@@ -48,26 +48,26 @@ function Navigation() {
     return (
         <nav className="sticky top-0 z-50 bg-black/95 backdrop-blur-sm border-b border-gray-800">
             <div className="w-full px-[clamp(16px,3vw,48px)]">
-                <div className="flex h-[72px] items-center justify-between">
-                    <div className="flex items-center gap-8">
-                        <div className="flex items-center gap-3">
+                <div className="flex h-[60px] md:h-[72px] items-center justify-between">
+                    <div className="flex items-center gap-4 md:gap-8">
+                        <div className="flex items-center gap-2 md:gap-3">
                             <img
                                 src={wootjimaLogo}
                                 alt="웃지마 로고"
-                                className="w-11 h-11 rounded-xl object-cover"
+                                className="w-9 h-9 md:w-11 md:h-11 rounded-xl object-cover"
                             />
                             <span
-                                className="text-[#00FF88] text-[28px] font-bold"
+                                className="text-[#00FF88] text-[20px] md:text-[28px] font-bold"
                                 style={{ fontFamily: 'SBAggroB, sans-serif', letterSpacing: '-0.2em' }}
                             >
                                 ㅇㅈㅁ
                             </span>
                         </div>
 
-                        <div className="flex gap-10">
+                        <div className="flex gap-4 md:gap-10">
                             <Link
                                 to='/'
-                                className={`relative text-[17px] font-semibold transition-colors ${location.pathname === '/'
+                                className={`relative text-[15px] md:text-[17px] font-semibold transition-colors ${location.pathname === '/'
                                     ? 'text-white'
                                     : 'text-gray-500 hover:text-white'
                                     }`}
@@ -79,7 +79,7 @@ function Navigation() {
                             </Link>
                             <Link
                                 to='/room'
-                                className={`relative text-[17px] font-semibold transition-colors ${location.pathname === '/room'
+                                className={`relative text-[15px] md:text-[17px] font-semibold transition-colors ${location.pathname === '/room'
                                     ? 'text-white'
                                     : 'text-gray-500 hover:text-white'
                                     }`}
@@ -95,7 +95,7 @@ function Navigation() {
                     {accessToken ? (
                         <div className="relative" ref={menuRef}>
                             <button
-                                className="w-11 h-11 bg-gray-700 rounded-full flex items-center justify-center hover:bg-gray-600 transition-colors overflow-hidden ring-2 ring-gray-600 hover:ring-gray-500"
+                                className="w-9 h-9 md:w-11 md:h-11 bg-gray-700 rounded-full flex items-center justify-center hover:bg-gray-600 transition-colors overflow-hidden ring-2 ring-gray-600 hover:ring-gray-500"
                                 onClick={() => setShowProfileMenu(!showProfileMenu)}
                             >
                                 {profileImage ? (
@@ -153,7 +153,7 @@ function Navigation() {
                     ) : (
                         <button
                             onClick={() => openModal('login')}
-                            className="px-6 py-2.5 bg-white text-black rounded-full text-[15px] font-semibold hover:bg-gray-100 transition-colors"
+                            className="px-4 py-2 md:px-6 md:py-2.5 bg-white text-black rounded-full text-[13px] md:text-[15px] font-semibold hover:bg-gray-100 transition-colors"
                         >
                             로그인
                         </button>
