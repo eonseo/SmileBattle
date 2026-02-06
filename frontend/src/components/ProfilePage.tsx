@@ -320,26 +320,42 @@ function ProfilePage() {
 
         {/* 마케팅 수신동의 변경 */}
         <div className="mb-6">
-          <label className="block text-white text-sm font-medium mb-3">
-            마케팅 수신동의 변경
-          </label>
-
-          <button
-            onClick={handleMarketingConsentToggle}
-            className={`
-              w-full
-              py-3
-              rounded-full
-              font-medium
-              transition-all
-              ${marketingConsent
-                ? 'bg-[#ff6b6b] text-white hover:bg-[#ff5555]'
-                : 'bg-[#00d9a3] text-white hover:bg-[#00c090]'
-              }
-            `}
-          >
-            {marketingConsent ? '철회하기' : '동의하기'}
-          </button>
+          <div className="flex items-center justify-between">
+            <label className="text-white text-sm font-medium">
+              마케팅 수신동의
+            </label>
+            <button
+              onClick={handleMarketingConsentToggle}
+              className={`
+                relative
+                w-12
+                h-6
+                rounded-full
+                transition-colors
+                duration-300
+                ${marketingConsent ? 'bg-[#00d9a3]' : 'bg-gray-600'}
+              `}
+            >
+              <span
+                className={`
+                  absolute
+                  top-1
+                  left-1
+                  w-4
+                  h-4
+                  bg-white
+                  rounded-full
+                  shadow-md
+                  transition-all
+                  duration-300
+                  ${marketingConsent ? 'left-7' : 'left-1'}
+                `}
+              />
+            </button>
+          </div>
+          <p className="text-gray-500 text-xs mt-2">
+            이벤트 및 프로모션 알림을 받습니다
+          </p>
         </div>
 
         {/* 저장 버튼 */}
