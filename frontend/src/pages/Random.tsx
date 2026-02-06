@@ -177,70 +177,68 @@ function Random() {
                     </div>
                 </>
             ) : (
-                <>
-                    <style>
-                        {`
-                        @keyframes float {
-                            0% { transform: translateY(0px) rotate(0deg); opacity: 0.6; }
-                            50% { transform: translateY(-20px) rotate(10deg); opacity: 0.8; }
-                            100% { transform: translateY(0px) rotate(0deg); opacity: 0.6; }
-                        }
-                        .animate-float-slow { animation: float 6s ease-in-out infinite; }
-                        .animate-float-medium { animation: float 5s ease-in-out infinite 1s; }
-                        .animate-float-fast { animation: float 4s ease-in-out infinite 2s; }
-                        `}
-                    </style>
-                    <div className="relative flex flex-col h-full bg-[#1a1a1a] rounded-3xl overflow-hidden p-8 shadow-2xl ring-1 ring-white/10">
-                        {/* Background Deco */}
-                        <div className="absolute top-10 left-10 text-6xl opacity-20 animate-float-slow pointer-events-none">😂</div>
-                        <div className="absolute top-20 right-10 text-5xl opacity-20 animate-float-fast pointer-events-none">🤐</div>
-                        <div className="absolute bottom-20 left-1/4 text-4xl opacity-20 animate-float-medium pointer-events-none">🤣</div>
-
-                        {/* Main Content */}
-                        <div className="relative z-10 flex flex-col items-center flex-grow pt-10 text-center">
-                            <h1 className="mb-2 text-5xl font-black" style={{ color: '#00ff88' }}>
-                                웃지마 게임
-                            </h1>
-                            <p className="text-gray-400 text-lg mb-12 font-medium">
-                                랜덤으로 만난 상대와 펼치는 <br />
-                                <span className="text-white">숨막히는 웃음 참기 배틀</span>
-                            </p>
-
-                            {/* Instruction Cards */}
-                            <div className="grid grid-cols-3 gap-3 w-full mb-8">
-                                <div className="bg-white/5 backdrop-blur-sm p-4 rounded-2xl border border-white/5 hover:bg-white/10 transition-colors">
-                                    <div className="text-2xl mb-2">⚡</div>
-                                    <div className="text-white font-bold text-sm mb-1">빠른 매칭</div>
-                                    <div className="text-gray-500 text-xs break-keep">버튼 하나로<br />즉시 시작</div>
-                                </div>
-                                <div className="bg-white/5 backdrop-blur-sm p-4 rounded-2xl border border-white/5 hover:bg-white/10 transition-colors">
-                                    <div className="text-2xl mb-2">😶</div>
-                                    <div className="text-white font-bold text-sm mb-1">포커 페이스</div>
-                                    <div className="text-gray-500 text-xs break-keep">웃음을 참아야<br />승리합니다</div>
-                                </div>
-                                <div className="bg-white/5 backdrop-blur-sm p-4 rounded-2xl border border-white/5 hover:bg-white/10 transition-colors">
-                                    <div className="text-2xl mb-2">👑</div>
-                                    <div className="text-white font-bold text-sm mb-1">랭킹 도전</div>
-                                    <div className="text-gray-500 text-xs break-keep">연승을 쌓아<br />최강자 도전</div>
-                                </div>
-                            </div>
-                        </div>
-
-                        {/* CTA Button */}
-                        <div className="relative z-10 pt-4">
-                            <button
-                                onClick={() => openModal('login')}
-                                className="group w-full py-4 text-base font-bold text-black transition-all duration-300 transform rounded-2xl hover:scale-[1.02] hover:shadow-[0_0_20px_rgba(0,255,136,0.4)] flex items-center justify-center gap-2 active:scale-95"
-                                style={{ background: 'linear-gradient(to right, #00ff88, #00cc6a)' }}
-                            >
-                                <span>▶ 랜덤배틀 시작하기</span>
-                            </button>
-                            <p className="mt-4 text-[11px] text-center text-gray-600">
-                                ※ 카메라와 마이크 권한이 필요합니다
-                            </p>
+                // Right Panel: Toss-style "Value First" Design
+                <div className="flex flex-col h-full bg-[#1a1a1a] rounded-3xl p-8 justify-between relative overflow-hidden shadow-2xl ring-1 ring-white/5">
+                    
+                    {/* 1. Header (Identity) */}
+                    <div className="flex justify-between items-center animate-fadeIn relative z-10">
+                        <span className="text-white/40 text-sm font-medium tracking-wide">랜덤 매칭</span>
+                        <div className="bg-[#262626] px-3 py-1.5 rounded-full border border-white/5 flex items-center gap-1.5">
+                            <div className="w-1.5 h-1.5 rounded-full bg-[#00ff88] animate-pulse"></div>
+                            <span className="text-[#00ff88] text-[10px] font-bold tracking-wider">LIVE</span>
                         </div>
                     </div>
-                </>
+
+                    {/* 2. Hero (Challenge Copy) */}
+                    <div className="flex flex-col gap-4 mt-8 animate-fadeIn relative z-10" style={{ animationDelay: '100ms' }}>
+                        <h1 className="text-[2.5rem] leading-[1.2] text-white font-bold break-keep">
+                            60초,<br />
+                            그 안에 상대를 웃겨볼까요?
+                        </h1>
+                        <p className="text-gray-400 text-lg font-light leading-relaxed break-keep">
+                            지금 접속 중인 사람과 바로 매칭돼요
+                        </p>
+                    </div>
+
+                    {/* 3. Preview (Abstracted UI) */}
+                    <div className="flex-1 flex items-center justify-center my-6 animate-fadeIn relative z-10" style={{ animationDelay: '200ms' }}>
+                        <div className="relative w-full max-w-[240px] aspect-[3/4] bg-[#262626] rounded-2xl border border-white/5 flex flex-col p-1.5 shadow-xl rotate-1 hover:rotate-0 transition-transform duration-500 ease-out">
+                            {/* Top Cam (You) */}
+                            <div className="flex-1 bg-[#333] mb-1.5 rounded-xl flex items-center justify-center relative overflow-hidden">
+                                <span className="text-4xl filter grayscale contrast-125 opacity-80">🤣</span>
+                                <div className="absolute top-2 right-2 w-2 h-2 bg-green-500 rounded-full shadow-[0_0_8px_rgba(34,197,94,0.6)]"></div>
+                                <div className="absolute bottom-2 left-3 bg-black/60 backdrop-blur-sm px-2 py-1 rounded-md text-[10px] text-white font-medium">나</div>
+                            </div>
+                            {/* Bottom Cam (Opponent) */}
+                            <div className="flex-1 bg-[#333] rounded-xl flex items-center justify-center border-2 border-dashed border-white/10 relative overflow-hidden group">
+                                <div className="flex items-center gap-1 opacity-50 group-hover:opacity-100 transition-opacity">
+                                    <div className="w-1.5 h-1.5 bg-gray-400 rounded-full animate-bounce"></div>
+                                    <div className="w-1.5 h-1.5 bg-gray-400 rounded-full animate-bounce animation-delay-75"></div>
+                                    <div className="w-1.5 h-1.5 bg-gray-400 rounded-full animate-bounce animation-delay-150"></div>
+                                </div>
+                                <div className="absolute bottom-2 left-3 bg-black/60 backdrop-blur-sm px-2 py-1 rounded-md text-[10px] text-white/50 font-medium">상대방</div>
+                                {/* Searching scan line effect */}
+                                <div className="absolute inset-0 bg-gradient-to-b from-transparent via-white/5 to-transparent translate-y-[-100%] animate-[shimmer_2s_infinite]"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* 4. CTA (Action) */}
+                    <div className="flex flex-col gap-4 animate-fadeIn relative z-10" style={{ animationDelay: '300ms' }}>
+                        <button
+                            onClick={() => openModal('login')}
+                            className="w-full h-14 bg-[#00ff88] hover:bg-[#00e67a] active:scale-[0.98] rounded-2xl flex items-center justify-center transition-all duration-200 shadow-[0_4px_20px_rgba(0,255,136,0.15)] hover:shadow-[0_4px_25px_rgba(0,255,136,0.3)]"
+                        >
+                            <span className="text-[#1a1a1a] text-[17px] font-bold tracking-tight">지금 시작하기</span>
+                        </button>
+                        <p className="text-center text-gray-500 text-[11px] font-medium tracking-wide">
+                            카메라와 마이크 권한이 필요해요
+                        </p>
+                    </div>
+
+                    {/* Background Texture (Subtle) */}
+                    <div className="absolute top-[-20%] right-[-10%] w-[300px] h-[300px] bg-gradient-to-br from-white/5 to-transparent rounded-full blur-[80px] pointer-events-none"></div>
+                </div>
             )}
 
             {/* 신고 알림 모달 */}

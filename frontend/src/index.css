@@ -44,6 +44,22 @@
 }
 
 /* 커스텀 색상 (필요시) */
-@theme {
   --color-brand-green: #00ff88;
+}
+
+@keyframes shimmer {
+  0% { transform: translateX(-150%) skewX(-20deg); }
+  100% { transform: translateX(150%) skewX(-20deg); }
+}
+
+@utility animate-shimmer {
+  animation: shimmer 2s infinite;
+}
+
+@utility animation-delay-75 {
+  animation-delay: 75ms;
+}
+
+@utility animation-delay-150 {
+  animation-delay: 150ms;
 }
