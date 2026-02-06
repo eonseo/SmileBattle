@@ -48,40 +48,46 @@ function Navigation() {
     return (
         <nav className="sticky top-0 z-50 bg-black/95 backdrop-blur-sm border-b border-gray-800">
             <div className="w-full px-[clamp(16px,3vw,48px)]">
-                <div className="flex h-[clamp(56px,6vh,80px)] items-center justify-between">
-                    <div className="flex items-center gap-[clamp(12px,2vw,28px)]">
-                        <div className="flex items-center gap-[clamp(6px,1vw,14px)]">
+                <div className="flex h-[72px] items-center justify-between">
+                    <div className="flex items-center gap-8">
+                        <div className="flex items-center gap-3">
                             <img
                                 src={wootjimaLogo}
                                 alt="웃지마 로고"
-                                className="w-[clamp(28px,2.5vw,44px)] h-[clamp(28px,2.5vw,44px)] rounded-lg object-cover"
+                                className="w-11 h-11 rounded-xl object-cover"
                             />
                             <span
-                                className="text-[#00FF88] text-[clamp(14px,1.6vw,22px)] font-bold"
+                                className="text-[#00FF88] text-[28px] font-bold"
                                 style={{ fontFamily: 'SBAggroB, sans-serif', letterSpacing: '-0.2em' }}
                             >
                                 ㅇㅈㅁ
                             </span>
                         </div>
 
-                        <div className="flex gap-[clamp(12px,1.8vw,28px)]">
+                        <div className="flex gap-10">
                             <Link
                                 to='/'
-                                className={`text-[clamp(12px,1.1vw,16px)] font-medium transition-colors ${location.pathname === '/'
-                                        ? 'text-white'
-                                        : 'text-gray-400 hover:text-white'
+                                className={`relative text-[17px] font-semibold transition-colors ${location.pathname === '/'
+                                    ? 'text-white'
+                                    : 'text-gray-500 hover:text-white'
                                     }`}
                             >
                                 Random
+                                {location.pathname === '/' && (
+                                    <span className="absolute -bottom-1 left-0 w-full h-[3px] bg-white rounded-full" />
+                                )}
                             </Link>
                             <Link
                                 to='/room'
-                                className={`text-[clamp(12px,1.1vw,16px)] font-medium transition-colors ${location.pathname === '/room'
-                                        ? 'text-white'
-                                        : 'text-gray-400 hover:text-white'
+                                className={`relative text-[17px] font-semibold transition-colors ${location.pathname === '/room'
+                                    ? 'text-white'
+                                    : 'text-gray-500 hover:text-white'
                                     }`}
                             >
                                 Room
+                                {location.pathname === '/room' && (
+                                    <span className="absolute -bottom-1 left-0 w-full h-[3px] bg-white rounded-full" />
+                                )}
                             </Link>
                         </div>
                     </div>
@@ -89,13 +95,13 @@ function Navigation() {
                     {accessToken ? (
                         <div className="relative" ref={menuRef}>
                             <button
-                                className="w-[clamp(28px,2.5vw,44px)] h-[clamp(28px,2.5vw,44px)] bg-gray-700 rounded-full flex items-center justify-center hover:bg-gray-600 transition-colors overflow-hidden"
+                                className="w-11 h-11 bg-gray-700 rounded-full flex items-center justify-center hover:bg-gray-600 transition-colors overflow-hidden ring-2 ring-gray-600 hover:ring-gray-500"
                                 onClick={() => setShowProfileMenu(!showProfileMenu)}
                             >
                                 {profileImage ? (
                                     <img src={profileImage} alt="프로필" className="w-full h-full object-cover" />
                                 ) : (
-                                    <svg className="w-[clamp(16px,1.4vw,22px)] h-[clamp(16px,1.4vw,22px)] text-white" fill="currentColor" viewBox="0 0 20 20">
+                                    <svg className="w-6 h-6 text-white" fill="currentColor" viewBox="0 0 20 20">
                                         <path fillRule="evenodd" d="M10 9a3 3 0 100-6 3 3 0 000 6zm-7 9a7 7 0 1114 0H3z" clipRule="evenodd" />
                                     </svg>
                                 )}
@@ -147,7 +153,7 @@ function Navigation() {
                     ) : (
                         <button
                             onClick={() => openModal('login')}
-                            className="px-[clamp(12px,1.6vw,20px)] py-[clamp(6px,0.9vw,12px)] bg-white text-black rounded-full text-[clamp(11px,1vw,15px)] font-medium hover:bg-gray-100 transition-colors"
+                            className="px-6 py-2.5 bg-white text-black rounded-full text-[15px] font-semibold hover:bg-gray-100 transition-colors"
                         >
                             로그인
                         </button>
