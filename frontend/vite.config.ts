@@ -6,7 +6,7 @@ import type { ClientRequest, IncomingMessage, ServerResponse } from 'http'
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '')
-  
+
   const apiUrl = env.VITE_API_URL || '/dev/api'
   const proxyTarget = env.VITE_PROXY_TARGET || 'https://i14e207.p.ssafy.io'
 
@@ -27,11 +27,7 @@ export default defineConfig(({ mode }) => {
       exclude: ['onnxruntime-web'] // Vite가 이 패키지를 미리 최적화(번들링)하지 않게 설정
     },
     resolve: {
-      alias: {
-        'worker_threads': false, // ✅ worker_threads 모듈 무시
-        'fs': false,
-        'path': false,
-      }
+      // Node.js 전용 모듈은 rollupOptions.external에서 처리
     },
     build: {
       rollupOptions: {
@@ -48,7 +44,7 @@ export default defineConfig(({ mode }) => {
           changeOrigin: true,
           secure: false,
           ws: true,
-          onProxyReq:(proxyReq: ClientRequest, req: IncomingMessage, _res: ServerResponse) => {
+          onProxyReq: (proxyReq: ClientRequest, req: IncomingMessage, _res: ServerResponse) => {
             // 일렉트론이 보낸 헤더는 req.headers에 들어있습니다.
             const signature = req.headers['x-signature'];
             const timestamp = req.headers['x-timestamp'];
