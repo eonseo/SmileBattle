@@ -3,6 +3,7 @@ import { useNavigate, useLocation } from 'react-router-dom'
 import { mediaDeviceStore } from '../stores/mediaDeviceStore'
 import { userStore } from '../stores/userStore'
 import { useModalRouter } from '../hooks/useModalRouter'
+import BannerCarousel from '../components/BannerCarousel'
 
 interface LocationState {
     reportSubmitted?: boolean;
@@ -64,10 +65,14 @@ function Random() {
     }
 
     return (
-        <div className="w-full min-h-[520px] h-full flex flex-col justify-between">
+        <div className="w-full h-full flex flex-col">
             {accessToken !== null ? (
                 <>
-                    <div className="space-y-3">
+                    <div className="flex-1 space-y-3">
+                        {/* 프로모션 배너 캐러셀 */}
+                        <BannerCarousel />
+
+
                         <div className="bg-[#2b2b2b] rounded-2xl p-5">
                             <div className="flex items-center justify-between mb-4">
                                 <div className="flex items-center gap-2">
@@ -128,13 +133,13 @@ function Random() {
                         <div className="rounded-2xl p-3">
                             <p className="text-white text-xs mb-2">최근 5경기</p>
                             {recentResults.length > 0 ? (
-                                <div className="flex gap-2">
+                                <div className="grid grid-cols-5 gap-2">
                                     {recentResults.slice(0, 5).map((res, index) => (
                                         <div
                                             key={index}
-                                            className={`flex-1 text-center py-1.5 rounded-lg text-sm font-bold ${res === 'W' ? 'bg-gray-700 text-white' :
-                                                    res === 'D' ? 'bg-gray-800 text-white' :
-                                                        res === 'L' ? 'bg-gray-800 text-gray-500' : ''
+                                            className={`flex items-center justify-center py-3 rounded-lg text-sm font-bold ${res === 'W' ? 'bg-gray-700 text-white' :
+                                                res === 'D' ? 'bg-gray-800 text-white' :
+                                                    res === 'L' ? 'bg-gray-800 text-gray-500' : ''
                                                 }`}
                                         >
                                             {res}
@@ -149,11 +154,12 @@ function Random() {
                         </div>
                     </div>
 
-                    <div className="pb-6">
+                    {/* 버튼 - 하단에 고정, 큰 간격 */}
+                    <div className="mt-auto pt-10">
                         <button
                             onClick={handleStartBattle}
                             disabled={!currentCameraId || !currentMicId}
-                            className={`w-full py-[clamp(7.5px,1.2vw,18px)] rounded-full font-bold text-[clamp(12px,1.1vw,16px)] transition-all ${currentCameraId && currentMicId
+                            className={`w-full py-4 md:py-[clamp(7.5px,1.2vw,18px)] rounded-full font-bold text-[clamp(12px,1.1vw,16px)] transition-all ${currentCameraId && currentMicId
                                 ? 'bg-white text-black hover:bg-gray-100'
                                 : 'bg-gray-700 text-gray-400 cursor-not-allowed opacity-70'
                                 }`}

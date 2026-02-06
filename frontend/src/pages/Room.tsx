@@ -118,25 +118,24 @@ function Room() {
     }
 
     return (
-        <div className="w-full h-full flex flex-col justify-center p-4">
+        <div className="w-full min-h-full flex flex-col justify-start md:justify-center p-2 md:p-4">
             {accessToken !== null ? (
-                <div className={`w-full transition-all duration-300 ease-in-out flex flex-col gap-3 ${isEnteringCode ? 'h-[80%]' : 'h-[70%]'}`}>
+                <div className="w-full flex flex-col justify-start md:justify-center gap-3 md:gap-4 py-2 md:h-full">
                     {/* Create Room Section */}
                     <button
                         onClick={handleCreateRoom}
                         disabled={!currentCameraId || !currentMicId || isCreating}
-                        className={`group relative flex-1 flex flex-col items-center justify-center rounded-3xl transition-all duration-300 border border-white/5 overflow-hidden
+                        className={`group relative w-full h-36 md:h-60 flex flex-col items-center justify-center rounded-2xl md:rounded-3xl transition-all duration-300 border border-white/5 overflow-hidden
                         ${currentCameraId && currentMicId
-                                ? 'bg-[#2b2b2b] hover:bg-[#383838] hover:scale-[1.02] hover:border-white/20 cursor-pointer'
+                                ? 'bg-[#2b2b2b] hover:bg-[#383838] hover:scale-[1.02] hover:border-white/20 cursor-pointer shadow-lg hover:shadow-xl'
                                 : 'bg-[#1a1a1a] opacity-70 cursor-not-allowed'}`}
                     >
-                        <div className={`text-[48px] mb-2 transition-transform duration-300 ${currentCameraId && currentMicId ? 'group-hover:scale-110 group-hover:rotate-3' : 'grayscale'}`}>
+                        <div className={`text-3xl md:text-5xl mb-2 md:mb-4 transition-transform duration-300 ${currentCameraId && currentMicId ? 'group-hover:scale-110 group-hover:rotate-3' : 'grayscale'}`}>
                             🏠
                         </div>
-                        <h2 className="text-white text-2xl font-bold mb-1">방 만들기</h2>
-                        <p className="text-gray-400 text-sm font-medium">
-                            {isCreating ? '방을 생성하는 중...' :
-                                (!currentCameraId || !currentMicId) ? '카메라/마이크 연결이 필요합니다' : '새로운 게임 방을 개설합니다'}
+                        <h2 className="text-white text-lg md:text-2xl font-bold mb-1">방 만들기</h2>
+                        <p className="text-gray-400 text-xs md:text-sm font-medium">
+                            {isCreating ? '생성 중...' : '새로운 게임 방 개설'}
                         </p>
                     </button>
 
@@ -145,49 +144,49 @@ function Room() {
                         <button
                             onClick={() => setIsEnteringCode(true)}
                             disabled={!currentCameraId || !currentMicId}
-                            className={`group relative flex-1 flex flex-col items-center justify-center rounded-3xl transition-all duration-300 border border-white/5 overflow-hidden
+                            className={`group relative w-full h-36 md:h-60 flex flex-col items-center justify-center rounded-2xl md:rounded-3xl transition-all duration-300 border border-white/5 overflow-hidden
                             ${currentCameraId && currentMicId
-                                    ? 'bg-[#2b2b2b] hover:bg-[#383838] hover:scale-[1.02] hover:border-white/20 cursor-pointer'
+                                    ? 'bg-[#2b2b2b] hover:bg-[#383838] hover:scale-[1.02] hover:border-white/20 cursor-pointer shadow-lg hover:shadow-xl'
                                     : 'bg-[#1a1a1a] opacity-70 cursor-not-allowed'}`}
                         >
-                            <div className={`text-[48px] mb-2 transition-transform duration-300 ${currentCameraId && currentMicId ? 'group-hover:scale-110 group-hover:-rotate-3' : 'grayscale'}`}>
+                            <div className={`text-3xl md:text-5xl mb-2 md:mb-4 transition-transform duration-300 ${currentCameraId && currentMicId ? 'group-hover:scale-110 group-hover:-rotate-3' : 'grayscale'}`}>
                                 ⌨️
                             </div>
-                            <h2 className="text-white text-2xl font-bold mb-1">방 코드 입력하기</h2>
-                            <p className="text-gray-400 text-sm font-medium">
-                                {(!currentCameraId || !currentMicId) ? '카메라/마이크 연결이 필요합니다' : '공유받은 코드로 입장합니다'}
+                            <h2 className="text-white text-lg md:text-2xl font-bold mb-1">방 코드 입력하기</h2>
+                            <p className="text-gray-400 text-xs md:text-sm font-medium">
+                                공유받은 코드로 입장
                             </p>
                         </button>
                     ) : (
-                        <div className="flex-[1.3] flex flex-col items-center justify-center bg-[#2b2b2b] rounded-3xl border border-white/5 p-4 animate-fadeIn overflow-hidden transition-all duration-300">
-                            <div className="w-full max-w-sm flex flex-col items-center space-y-3">
-                                <span className="text-4xl mb-1">🔑</span>
-                                <h3 className="text-xl font-bold text-white">코드 입력</h3>
+                        <div className="w-full h-auto min-h-[180px] md:min-h-[240px] flex flex-col items-center justify-center bg-[#2b2b2b] rounded-2xl md:rounded-3xl border border-white/5 p-4 md:p-6 animate-fadeIn overflow-hidden transition-all duration-300 shadow-xl">
+                            <div className="w-full max-w-sm flex flex-col items-center space-y-3 md:space-y-5">
+                                <span className="text-3xl md:text-4xl mb-1">🔑</span>
+                                <h3 className="text-lg md:text-xl font-bold text-white">코드 입력</h3>
 
                                 <input
                                     autoFocus
                                     value={roomCode}
                                     onChange={(e) => setRoomCode(e.target.value.toUpperCase())}
                                     onKeyDown={handleKeyDown}
-                                    className="w-full bg-black/40 border border-white/10 rounded-xl px-4 py-2 text-white text-center text-2xl font-bold tracking-[0.5em] placeholder:text-gray-600 outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent transition-all uppercase"
+                                    className="w-full bg-black/40 border border-white/10 rounded-xl px-4 py-2 md:px-6 md:py-3 text-white text-center text-xl md:text-2xl font-bold tracking-[0.3em] md:tracking-[0.5em] placeholder:text-gray-600 outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent transition-all uppercase"
                                     placeholder="AB12CD"
                                     maxLength={6}
                                 />
 
-                                <div className="flex gap-2 w-full pt-1">
+                                <div className="flex gap-2 md:gap-3 w-full pt-1">
                                     <button
                                         onClick={() => {
                                             setIsEnteringCode(false)
                                             setRoomCode('')
                                         }}
-                                        className="flex-1 py-2 rounded-lg bg-gray-700/50 hover:bg-gray-700 text-gray-300 font-bold transition-colors text-sm"
+                                        className="flex-1 py-2 md:py-2.5 rounded-lg bg-gray-700/50 hover:bg-gray-700 text-gray-300 font-bold transition-colors text-xs md:text-sm"
                                     >
                                         취소
                                     </button>
                                     <button
                                         onClick={handleJoinByCode}
                                         disabled={!roomCode || isJoining}
-                                        className={`flex-1 py-2 rounded-lg font-bold transition-all text-sm
+                                        className={`flex-1 py-2 md:py-2.5 rounded-lg font-bold transition-all text-xs md:text-sm
                                             ${roomCode && !isJoining
                                                 ? 'bg-white text-black hover:bg-gray-100'
                                                 : 'bg-gray-600 text-gray-400 cursor-not-allowed'}`}
