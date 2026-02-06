@@ -26,6 +26,13 @@ export default defineConfig(({ mode }) => {
     optimizeDeps: {
       exclude: ['onnxruntime-web'] // Vite가 이 패키지를 미리 최적화(번들링)하지 않게 설정
     },
+    resolve: {
+      alias: {
+        'worker_threads': false, // ✅ worker_threads 모듈 무시
+        'fs': false,
+        'path': false,
+      }
+    },
     build: {
       rollupOptions: {
         external: ['worker_threads', 'fs', 'path'], // Node 전용 모듈들을 외부 모듈로 처리해 무시
