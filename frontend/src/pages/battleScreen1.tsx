@@ -260,16 +260,16 @@ const BattleGame = () => {
 
     const OV = new OpenVidu();
     OV.enableProdMode();
-    
+
     // RTCPeerConnection 패치: TURN URL에 TCP 트랜스포트 추가
     // (OpenVidu가 제공하는 credentials는 유지하면서 transport만 추가)
     const OriginalRTCPeerConnection = window.RTCPeerConnection;
-    window.RTCPeerConnection = function(config?: RTCConfiguration) {
+    window.RTCPeerConnection = function (config?: RTCConfiguration) {
       if (config?.iceServers) {
         config.iceServers = config.iceServers.map(server => {
           const urls = Array.isArray(server.urls) ? server.urls : [server.urls];
           const patchedUrls: string[] = [];
-          
+
           urls.forEach(url => {
             if (typeof url === 'string' && url.startsWith('turn:') && !url.includes('transport=')) {
               // UDP와 TCP 모두 추가 (UDP 실패 시 TCP로 폴백)
@@ -279,16 +279,16 @@ const BattleGame = () => {
               patchedUrls.push(url);
             }
           });
-          
+
           return { ...server, urls: patchedUrls };
         });
       }
       return new OriginalRTCPeerConnection(config);
     } as unknown as typeof RTCPeerConnection;
-    
+
     // 원본 prototype 복사
     window.RTCPeerConnection.prototype = OriginalRTCPeerConnection.prototype;
-    
+
     const newSession = OV.initSession();
 
     newSession.on('streamCreated', (event) => {
@@ -715,8 +715,8 @@ const BattleGame = () => {
   const getOpponentVideoBorderStyle = () => {
     if (showCountdown) return '';
     return isMyTurn
-      ? 'shadow-[0_0_0_4px_#44ff44]'
-      : 'shadow-[0_0_0_4px_#ff4444]';
+      ? 'md:shadow-[0_0_0_4px_#44ff44]'
+      : 'md:shadow-[0_0_0_4px_#ff4444]';
   };
 
   const getTurnIndicatorStyle = () => {
@@ -733,11 +733,11 @@ const BattleGame = () => {
   const opponentAttackResults = turnHistory.filter(t => t.attackerId !== myUserId);
 
   return (
-    <div className="bg-black text-white w-full flex-1 font-sans flex flex-col">
-      <div className="flex justify-center items-center px-[clamp(16px,3vw,40px)] py-[clamp(16px,3vh,40px)] gap-[clamp(16px,3vw,32px)] flex-1">
+    <div className="bg-black text-white w-full flex-1 font-sans flex flex-col relative overflow-hidden md:overflow-visible">
+      <div className="flex flex-col md:flex-row justify-center items-center px-0 md:px-[clamp(16px,3vw,40px)] py-0 md:py-[clamp(16px,3vh,40px)] gap-0 md:gap-[clamp(16px,3vw,32px)] flex-1 w-full h-full md:h-auto z-10 pointer-events-none md:pointer-events-auto">
         {/* My video + scoreboard */}
-        <div className="flex-1 min-w-0 flex flex-col items-center">
-          <div className={`relative w-full aspect-[4/3] rounded-3xl overflow-hidden transition-all duration-300 ${getMyVideoBorderStyle()}`}
+        <div className="absolute top-4 right-4 z-50 w-[28vw] max-w-[120px] md:static md:w-full md:max-w-none md:flex-1 md:min-w-0 flex flex-col items-center pointer-events-auto transition-all duration-300">
+          <div className={`relative w-full aspect-[3/4] md:aspect-[4/3] rounded-xl md:rounded-3xl overflow-hidden transition-all duration-300 shadow-lg ${getMyVideoBorderStyle()}`}
             style={{ background: 'linear-gradient(45deg, #2a2a2a 25%, #3a3a3a 25%, #3a3a3a 50%, #2a2a2a 50%, #2a2a2a 75%, #3a3a3a 75%, #3a3a3a)', backgroundSize: '40px 40px' }}>
             <video
               ref={localVideoRef}
@@ -779,20 +779,20 @@ const BattleGame = () => {
         </div>
 
         {/* Center score section */}
-        <div className="text-center min-w-[200px]">
-          <div className="text-7xl font-bold mb-2">{timeRemaining}</div>
-          <div className={`inline-block px-6 py-2 rounded-full text-lg font-bold border-2 transition-colors duration-300 ${getTurnIndicatorStyle()}`}>
+        <div className="absolute top-24 left-1/2 -translate-x-1/2 z-40 md:static md:translate-x-0 text-center min-w-[200px] pointer-events-none md:pointer-events-auto">
+          <div className="text-7xl font-bold mb-2 drop-shadow-lg">{timeRemaining}</div>
+          <div className={`inline-block px-6 py-2 rounded-full text-lg font-bold border-2 transition-colors duration-300 shadow-lg ${getTurnIndicatorStyle()} bg-black/30 backdrop-blur-sm md:bg-transparent md:backdrop-blur-none`}>
             {getTurnText()}
           </div>
-          <div className="text-sm text-gray-500 mt-2">R{round} · T{turn}</div>
-          <div className="text-lg font-bold mt-5 h-10 flex items-center justify-center">
+          <div className="text-sm text-gray-200 md:text-gray-500 mt-2 drop-shadow-md">R{round} · T{turn}</div>
+          <div className="text-lg font-bold mt-5 h-10 flex items-center justify-center drop-shadow-md text-white">
             {getGameInfo()}
           </div>
         </div>
 
         {/* Opponent video + scoreboard */}
-        <div className="flex-1 min-w-0 flex flex-col items-center">
-          <div className={`relative w-full aspect-[4/3] rounded-3xl overflow-hidden transition-all duration-300 ${getOpponentVideoBorderStyle()}`}
+        <div className="fixed inset-0 z-0 w-full h-full md:static md:w-full md:h-auto md:flex-1 md:min-w-0 flex flex-col items-center pointer-events-auto">
+          <div className={`relative w-full h-full md:aspect-[4/3] rounded-none md:rounded-3xl overflow-hidden transition-all duration-300 ${getOpponentVideoBorderStyle()}`}
             style={{ background: 'linear-gradient(45deg, #2a2a2a 25%, #3a3a3a 25%, #3a3a3a 50%, #2a2a2a 50%, #2a2a2a 75%, #3a3a3a 75%, #3a3a3a)', backgroundSize: '40px 40px' }}>
             <video
               ref={remoteVideoRef}
@@ -826,7 +826,7 @@ const BattleGame = () => {
       </div>
 
       {/* Bottom controls */}
-      <div className="flex justify-center gap-5 pb-8">
+      <div className="fixed bottom-0 left-0 w-full z-50 flex justify-center gap-3 md:gap-5 pb-8 pt-20 bg-gradient-to-t from-black/80 to-transparent md:relative md:bg-none md:py-0 md:pb-8 pointer-events-auto">
         <button
           onClick={() => setShowQuitModal(true)}
           className="px-6 py-3 bg-red-500 hover:bg-red-600 rounded-lg text-white text-sm font-bold flex items-center gap-2 transition-colors"
@@ -849,11 +849,10 @@ const BattleGame = () => {
         <button
           onClick={handleEndTurn}
           disabled={!isMyTurn || timeRemaining <= 0 || showCountdown}
-          className={`px-6 py-3 rounded-lg text-sm font-bold transition-colors ${
-            isMyTurn && timeRemaining > 0 && !showCountdown
+          className={`px-6 py-3 rounded-lg text-sm font-bold transition-colors ${isMyTurn && timeRemaining > 0 && !showCountdown
               ? 'bg-green-500 hover:bg-green-600 text-black'
               : 'bg-gray-600 text-white opacity-50 cursor-not-allowed'
-          }`}
+            }`}
         >
           턴 넘기기
         </button>
@@ -912,11 +911,10 @@ const BattleGame = () => {
                 {(Object.keys(REPORT_REASON_LABELS) as ReportReason[]).map((reason) => (
                   <label
                     key={reason}
-                    className={`flex items-center p-3 rounded-lg cursor-pointer transition-colors ${
-                      reportReason === reason
+                    className={`flex items-center p-3 rounded-lg cursor-pointer transition-colors ${reportReason === reason
                         ? 'bg-orange-500/20 border border-orange-500'
                         : 'bg-[#2a2a2a] border border-transparent hover:bg-[#333]'
-                    }`}
+                      }`}
                   >
                     <input
                       type="radio"
@@ -927,9 +925,8 @@ const BattleGame = () => {
                       className="sr-only"
                     />
                     <div
-                      className={`w-4 h-4 rounded-full border-2 mr-3 flex items-center justify-center ${
-                        reportReason === reason ? 'border-orange-500' : 'border-gray-500'
-                      }`}
+                      className={`w-4 h-4 rounded-full border-2 mr-3 flex items-center justify-center ${reportReason === reason ? 'border-orange-500' : 'border-gray-500'
+                        }`}
                     >
                       {reportReason === reason && (
                         <div className="w-2 h-2 rounded-full bg-orange-500"></div>
@@ -968,11 +965,10 @@ const BattleGame = () => {
               <button
                 onClick={handleSubmitReport}
                 disabled={!isReportFormValid || isReporting}
-                className={`flex-1 px-6 py-3 rounded-lg font-bold transition-colors ${
-                  isReportFormValid && !isReporting
+                className={`flex-1 px-6 py-3 rounded-lg font-bold transition-colors ${isReportFormValid && !isReporting
                     ? 'bg-orange-500 hover:bg-orange-600 text-white'
                     : 'bg-gray-600 text-gray-400 cursor-not-allowed'
-                }`}
+                  }`}
               >
                 {isReporting ? '신고 중...' : '확인'}
               </button>
@@ -985,11 +981,10 @@ const BattleGame = () => {
       {showTurnResultModal && lastTurnResult && (
         <div className="fixed inset-0 bg-black/80 flex items-center justify-center z-[2000]">
           <div className="bg-[#1a1a1a] p-10 rounded-3xl text-center max-w-md">
-            <div className={`text-2xl font-bold ${
-              (lastTurnResult.wasAttacker ? lastTurnResult.success : !lastTurnResult.success)
+            <div className={`text-2xl font-bold ${(lastTurnResult.wasAttacker ? lastTurnResult.success : !lastTurnResult.success)
                 ? 'text-green-400'
                 : 'text-red-400'
-            }`}>
+              }`}>
               {lastTurnResult.wasAttacker
                 ? lastTurnResult.success
                   ? `${opponentInfo?.nickname || '상대'}님을 웃기는데 성공했습니다!`

@@ -88,7 +88,7 @@ function BannerCarousel() {
             </div>
 
             {/* 컨텐츠 */}
-            <div className="relative z-10 px-7 py-8 min-h-[160px] flex flex-col justify-center">
+            <div className="relative z-10 px-7 py-8 h-[180px] flex flex-col justify-center">
                 <div key={slide.id} className="animate-fadeIn">
                     <h3 className="text-white text-xl font-bold mb-2 tracking-tight leading-tight">
                         {slide.title}
