@@ -65,11 +65,26 @@ const PlayerScreen: React.FC<PlayerScreenProps> = ({
         transition-all duration-300 bg-black border-[3px] border-[#00ff88]
       `}
     >
-      {/* 신호 아이콘 */}
-      <div className="flex justify-end mb-5">
-        <FaSignal 
-          className="text-2xl text-white"
-        />
+      {/* 상단 영역: 일렉트론 아이콘(좌) + 신호 아이콘(우) */}
+      <div className="flex justify-between items-start mb-5">
+        {/* 일렉트론 아이콘 (좌측 상단) */}
+        {electron ? (
+          <div
+            className="relative z-20"
+            onMouseEnter={() => setShowElectronTooltip(true)}
+            onMouseLeave={() => setShowElectronTooltip(false)}
+          >
+            <img src={electronIcon} alt="Electron" className="w-8 h-8 cursor-pointer bg-white rounded-full p-0.5" />
+            {showElectronTooltip && (
+              <div className="absolute top-full left-0 mt-2 bg-black/90 text-white text-sm px-3 py-2 rounded-lg whitespace-nowrap z-30 border border-white/20">
+                {nickname}님은 일렉트론 앱을 사용중입니다.
+              </div>
+            )}
+          </div>
+        ) : (
+          <div className="w-6" />
+        )}
+        <FaSignal className="text-2xl text-white" />
       </div>
       
       {/* 비디오 영역 */}
@@ -89,27 +104,9 @@ const PlayerScreen: React.FC<PlayerScreenProps> = ({
                 <FaUserCircle className={`text-[120px] ${isReady ? 'text-neutral-500' : 'text-black'}`} />
               )}
             </div>
-            <div className="relative flex flex-col items-center mb-8">
-              <div className="flex items-center gap-2">
-                {electron && (
-                  <div
-                    className="relative"
-                    onMouseEnter={() => setShowElectronTooltip(true)}
-                    onMouseLeave={() => setShowElectronTooltip(false)}
-                  >
-                    <img src={electronIcon} alt="Electron" className="w-6 h-6" />
-                  </div>
-                )}
-                <h2 className="text-2xl font-medium m-0 text-white">
-                  {nickname}
-                </h2>
-              </div>
-              {electron && showElectronTooltip && (
-                <div className="absolute top-full mt-2 bg-black/90 text-white text-sm px-3 py-2 rounded-lg whitespace-nowrap z-10 border border-white/20">
-                  {nickname}님은 일렉트론 앱을 사용중입니다.
-                </div>
-              )}
-            </div>
+            <h2 className="text-2xl font-medium m-0 text-white mb-8">
+              {nickname}
+            </h2>
           </>
         )}
         
