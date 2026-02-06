@@ -15,6 +15,7 @@ import WebsocketLayout from '../components/layouts/WebsocketLayout';
 import BattleGame from '../pages/battleScreen1';
 import BattleResult from '../pages/battleResult';
 import RoomInvite from '../pages/RoomInvite';
+import Download from '../pages/Download';
 
 export const router = createBrowserRouter([
   {
@@ -55,6 +56,8 @@ export const router = createBrowserRouter([
           },
         ],
       },
+      // 다운로드 페이지 - WebSocket 불필요
+      { path: 'download', element: <Download /> },
     ],
   },
   // OAuth 콜백

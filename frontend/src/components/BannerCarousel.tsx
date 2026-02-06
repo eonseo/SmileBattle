@@ -2,134 +2,153 @@ import { useState, useEffect } from 'react';
 
 interface BannerSlide {
     id: number;
-    gradient: string;
+    bgColor: string;
+    accentColor: string;
     title: string;
-    description: string;
+    subtitle: string;
     buttonText?: string;
     buttonLink?: string;
-    icon: string;
+    emojis: { emoji: string; size: string; top: string; right: string; delay: string }[];
 }
 
-// 토스 스타일 - 깔끔하고 모던한 배너
+// 토스 디자인 철학: 단순함, 캐주얼한 톤, 명확한 행동
 const bannerSlides: BannerSlide[] = [
     {
         id: 1,
-        gradient: 'from-[#6B5CE7] to-[#A855F7]',
-        title: '더 안전하게 배틀하세요',
-        description: '데스크톱 앱은 화면 녹화를 차단해요',
-        buttonText: '무료 다운로드',
+        bgColor: '#1a1a2e',
+        accentColor: '#4F46E5',
+        title: '녹화 걱정? 이제 안녕 👋',
+        subtitle: '데스크톱 앱에서는 화면 녹화가 차단돼요',
+        buttonText: '앱 다운로드',
         buttonLink: '/download',
-        icon: '🔒',
+        emojis: [
+            { emoji: '🔒', size: 'text-3xl', top: '15%', right: '8%', delay: '0s' },
+            { emoji: '🛡️', size: 'text-2xl', top: '55%', right: '18%', delay: '0.5s' },
+            { emoji: '💻', size: 'text-xl', top: '35%', right: '3%', delay: '1s' },
+        ],
     },
     {
         id: 2,
-        gradient: 'from-[#0EA5E9] to-[#06B6D4]',
-        title: '승률을 높이는 꿀팁',
-        description: '자연스러운 표정이 승리의 비결이에요',
-        icon: '💡',
-    },
-    {
-        id: 3,
-        gradient: 'from-[#F97316] to-[#EAB308]',
-        title: '연승 기록에 도전하세요',
-        description: '최고 기록을 갱신하고 랭킹에 올라보세요',
-        icon: '🔥',
+        bgColor: '#0f172a',
+        accentColor: '#10B981',
+        title: '웃긴 사람이 이긴다? 🤔',
+        subtitle: '진짜 승률 높은 사람들은 자연스럽게 웃어요',
+        emojis: [
+            { emoji: '😊', size: 'text-3xl', top: '20%', right: '10%', delay: '0s' },
+            { emoji: '✨', size: 'text-2xl', top: '50%', right: '5%', delay: '0.7s' },
+            { emoji: '🎯', size: 'text-xl', top: '65%', right: '20%', delay: '0.3s' },
+        ],
     },
 ];
 
 function BannerCarousel() {
     const [currentSlide, setCurrentSlide] = useState(0);
+    const [isTransitioning, setIsTransitioning] = useState(false);
 
-    // 자동 슬라이드 (5초마다)
+    // 자동 슬라이드 (6초마다)
     useEffect(() => {
         const timer = setInterval(() => {
-            setCurrentSlide((prev) => (prev + 1) % bannerSlides.length);
-        }, 5000);
+            handleSlideChange((currentSlide + 1) % bannerSlides.length);
+        }, 6000);
         return () => clearInterval(timer);
-    }, []);
+    }, [currentSlide]);
 
-    const goToSlide = (index: number) => {
+    const handleSlideChange = (index: number) => {
+        if (isTransitioning || index === currentSlide) return;
+        setIsTransitioning(true);
         setCurrentSlide(index);
-    };
-
-    const nextSlide = () => {
-        setCurrentSlide((prev) => (prev + 1) % bannerSlides.length);
-    };
-
-    const prevSlide = () => {
-        setCurrentSlide((prev) => (prev - 1 + bannerSlides.length) % bannerSlides.length);
+        setTimeout(() => setIsTransitioning(false), 500);
     };
 
     const slide = bannerSlides[currentSlide];
 
     return (
-        <div className="relative">
-            {/* 배너 컨테이너 - 고정 높이 */}
+        <div className="relative overflow-hidden rounded-2xl" style={{ backgroundColor: slide.bgColor }}>
+            {/* 배경 그라데이션 오브 */}
             <div
-                className={`relative overflow-hidden bg-gradient-to-br ${slide.gradient} rounded-2xl h-[160px] transition-all duration-500 ease-out`}
-            >
-                {/* 배경 패턴 (토스 스타일 - 미니멀한 원형 그라데이션) */}
-                <div className="absolute inset-0 pointer-events-none">
-                    <div className="absolute -right-8 -top-8 w-32 h-32 bg-white/10 rounded-full blur-2xl" />
-                    <div className="absolute right-16 bottom-0 w-24 h-24 bg-white/5 rounded-full blur-xl" />
-                </div>
+                className="absolute -right-20 -top-20 w-64 h-64 rounded-full opacity-15 blur-3xl transition-all duration-700"
+                style={{ backgroundColor: slide.accentColor }}
+            />
 
-                {/* 우측 아이콘 */}
-                <div className="absolute right-6 top-1/2 -translate-y-1/2 text-5xl opacity-20">
-                    {slide.icon}
-                </div>
+            {/* 둥둥 떠다니는 이모지들 */}
+            <div className="absolute inset-0 pointer-events-none overflow-hidden">
+                {slide.emojis.map((item, idx) => (
+                    <span
+                        key={`${slide.id}-${idx}`}
+                        className={`absolute ${item.size} opacity-40 animate-float`}
+                        style={{
+                            top: item.top,
+                            right: item.right,
+                            animationDelay: item.delay,
+                        }}
+                    >
+                        {item.emoji}
+                    </span>
+                ))}
+            </div>
 
-                {/* 컨텐츠 */}
-                <div className="relative z-10 h-full flex flex-col justify-center px-6 py-5">
-                    <h3 className="text-white text-lg font-bold mb-1 tracking-tight">
+            {/* 컨텐츠 */}
+            <div className="relative z-10 px-7 py-8 min-h-[160px] flex flex-col justify-center">
+                <div key={slide.id} className="animate-fadeIn">
+                    <h3 className="text-white text-xl font-bold mb-2 tracking-tight leading-tight">
                         {slide.title}
                     </h3>
-                    <p className="text-white/80 text-sm mb-3">
-                        {slide.description}
+                    <p className="text-gray-400 text-sm leading-relaxed">
+                        {slide.subtitle}
                     </p>
-                    {slide.buttonText && slide.buttonLink && (
-                        <a
-                            href={slide.buttonLink}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 bg-white/95 hover:bg-white text-gray-900 text-xs font-semibold py-2 px-4 rounded-lg transition-all w-fit shadow-sm"
+                </div>
+
+                {/* 버튼 */}
+                {slide.buttonText && slide.buttonLink && (
+                    <a
+                        href={slide.buttonLink}
+                        className="mt-5 inline-flex items-center gap-2 text-white text-sm font-medium group w-fit"
+                    >
+                        <span
+                            className="px-5 py-2.5 rounded-xl transition-all duration-200 group-hover:brightness-110"
+                            style={{ backgroundColor: slide.accentColor }}
                         >
                             {slide.buttonText}
-                            <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-                            </svg>
-                        </a>
-                    )}
-                </div>
-
-                {/* 좌우 네비게이션 */}
-                <button
-                    onClick={prevSlide}
-                    className="absolute left-2 top-1/2 -translate-y-1/2 w-7 h-7 bg-black/10 hover:bg-black/20 rounded-full flex items-center justify-center text-white/80 transition-colors text-sm"
-                >
-                    ‹
-                </button>
-                <button
-                    onClick={nextSlide}
-                    className="absolute right-2 top-1/2 -translate-y-1/2 w-7 h-7 bg-black/10 hover:bg-black/20 rounded-full flex items-center justify-center text-white/80 transition-colors text-sm"
-                >
-                    ›
-                </button>
-
-                {/* 하단 인디케이터 */}
-                <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex gap-1.5">
-                    {bannerSlides.map((_, index) => (
-                        <button
-                            key={index}
-                            onClick={() => goToSlide(index)}
-                            className={`h-1 rounded-full transition-all duration-300 ${index === currentSlide
-                                ? 'w-5 bg-white'
-                                : 'w-1 bg-white/40 hover:bg-white/60'
-                                }`}
-                        />
-                    ))}
-                </div>
+                        </span>
+                    </a>
+                )}
             </div>
+
+            {/* 인디케이터 */}
+            <div className="absolute bottom-4 right-6 flex gap-2">
+                {bannerSlides.map((_, index) => (
+                    <button
+                        key={index}
+                        onClick={() => handleSlideChange(index)}
+                        className={`h-1.5 rounded-full transition-all duration-300 ${index === currentSlide
+                            ? 'w-6 bg-white'
+                            : 'w-1.5 bg-white/30 hover:bg-white/50'
+                            }`}
+                    />
+                ))}
+            </div>
+
+            {/* CSS 애니메이션 */}
+            <style>{`
+                @keyframes fadeIn {
+                    from { opacity: 0; transform: translateY(8px); }
+                    to { opacity: 1; transform: translateY(0); }
+                }
+                @keyframes float {
+                    0%, 100% { 
+                        transform: translateY(0px) rotate(0deg); 
+                    }
+                    50% { 
+                        transform: translateY(-12px) rotate(5deg); 
+                    }
+                }
+                .animate-fadeIn {
+                    animation: fadeIn 0.5s ease-out forwards;
+                }
+                .animate-float {
+                    animation: float 3s ease-in-out infinite;
+                }
+            `}</style>
         </div>
     );
 }
