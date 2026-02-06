@@ -47,7 +47,7 @@ const BattleGame = () => {
   const { stompClient, isConnected } = useWebSocket();
 
   const { token, participants, battleStartData } = (location.state as LocationState) || {};
-  const { open: captureOpen, close: captureClose, blurred } = useBlockCapture();
+  const { open: captureOpen, close: captureClose, blurred, focusWarning, focusTimedOut } = useBlockCapture();
 
   // Game state
   const [attackerId, setAttackerId] = useState<string>(battleStartData?.attackerId || '');
@@ -543,6 +543,16 @@ const BattleGame = () => {
     };
   }, []);
 
+  // --- 포커스 5초 미복귀 시 자동 패배 ---
+  useEffect(() => {
+    if (!focusTimedOut) return;
+    if (timerIntervalRef.current) {
+      window.clearInterval(timerIntervalRef.current);
+    }
+    sendGameEvent('REQUEST_SURRENDER');
+    // 백엔드에서 RESPONSE_BATTLE_END가 오면 handleSocketMessage에서 결과 화면으로 이동
+  }, [focusTimedOut, sendGameEvent]);
+
   // --- Button handlers ---
   const handleEndTurn = () => {
     if (isMyTurn && timeRemaining > 0 && !showCountdown) {
@@ -805,8 +815,13 @@ const BattleGame = () => {
       )}
       {/* 포커스 잃음 감지 — 화면 가림 */}
       {blurred && (
-        <div className="fixed inset-0 bg-black flex items-center justify-center z-[9999]">
+        <div className="fixed inset-0 bg-black flex flex-col items-center justify-center z-[9999]">
           <p className="text-white text-xl">다른 작업 중에는 화면이 가려집니다. 👾</p>
+          {focusWarning && (
+            <p className="text-red-500 text-2xl font-bold mt-4 animate-pulse">
+              5초 안에 돌아오지 않으면 게임에서 패배하게 됩니다!
+            </p>
+          )}
         </div>
       )}
       <CaptureWarningModal open={captureOpen} onClose={captureClose} />
