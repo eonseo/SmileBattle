@@ -234,6 +234,8 @@ public class RoomService {
 		boolean isElectron = false;
 		if (roomCreateRequest.isElectronNeeded()) {
 			 isElectron = electronSignatureCheckService.checkIsValidElectronApp(request);
+		} else{
+			isElectron = electronSignatureCheckService.isElectronApp(request);
 		}
 
 		// 1. DB에 방 정보 저장
