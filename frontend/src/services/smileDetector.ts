@@ -125,7 +125,7 @@ export class SmileDetector {
     const newId = this.nextTrackerId++;
     const newTracker: FaceTracker = {
       id: newId,
-      emaSmile: 0.5,
+      emaSmile: 0.0,
       smileStartTime: null,
       isConfirmedSmile: false,
       frameCount: 0,
