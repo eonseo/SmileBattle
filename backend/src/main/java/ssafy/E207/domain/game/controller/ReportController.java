@@ -16,7 +16,7 @@ import ssafy.E207.global.jwt.UserPrincipal;
  */
 @RestController
 @RequiredArgsConstructor
-@RequestMapping("/api/reports")
+@RequestMapping("/reports")
 public class ReportController {
 
     private final ReportService reportService;

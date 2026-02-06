@@ -4,6 +4,7 @@ import { FaUserCircle, FaSignal } from 'react-icons/fa';
 import { userStore } from '../stores/userStore';
 import { useWebSocket } from '../context/WebsocketContext';
 import { api } from '../lib/axios';
+import electronIcon from '../assets/electron-icon.png';
 
 interface ParticipantStats {
   totalGames: number;
@@ -20,6 +21,7 @@ interface Participant {
   host: boolean;
   stats?: ParticipantStats;
   profileImageUrl?: string | null;
+  electron?: boolean;
 }
 
 interface LocationState {
@@ -39,20 +41,23 @@ interface PlayerScreenProps extends PlayerData {
   isOpponent?: boolean;
   stream?: MediaStream | null;
   isReady: boolean;
+  electron?: boolean;
 }
 
 /**
  * 개별 플레이어 화면 (내 화면 / 상대 화면)
  */
-const PlayerScreen: React.FC<PlayerScreenProps> = ({ 
-  nickname, 
-  wins, 
-  losses, 
+const PlayerScreen: React.FC<PlayerScreenProps> = ({
+  nickname,
+  wins,
+  losses,
   profileImageUrl,
   isOpponent = false,
   stream,
-  isReady 
+  isReady,
+  electron = false
 }) => {
+  const [showElectronTooltip, setShowElectronTooltip] = useState(false);
   return (
     <div 
       className={`
@@ -60,11 +65,26 @@ const PlayerScreen: React.FC<PlayerScreenProps> = ({
         transition-all duration-300 bg-black border-[3px] border-[#00ff88]
       `}
     >
-      {/* 신호 아이콘 */}
-      <div className="flex justify-end mb-5">
-        <FaSignal 
-          className="text-2xl text-white"
-        />
+      {/* 상단 영역: 일렉트론 아이콘(좌) + 신호 아이콘(우) */}
+      <div className="flex justify-between items-start mb-5">
+        {/* 일렉트론 아이콘 (좌측 상단) */}
+        {electron ? (
+          <div
+            className="relative z-20"
+            onMouseEnter={() => setShowElectronTooltip(true)}
+            onMouseLeave={() => setShowElectronTooltip(false)}
+          >
+            <img src={electronIcon} alt="Electron" className="w-8 h-8 cursor-pointer bg-white rounded-full p-0.5" />
+            {showElectronTooltip && (
+              <div className="absolute top-full left-0 mt-2 bg-black/90 text-white text-sm px-3 py-2 rounded-lg whitespace-nowrap z-30 border border-white/20">
+                {nickname}님은 일렉트론 앱을 사용중입니다.
+              </div>
+            )}
+          </div>
+        ) : (
+          <div className="w-6" />
+        )}
+        <FaSignal className="text-2xl text-white" />
       </div>
       
       {/* 비디오 영역 */}
@@ -164,7 +184,8 @@ const MatchingScreen: React.FC = () => {
     profileImageUrl: profileImage,
   };
 
-  // 상대방 찾기 (participants에서 내가 아닌 사람)
+  // 참가자 정보 찾기
+  const myParticipant = participants?.find(p => p.userId === myId);
   const opponent = participants?.find(p => p.userId !== myId);
   const opponentData: PlayerData = {
     nickname: opponent?.nickname || '상대방',
@@ -297,6 +318,7 @@ const MatchingScreen: React.FC = () => {
             losses={myData.losses}
             profileImageUrl={myData.profileImageUrl}
             isReady={isMyReady}
+            electron={myParticipant?.electron}
           />
 
           {/* 상대 화면 */}
@@ -307,6 +329,7 @@ const MatchingScreen: React.FC = () => {
             profileImageUrl={opponentData.profileImageUrl}
             isOpponent={true}
             isReady={isOpponentReady}
+            electron={opponent?.electron}
           />
         </div>
 
