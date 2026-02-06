@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react"
 import { mediaDeviceStore } from "../stores/mediaDeviceStore"
+import { userStore } from "../stores/userStore"
+import { useModalRouter } from "../hooks/useModalRouter"
 import MicVisualizerOverlay from "./MicVisualizerOverlay"
 
 interface VideoPreviewProps {
@@ -35,6 +37,9 @@ function VideoPreview({
         micStream,
     } = mediaDeviceStore()
 
+    const { accessToken } = userStore()
+    const { openModal } = useModalRouter()
+
     useEffect(() => {
         if (videoRef.current && cameraStream) {
             videoRef.current.srcObject = cameraStream
@@ -63,14 +68,32 @@ function VideoPreview({
     }
 
     return (
-        <div className={`relative bg-white rounded-lg flex items-center justify-center ${className}`}>
-            <video
-                ref={videoRef}
-                autoPlay
-                muted
-                playsInline
-                className="w-full h-full object-cover rounded-lg scale-x-[-1]"
-            />
+        <div className={`relative bg-[#3a3a3a] rounded-lg flex items-center justify-center ${className}`}>
+            {cameraStream ? (
+                <video
+                    ref={videoRef}
+                    autoPlay
+                    muted
+                    playsInline
+                    className="w-full h-full object-cover rounded-lg scale-x-[-1]"
+                />
+            ) : (
+                <div className="flex flex-col items-center justify-center text-gray-500">
+                    <svg className="w-16 h-16 mb-4 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M3 3l18 18" />
+                    </svg>
+                    <p
+                        key={`${!currentCameraId}-${!currentMicId}`}
+                        className="text-sm transition-opacity duration-300 animate-fadeIn"
+                    >
+                        {!currentCameraId && !currentMicId && '카메라 및 마이크가 연결되지 않았습니다'}
+                        {!currentCameraId && currentMicId && '카메라가 연결되지 않았습니다'}
+                        {currentCameraId && !currentMicId && '마이크가 연결되지 않았습니다'}
+                    </p>
+                    <p className="text-xs mt-1 text-gray-600">테스트를 진행해주세요</p>
+                </div>
+            )}
 
             {showMicVisualizer && (
                 <MicVisualizerOverlay
@@ -85,6 +108,10 @@ function VideoPreview({
                     <button
                         className={`rounded-full px-[clamp(16px,2.3vw,32px)] py-[clamp(6px,1vw,16px)] text-[clamp(14px,1.4vw,20px)] mr-2 ${cameraStream ? 'bg-[#00FF88] text-black' : 'bg-gray-600 text-gray-300'}`}
                         onClick={() => {
+                            if (!accessToken) {
+                                openModal('login')
+                                return
+                            }
                             setShowCameraList(!showCameraList)
                             setShowMicList(false)
                             loadCameras()
@@ -95,6 +122,10 @@ function VideoPreview({
                     <button
                         className={`rounded-full px-[clamp(16px,2.3vw,32px)] py-[clamp(6px,1vw,16px)] text-[clamp(14px,1.4vw,20px)] ${micStream ? 'bg-[#00FF88] text-black' : 'bg-gray-600 text-gray-300'}`}
                         onClick={() => {
+                            if (!accessToken) {
+                                openModal('login')
+                                return
+                            }
                             setShowCameraList(false)
                             setShowMicList(!showMicList)
                             loadMics()

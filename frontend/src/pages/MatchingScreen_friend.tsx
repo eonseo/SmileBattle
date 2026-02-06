@@ -6,6 +6,7 @@ import { userStore } from '../stores/userStore';
 import { mediaDeviceStore } from '../stores/mediaDeviceStore';
 import VideoPreview from '../components/VideoPreview';
 import { api } from '../lib/axios';
+import electronIcon from '../assets/electron-icon.png';
 
 interface ParticipantStats {
   totalGames: number;
@@ -22,6 +23,7 @@ interface Participant {
   host: boolean;
   stats?: ParticipantStats;
   profileImageUrl?: string | null;
+  electron?: boolean;
 }
 
 interface LocationState {
@@ -43,6 +45,7 @@ interface PlayerScreenProps extends PlayerData {
   isReady: boolean;
   isEmpty?: boolean;
   content?: React.ReactNode;
+  electron?: boolean;
 }
 
 const PlayerScreen: React.FC<PlayerScreenProps> = ({
@@ -54,12 +57,32 @@ const PlayerScreen: React.FC<PlayerScreenProps> = ({
   isReady,
   isEmpty = false,
   content,
+  electron = false,
 }) => {
+  const [showElectronTooltip, setShowElectronTooltip] = useState(false);
   const borderStyle = isEmpty ? 'border-white/10' : 'border-[#00ff88]';
 
   return (
     <div className={`aspect-[3/4] h-[65vh] max-w-full rounded-2xl p-6 md:p-8 flex flex-col relative border-[3px] ${borderStyle} transition-all duration-300 bg-black`}>
-      <div className="flex justify-end mb-5">
+      {/* 상단 영역: 일렉트론 아이콘(좌) + 신호 아이콘(우) */}
+      <div className="flex justify-between items-start mb-5">
+        {/* 일렉트론 아이콘 (좌측 상단) */}
+        {electron && !isEmpty ? (
+          <div
+            className="relative z-20"
+            onMouseEnter={() => setShowElectronTooltip(true)}
+            onMouseLeave={() => setShowElectronTooltip(false)}
+          >
+            <img src={electronIcon} alt="Electron" className="w-8 h-8 cursor-pointer bg-white rounded-full p-0.5" />
+            {showElectronTooltip && (
+              <div className="absolute top-full left-0 mt-2 bg-black/90 text-white text-sm px-3 py-2 rounded-lg whitespace-nowrap z-30 border border-white/20">
+                {nickname}님은 일렉트론 앱을 사용중입니다.
+              </div>
+            )}
+          </div>
+        ) : (
+          <div className="w-6" />
+        )}
         <FaSignal className="text-white text-2xl" />
       </div>
 
@@ -292,11 +315,11 @@ const RoomMatchingScreen: React.FC = () => {
         case 'RESPONSE_PARTICIPANT_JOINED': {
           console.log('[MatchingRoom] PARTICIPANT_JOINED:', payload.data);
           if (payload.data) {
-            const { userId, nickname: joinedNickname, stats: joinedStats, profileImageUrl: joinedProfileImage } = payload.data as { userId: string; nickname: string; stats?: ParticipantStats; profileImageUrl?: string | null };
+            const { userId, nickname: joinedNickname, stats: joinedStats, profileImageUrl: joinedProfileImage, isElectron } = payload.data as { userId: string; nickname: string; stats?: ParticipantStats; profileImageUrl?: string | null; isElectron?: boolean };
             setParticipants((prev) => {
               if (prev.some((p) => p.userId === userId)) return prev;
               console.log('[MatchingRoom] 참가자 추가:', joinedNickname);
-              return [...prev, { userId, nickname: joinedNickname, ready: false, host: false, stats: joinedStats, profileImageUrl: joinedProfileImage }];
+              return [...prev, { userId, nickname: joinedNickname, ready: false, host: false, stats: joinedStats, profileImageUrl: joinedProfileImage, electron: isElectron }];
             });
           }
           break;
@@ -446,6 +469,7 @@ const RoomMatchingScreen: React.FC = () => {
               profileImageUrl={profileImage}
               isHost={false}
               isReady={isMyReady}
+              electron={myParticipant?.electron}
             />
           )}
           {orderedParticipants
@@ -487,6 +511,7 @@ const RoomMatchingScreen: React.FC = () => {
                   isHost={participant.host}
                   isReady={readyState}
                   content={previewContent}
+                  electron={participant.electron}
                 />
               );
             })}

@@ -7,6 +7,15 @@ import { useWebSocket } from '../context/WebsocketContext';
 import { useBlockCapture } from '../hooks/useBlockCapture';
 import { CaptureWarningModal } from '../components/CaptureWarningModal';
 import { SmileDetector, type DetectionResult } from '../services/smileDetector';
+import { api } from '../lib/axios';
+
+type ReportReason = 'PROFANITY' | 'INAPPROPRIATE_BEHAVIOR' | 'OTHER';
+
+const REPORT_REASON_LABELS: Record<ReportReason, string> = {
+  PROFANITY: '욕설/비속어 사용',
+  INAPPROPRIATE_BEHAVIOR: '부적절한 행동 (부적절한 영상 노출 등)',
+  OTHER: '기타',
+};
 
 interface Participant {
   userId: string;
@@ -16,6 +25,7 @@ interface Participant {
   totalWins?: number;
   totalLosses?: number;
   profileImageUrl?: string | null;
+  electron?: boolean;
 }
 
 interface BattleStartData {
@@ -58,6 +68,10 @@ const BattleGame = () => {
   const [showCountdown, setShowCountdown] = useState<boolean>(true);
   const [countdownNumber, setCountdownNumber] = useState<number>(3);
   const [showQuitModal, setShowQuitModal] = useState(false);
+  const [showReportModal, setShowReportModal] = useState(false);
+  const [reportReason, setReportReason] = useState<ReportReason | ''>('');
+  const [reportDetail, setReportDetail] = useState('');
+  const [isReporting, setIsReporting] = useState(false);
   const [turnHistory, setTurnHistory] = useState<TurnResultEntry[]>([]);
   const [showTurnResultModal, setShowTurnResultModal] = useState(false);
   const [lastTurnResult, setLastTurnResult] = useState<{
@@ -92,6 +106,7 @@ const BattleGame = () => {
   const timerIntervalRef = useRef<number | null>(null);
   const sessionRef = useRef<Session | null>(null);
   const turnSwapSentRef = useRef<boolean>(false);
+  const turnSwapLockRef = useRef<boolean>(false);
 
   // AI Smile Detector
   const detectorRef = useRef<SmileDetector | null>(null);
@@ -100,8 +115,8 @@ const BattleGame = () => {
   const [showNoFaceWarning, setShowNoFaceWarning] = useState(false);
   const noFaceStartRef = useRef<number | null>(null);
   const noFaceForfeitSentRef = useRef(false);
-  const NO_FACE_WARNING_MS = 5000;
-  const NO_FACE_FORFEIT_MS = 10000;
+  const NO_FACE_WARNING_MS = 3000;
+  const NO_FACE_FORFEIT_MS = 6000;
 
   const isMyTurn = attackerId === myUserId;
 
@@ -396,6 +411,10 @@ const BattleGame = () => {
         window.clearInterval(countdownInterval);
         setShowCountdown(false);
         startTimer();
+        // countdown 종료 후 500ms 뒤에 lock 해제 (race condition 방지)
+        setTimeout(() => {
+          turnSwapLockRef.current = false;
+        }, 500);
       } else {
         setCountdownNumber(count);
       }
@@ -415,6 +434,12 @@ const BattleGame = () => {
     switch (payload.type) {
       case 'RESPONSE_TURN_SWAP':
       case 'RESPONSE_ROUND_END': {
+        // 기존 타이머 강제 정지 (race condition 방지)
+        if (timerIntervalRef.current) {
+          window.clearInterval(timerIntervalRef.current);
+          timerIntervalRef.current = null;
+        }
+
         if (payload.data) {
           const data = payload.data as {
             reason?: string;
@@ -446,6 +471,7 @@ const BattleGame = () => {
           if (data.currentRound !== undefined) setRound(data.currentRound);
           if (data.currentScores) setScores(data.currentScores);
           turnSwapSentRef.current = false;
+          turnSwapLockRef.current = true; // lock 설정 (countdown 종료 후 해제)
 
           // 모달 3초 표시 후 카운트다운 시작
           if (turnResultTimerRef.current) {
@@ -493,6 +519,20 @@ const BattleGame = () => {
         });
         break;
       }
+      case 'RESPONSE_REPORTED': {
+        // 신고당한 경우 처리
+        const data = payload.data as { reportedUserId?: string } | null;
+        if (data?.reportedUserId === myUserId) {
+          // 내가 신고당함
+          if (timerIntervalRef.current) {
+            window.clearInterval(timerIntervalRef.current);
+          }
+          disconnectSession();
+          allowNavigationRef.current = true;
+          navigate('/', { state: { wasReported: true } });
+        }
+        break;
+      }
       default:
         console.log('[Battle] 알 수 없는 메세지:', payload);
         break;
@@ -525,8 +565,15 @@ const BattleGame = () => {
 
   // When timer hits 0, attacker sends REQUEST_TURN_SWAP
   useEffect(() => {
-    if (timeRemaining === 0 && !showCountdown && isMyTurn && !turnSwapSentRef.current) {
+    if (
+      timeRemaining === 0 &&
+      !showCountdown &&
+      isMyTurn &&
+      !turnSwapSentRef.current &&
+      !turnSwapLockRef.current // lock 상태에서는 전송 차단
+    ) {
       turnSwapSentRef.current = true;
+      turnSwapLockRef.current = true;
       sendGameEvent('REQUEST_TURN_SWAP');
     }
   }, [timeRemaining, showCountdown, isMyTurn, sendGameEvent]);
@@ -555,7 +602,9 @@ const BattleGame = () => {
 
   // --- Button handlers ---
   const handleEndTurn = () => {
-    if (isMyTurn && timeRemaining > 0 && !showCountdown) {
+    if (isMyTurn && timeRemaining > 0 && !showCountdown && !turnSwapSentRef.current && !turnSwapLockRef.current) {
+      turnSwapSentRef.current = true;
+      turnSwapLockRef.current = true;
       sendGameEvent('REQUEST_TURN_SWAP');
     }
   };
@@ -583,6 +632,61 @@ const BattleGame = () => {
       blocker.reset();
     }
   };
+
+  // --- Report handlers ---
+  const handleOpenReportModal = () => {
+    setShowReportModal(true);
+    setReportReason('');
+    setReportDetail('');
+  };
+
+  const handleCancelReport = () => {
+    setShowReportModal(false);
+    setReportReason('');
+    setReportDetail('');
+  };
+
+  const handleSubmitReport = async () => {
+    if (!reportReason) return;
+    if (reportReason === 'OTHER' && !reportDetail.trim()) return;
+    if (!opponentInfo?.nickname) return;
+
+    setIsReporting(true);
+
+    try {
+      // POST /api/reports 호출
+      await api.post('/reports', {
+        targetNickname: opponentInfo.nickname,
+        reason: reportReason,
+        detail: reportReason === 'OTHER' ? reportDetail.trim() : (reportDetail.trim() || null),
+      });
+
+      // REQUEST_REPORT 웹소켓 전송
+      if (stompClient?.current?.connected && roomId) {
+        stompClient.current.send(
+          `/publish/${roomId}`,
+          JSON.stringify({ type: 'REQUEST_REPORT', message: null, data: null }),
+        );
+      }
+
+      // 타이머 정지 및 세션 정리
+      if (timerIntervalRef.current) {
+        window.clearInterval(timerIntervalRef.current);
+      }
+      disconnectSession();
+
+      // 로비로 이동 (신고 접수 메시지 전달)
+      allowNavigationRef.current = true;
+      navigate('/', { state: { reportSubmitted: true } });
+    } catch (error) {
+      console.error('신고 실패:', error);
+      alert('신고 접수에 실패했습니다. 다시 시도해주세요.');
+    } finally {
+      setIsReporting(false);
+    }
+  };
+
+  const isReportFormValid = reportReason !== '' && (reportReason !== 'OTHER' || reportDetail.trim().length > 0);
 
   // --- UI helpers ---
   const getTurnText = () => {
@@ -645,7 +749,7 @@ const BattleGame = () => {
             {showNoFaceWarning && (
               <div className="absolute inset-0 z-10 flex items-center justify-center pointer-events-none">
                 <div className="bg-red-600/30 text-white text-center px-6 py-3 text-sm font-bold rounded-lg shadow-lg">
-                  얼굴이 감지되지 않습니다. 5초 내로 얼굴을 화면에 보여주세요. 5초 뒤 자동 패배합니다.
+                  얼굴이 감지되지 않습니다. 3초 내로 얼굴을 화면에 보여주세요. 3초 뒤 자동 패배합니다.
                 </div>
               </div>
             )}
@@ -734,6 +838,15 @@ const BattleGame = () => {
           게임 종료
         </button>
         <button
+          onClick={handleOpenReportModal}
+          className="px-6 py-3 bg-orange-500 hover:bg-orange-600 rounded-lg text-white text-sm font-bold flex items-center gap-2 transition-colors"
+        >
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+            <path d="M12 9v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+          </svg>
+          신고
+        </button>
+        <button
           onClick={handleEndTurn}
           disabled={!isMyTurn || timeRemaining <= 0 || showCountdown}
           className={`px-6 py-3 rounded-lg text-sm font-bold transition-colors ${
@@ -772,6 +885,96 @@ const BattleGame = () => {
                 className="px-8 py-3 bg-red-500 hover:bg-red-600 text-white rounded-lg font-bold transition-colors"
               >
                 종료하기
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Report modal */}
+      {showReportModal && (
+        <div
+          className="fixed inset-0 bg-black/80 flex items-center justify-center z-[1000]"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) handleCancelReport();
+          }}
+        >
+          <div className="bg-[#1a1a1a] p-8 rounded-3xl max-w-md w-full mx-4">
+            <div className="text-2xl font-bold mb-2 text-center">신고하기</div>
+            <div className="text-gray-400 text-sm mb-6 text-center">
+              {opponentInfo?.nickname || '상대'}님을 신고합니다
+            </div>
+
+            {/* 신고 사유 선택 */}
+            <div className="mb-4">
+              <label className="block text-sm text-gray-300 mb-2">신고 사유</label>
+              <div className="space-y-2">
+                {(Object.keys(REPORT_REASON_LABELS) as ReportReason[]).map((reason) => (
+                  <label
+                    key={reason}
+                    className={`flex items-center p-3 rounded-lg cursor-pointer transition-colors ${
+                      reportReason === reason
+                        ? 'bg-orange-500/20 border border-orange-500'
+                        : 'bg-[#2a2a2a] border border-transparent hover:bg-[#333]'
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="reportReason"
+                      value={reason}
+                      checked={reportReason === reason}
+                      onChange={(e) => setReportReason(e.target.value as ReportReason)}
+                      className="sr-only"
+                    />
+                    <div
+                      className={`w-4 h-4 rounded-full border-2 mr-3 flex items-center justify-center ${
+                        reportReason === reason ? 'border-orange-500' : 'border-gray-500'
+                      }`}
+                    >
+                      {reportReason === reason && (
+                        <div className="w-2 h-2 rounded-full bg-orange-500"></div>
+                      )}
+                    </div>
+                    <span className="text-white text-sm">{REPORT_REASON_LABELS[reason]}</span>
+                  </label>
+                ))}
+              </div>
+            </div>
+
+            {/* 상세 내용 입력 */}
+            <div className="mb-6">
+              <label className="block text-sm text-gray-300 mb-2">
+                상세 내용 {reportReason === 'OTHER' && <span className="text-orange-500">(필수)</span>}
+              </label>
+              <textarea
+                value={reportDetail}
+                onChange={(e) => setReportDetail(e.target.value.slice(0, 500))}
+                placeholder="상세 내용을 입력해주세요 (최대 500자)"
+                className="w-full h-24 bg-[#2a2a2a] text-white rounded-lg p-3 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-orange-500"
+              />
+              <div className="text-right text-xs text-gray-500 mt-1">
+                {reportDetail.length}/500
+              </div>
+            </div>
+
+            {/* 버튼 */}
+            <div className="flex gap-4">
+              <button
+                onClick={handleCancelReport}
+                className="flex-1 px-6 py-3 bg-[#333] hover:bg-[#444] text-white rounded-lg font-bold transition-colors"
+              >
+                취소
+              </button>
+              <button
+                onClick={handleSubmitReport}
+                disabled={!isReportFormValid || isReporting}
+                className={`flex-1 px-6 py-3 rounded-lg font-bold transition-colors ${
+                  isReportFormValid && !isReporting
+                    ? 'bg-orange-500 hover:bg-orange-600 text-white'
+                    : 'bg-gray-600 text-gray-400 cursor-not-allowed'
+                }`}
+              >
+                {isReporting ? '신고 중...' : '확인'}
               </button>
             </div>
           </div>
