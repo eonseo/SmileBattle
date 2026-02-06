@@ -190,8 +190,17 @@ function WebsocketLayout() {
       {isConnected || isAttempted ? (
         <Outlet />
       ) : (
-        <div className="flex items-center justify-center min-h-[50vh] text-white text-lg">
-          서버에 연결하는 중...
+        <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#121212] text-white">
+          {/* Radar Animation */}
+          <div className="relative flex items-center justify-center mb-8">
+            <div className="absolute w-24 h-24 bg-white rounded-full opacity-10 animate-ping"></div>
+            <div className="absolute w-12 h-12 bg-white rounded-full opacity-20 animate-pulse"></div>
+            <div className="relative z-10 text-4xl filter grayscale opacity-80">🛰️</div>
+          </div>
+
+          {/* Text Content */}
+          <h2 className="text-2xl font-bold mb-2 animate-pulse">서버와 연결하고 있어요</h2>
+          <p className="text-gray-400 text-sm font-medium">잠시만 기다려주세요</p>
         </div>
       )}
     </WebSocketContext.Provider>
