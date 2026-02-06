@@ -34,7 +34,7 @@ const SEQUENCE_LENGTH = 5; // AI 모델 입력 형태: (1, 5, 3, 224, 224) - 5�
 const EMA_ALPHA = 0.3;
 const FACE_PADDING = 0.3;
 const IMAGE_SIZE = 224;
-const SMILE_THRESHOLD = 0.7;
+const SMILE_THRESHOLD = 0.85;
 const SMILE_CONFIRM_DURATION = 0.2; // seconds
 const LOG_INTERVAL_MS = 5000;
 
@@ -80,7 +80,7 @@ export class SmileDetector {
   }
 
   async initialize(): Promise<void> {
-    console.log('[SmileDetector] Initializing...');
+    // console.log('[SmileDetector] Initializing...');
     try {
 
       // ✅ ONNX Runtime WASM 설정
@@ -101,7 +101,7 @@ export class SmileDetector {
           }
         }
       });
-      console.log('[SmileDetector] ONNX model loaded');
+      // console.log('[SmileDetector] ONNX model loaded');
 
       // Load MediaPipe Face Detector
       const vision = await FilesetResolver.forVisionTasks(
@@ -114,7 +114,7 @@ export class SmileDetector {
         },
         runningMode: 'VIDEO',
       });
-      console.log('[SmileDetector] FaceDetector loaded');
+      // console.log('[SmileDetector] FaceDetector loaded');
     } catch (error) {
       console.error('[SmileDetector] Initialization failed:', error);
       throw error;
