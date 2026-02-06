@@ -1,6 +1,34 @@
 import * as ort from 'onnxruntime-web';
-
 import { FaceDetector, FilesetResolver } from '@mediapipe/tasks-vision';
+
+// ✅ [최우선] 모든 import 전에 배치!
+if (typeof window !== 'undefined') {
+  const win = window as any;
+  
+  // 1. Node.js 버전 정보 제거
+  if (win.process?.versions?.node) {
+    delete win.process.versions.node;
+  }
+  
+  // 2. process.env를 완전히 제거 (ONNX Runtime이 체크하는 또 다른 포인트)
+  if (win.process?.env) {
+    win.process.env = {};
+  }
+  
+  // 3. process.platform 제거
+  if (win.process?.platform) {
+    delete win.process.platform;
+  }
+  
+  // 4. 아예 process 객체를 브라우저 스타일로 교체
+  if (win.process) {
+    const browserProcess = {
+      env: {},
+      browser: true,
+    };
+    win.process = browserProcess;
+  }
+}
 
 const SEQUENCE_LENGTH = 5; // AI 모델 입력 형태: (1, 5, 3, 224, 224) - 5프레임
 const EMA_ALPHA = 0.3;
@@ -8,17 +36,7 @@ const FACE_PADDING = 0.3;
 const IMAGE_SIZE = 224;
 const SMILE_THRESHOLD = 0.85;
 const SMILE_CONFIRM_DURATION = 0.2; // seconds
-
-
-// [필수] ONNX Runtime이 Node.js로 오해하지 않게 완전히 속이기
-if (typeof window !== 'undefined') {
-    // 1. process 객체를 브라우저처럼 보이게 조작
-    const win = window as any;
-    if (win.process && win.process.versions) {
-        // Node.js 버전을 없애버려서 브라우저 환경으로 인식하게 유도
-        delete win.process.versions.node;
-    }
-}
+const LOG_INTERVAL_MS = 5000;
 
 export interface DetectionResult {
   id: number;
@@ -40,6 +58,7 @@ interface FaceTracker {
   smileStartTime: number | null;
   isConfirmedSmile: boolean;
   frameCount: number;
+  frameBuffer: ort.Tensor[]; // ✅ 각 tracker마다 독립적인 버퍼
 }
 
 export class SmileDetector {
@@ -51,9 +70,8 @@ export class SmileDetector {
   private nextTrackerId = 0;
   private onResultsCallback: (results: DetectionResult[]) => void = () => {};
   private processingCanvas: HTMLCanvasElement;
-  private frameBuffer: ort.Tensor[] = [];
-private lastTimestamp = -1;
-  private isProcessing = false;
+  private lastLogAt = 0;
+  private lastTimestamp = 0;
 
   constructor() {
     this.processingCanvas = document.createElement('canvas');
@@ -64,9 +82,10 @@ private lastTimestamp = -1;
   async initialize(): Promise<void> {
     // console.log('[SmileDetector] Initializing...');
     try {
-      ort.env.wasm.proxy = false; 
-      ort.env.wasm.numThreads = 1; 
 
+      // ✅ ONNX Runtime WASM 설정
+      ort.env.wasm.proxy = false;
+      ort.env.wasm.numThreads = 1;
       ort.env.wasm.wasmPaths = '/ort-wasm/';
       ort.env.logLevel = 'warning';
 
@@ -75,7 +94,7 @@ private lastTimestamp = -1;
       this.session = await ort.InferenceSession.create(modelPath, {
         executionProviders: ['wasm'],
         graphOptimizationLevel: 'all',
-        // --- 아래 5줄 추가 ---
+        // ✅ 멀티스레딩 명시적 비활성화
         extra: {
           session: {
             num_threads: "1"
@@ -102,6 +121,21 @@ private lastTimestamp = -1;
     }
   }
 
+   private createNewTracker(detection: any): FaceTracker {
+    const newId = this.nextTrackerId++;
+    const newTracker: FaceTracker = {
+      id: newId,
+      emaSmile: 0.5,
+      smileStartTime: null,
+      isConfirmedSmile: false,
+      frameCount: 0,
+      frameBuffer: [], // ✅ 독립적인 버퍼
+    };
+    (newTracker as any).lastDetection = detection;
+    this.faceTrackers.set(newId, newTracker);
+    return newTracker;
+  }
+
   start(videoElement: HTMLVideoElement, onResults: (results: DetectionResult[]) => void) {
     if (this.isRunning) {
       console.warn('[SmileDetector] Already running');
@@ -116,98 +150,75 @@ private lastTimestamp = -1;
     this.isRunning = true;
     this.nextTrackerId = 0;
     this.faceTrackers.clear();
-    this.frameBuffer = [];
-    this.lastTimestamp = -1;
-    // console.log('[SmileDetector] Started');
+    this.lastTimestamp = 0;
+    console.log('[SmileDetector] Started');
     requestAnimationFrame(this.runDetectionLoop);
   }
 
   stop() {
     this.isRunning = false;
+    
+    // ✅ 모든 tracker의 버퍼 정리
+    for (const tracker of this.faceTrackers.values()) {
+      tracker.frameBuffer.forEach(tensor => tensor?.dispose());
+      tracker.frameBuffer = [];
+    }
+    
     this.faceTrackers.clear();
-    // 프레임 버퍼의 모든 텐서 정리 및 버퍼 비우기
-    this.frameBuffer.forEach(tensor => tensor?.dispose());
-    this.frameBuffer = []; // 확실하게 버퍼를 비웁니다.
-    // console.log('[SmileDetector] Stopped');
+    this.lastTimestamp = 0;
+    console.log('[SmileDetector] Stopped');
   }
 
   dispose() {
-    this.stop(); // 루프 중단 및 버퍼 비우기
-
-    if (this.faceDetector) {
-      this.faceDetector.close(); // MediaPipe 자원 해제
-      this.faceDetector = null;
-    }
-
-    if (this.session) {
-      // ONNX Runtime 세션은 별도의 dispose가 없으나 
-      // 참조를 제거하여 가비지 컬렉션을 돕습니다.
-      this.session = null;
-    }
-    
-    // console.log('[SmileDetector] Disposed');
+    this.stop();
+    this.faceDetector?.close();
+    this.faceDetector = null;
+    this.session?.release();
+    this.session = null;
+    console.log('[SmileDetector] Disposed');
   }
 
   private runDetectionLoop = async (timestamp: number) => {
-
-
-    // [수정] 기본 체크 및 비디오 크기 유효성 검사 추가
-    if (
-      !this.isRunning || 
-      !this.video || 
-      !this.faceDetector || 
-      this.isProcessing ||
-      this.video.videoWidth === 0 || // 비디오 가로가 0이면 스킵
-      this.video.videoHeight === 0   // 비디오 세로가 0이면 스킵
-    ) {
-      if (this.isRunning) {
-        requestAnimationFrame(this.runDetectionLoop);
-      }
+    if (!this.isRunning || !this.video || !this.faceDetector) {
       return;
     }
 
-    // 2. MediaPipe 타임스탬프 역전 방지 가드 추가
-    if (timestamp <= this.lastTimestamp) {
+    // 비디오 스트림이 아직 준비되지 않은 경우 (dimensions이 0이면) 스킵
+    if (this.video.videoWidth === 0 || this.video.videoHeight === 0) {
       requestAnimationFrame(this.runDetectionLoop);
       return;
     }
 
     try {
-      this.isProcessing = true; // [추가] 처리 시작 표시
-      this.lastTimestamp = timestamp; // [추가] 마지막 타임스탬프 기록
-
-      // 비디오 요소 자체의 상태도 한 번 더 확인 (안전빵)
-      if (this.video.readyState < 2) { // HAVE_CURRENT_DATA 이상이어야 함
+      if (this.video.videoWidth <= 0 || this.video.videoHeight <= 0) {
+        requestAnimationFrame(this.runDetectionLoop);
         return;
       }
-
-      const detections = this.faceDetector.detectForVideo(this.video, timestamp);
+      const safeTimestamp = Math.max(timestamp, this.lastTimestamp + 1);
+      this.lastTimestamp = safeTimestamp;
+      const detections = this.faceDetector.detectForVideo(this.video, safeTimestamp);
       const results: DetectionResult[] = [];
 
       // Process each detected face
       for (const detection of detections.detections) {
-        let tracker = this.findMatchingTracker(detection);
+         let tracker = this.findMatchingTracker(detection);
         if (!tracker) {
           tracker = this.createNewTracker(detection);
         }
 
-        // Preprocess face and add to buffer
         const faceTensor = this.preprocessFace(detection);
         if (faceTensor) {
-          // 버퍼 크기 유지: SEQUENCE_LENGTH에 도달하면 가장 오래된 프레임 제거
-          if (this.frameBuffer.length >= SEQUENCE_LENGTH) {
-            const oldTensor = this.frameBuffer.shift();
+          // ✅ tracker의 독립적인 버퍼 사용
+          if (tracker.frameBuffer.length >= SEQUENCE_LENGTH) {
+            const oldTensor = tracker.frameBuffer.shift();
             oldTensor?.dispose();
           }
-          this.frameBuffer.push(faceTensor);
+          tracker.frameBuffer.push(faceTensor);
         }
 
-        // 버퍼가 정확히 SEQUENCE_LENGTH에 도달하면 추론 실행 (처음 도달 후 매 프레임)
-        if (this.frameBuffer.length === SEQUENCE_LENGTH) {
+        // ✅ 각 tracker의 버퍼가 꽉 찼을 때만 추론
+        if (tracker.frameBuffer.length === SEQUENCE_LENGTH) {
           await this.runInference(tracker);
-          // 다음 추론을 위해 가장 오래된 프레임 제거 (sliding window)
-          const disposeTensor = this.frameBuffer.shift();
-          disposeTensor?.dispose();
         }
 
         // Create result
@@ -231,14 +242,9 @@ private lastTimestamp = -1;
       this.onResultsCallback(results);
     } catch (error) {
       console.error('[SmileDetector] Detection error:', error);
-    } finally {
-      // 3. [추가] 처리가 끝났으므로 다음 프레임을 받을 준비 완료
-      this.isProcessing = false; 
-      
-      if (this.isRunning) {
-        requestAnimationFrame(this.runDetectionLoop);
-      }
     }
+
+    requestAnimationFrame(this.runDetectionLoop);
   };
 
   private findMatchingTracker(detection: any): FaceTracker | undefined {
@@ -267,20 +273,6 @@ private lastTimestamp = -1;
     return bestMatch;
   }
 
-  private createNewTracker(detection: any): FaceTracker {
-    const newId = this.nextTrackerId++;
-    const newTracker: FaceTracker = {
-      id: newId,
-      emaSmile: 0,
-      smileStartTime: null,
-      isConfirmedSmile: false,
-      frameCount: 0,
-    };
-    (newTracker as any).lastDetection = detection;
-    this.faceTrackers.set(newId, newTracker);
-    return newTracker;
-  }
-
   private cleanupOldTrackers(currentDetections: any[]) {
     const idsToKeep = new Set<number>();
     for (const detection of currentDetections) {
@@ -288,15 +280,16 @@ private lastTimestamp = -1;
       if (tracker) idsToKeep.add(tracker.id);
     }
 
-    for (const [id] of this.faceTrackers) {
+    for (const [id, tracker] of this.faceTrackers) {  // ✅ tracker 추가
       if (!idsToKeep.has(id)) {
+        tracker.frameBuffer.forEach(tensor => tensor?.dispose());
         this.faceTrackers.delete(id);
       }
     }
   }
 
   private preprocessFace(detection: any): ort.Tensor | null {
-    if (!this.video || !detection.boundingBox) return null; // boundingBox 체크 추가
+    if (!this.video) return null;
 
     const { boundingBox } = detection;
     const h = this.video.videoHeight;
@@ -341,10 +334,10 @@ private lastTimestamp = -1;
   }
 
   private async runInference(tracker: FaceTracker) {
-    if (!this.session || this.frameBuffer.length < SEQUENCE_LENGTH) return;
+    if (!this.session || tracker.frameBuffer.length < SEQUENCE_LENGTH) return;
 
     try {
-      const sequenceTensor = this.stackTensors(this.frameBuffer);
+      const sequenceTensor = this.stackTensors(tracker.frameBuffer); // ✅ tracker의 버퍼 사용
       const feeds = { input: sequenceTensor };
       const results = await this.session.run(feeds);
 
@@ -357,30 +350,38 @@ private lastTimestamp = -1;
       const currentTime = performance.now() / 1000;
       const isAboveThreshold = tracker.emaSmile > SMILE_THRESHOLD;
 
-      // console.log('[SmileDetector] Inference:', {
-      //   trackerId: tracker.id,
-      //   smileProb: smileProb.toFixed(4),
-      //   emaSmile: tracker.emaSmile.toFixed(4),
-      //   isAboveThreshold,
-      //   wasConfirmed: tracker.isConfirmedSmile,
-      // });
+      if (this.shouldLog()) {
+        console.log('[SmileDetector] Inference:', {
+          trackerId: tracker.id,
+          smileProb: smileProb.toFixed(4),
+          emaSmile: tracker.emaSmile.toFixed(4),
+          isAboveThreshold,
+          wasConfirmed: tracker.isConfirmedSmile,
+        });
+      }
 
       if (isAboveThreshold) {
         if (tracker.smileStartTime === null) {
           tracker.smileStartTime = currentTime;
-          // console.log('[SmileDetector] 웃음 시작 감지 (시간:', currentTime.toFixed(2), ')');
+          if (this.shouldLog()) {
+            console.log('[SmileDetector] 웃음 시작 감지 (시간:', currentTime.toFixed(2), ')');
+          }
         }
         const elapsedTime = currentTime - (tracker.smileStartTime || 0);
         if (elapsedTime >= SMILE_CONFIRM_DURATION) {
           if (!tracker.isConfirmedSmile) {
-            // console.log('[SmileDetector] ✅ 웃음 확정! (경과시간:', elapsedTime.toFixed(3), 's)');
+            if (this.shouldLog()) {
+              console.log('[SmileDetector] ✅ 웃음 확정! (경과시간:', elapsedTime.toFixed(3), 's)');
+            }
             tracker.isConfirmedSmile = true;
           }
         }
       } else {
-        // if (tracker.isConfirmedSmile) {
-        //   console.log('[SmileDetector] 웃음 해제 (emaSmile:', tracker.emaSmile.toFixed(4), ')');
-        // }
+        if (tracker.isConfirmedSmile) {
+          if (this.shouldLog()) {
+            console.log('[SmileDetector] 웃음 해제 (emaSmile:', tracker.emaSmile.toFixed(4), ')');
+          }
+        }
         tracker.smileStartTime = null;
         tracker.isConfirmedSmile = false;
       }
@@ -394,5 +395,12 @@ private lastTimestamp = -1;
       tensors.flatMap((t) => Array.from(t.data as Float32Array))
     );
     return new ort.Tensor('float32', tensorData, [1, SEQUENCE_LENGTH, 3, IMAGE_SIZE, IMAGE_SIZE]);
+  }
+
+  private shouldLog() {
+    const now = performance.now();
+    if (now - this.lastLogAt < LOG_INTERVAL_MS) return false;
+    this.lastLogAt = now;
+    return true;
   }
 }
