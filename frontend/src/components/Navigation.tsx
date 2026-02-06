@@ -46,7 +46,7 @@ function Navigation() {
     }
 
     return (
-        <nav className="bg-black border-b border-gray-800">
+        <nav className="sticky top-0 z-50 bg-black/95 backdrop-blur-sm border-b border-gray-800">
             <div className="w-full px-[clamp(16px,3vw,48px)]">
                 <div className="flex h-[clamp(56px,6vh,80px)] items-center justify-between">
                     <div className="flex items-center gap-[clamp(12px,2vw,28px)]">
@@ -67,21 +67,19 @@ function Navigation() {
                         <div className="flex gap-[clamp(12px,1.8vw,28px)]">
                             <Link
                                 to='/'
-                                className={`text-[clamp(12px,1.1vw,16px)] font-medium transition-colors ${
-                                    location.pathname === '/'
+                                className={`text-[clamp(12px,1.1vw,16px)] font-medium transition-colors ${location.pathname === '/'
                                         ? 'text-white'
                                         : 'text-gray-400 hover:text-white'
-                                }`}
+                                    }`}
                             >
                                 Random
                             </Link>
                             <Link
                                 to='/room'
-                                className={`text-[clamp(12px,1.1vw,16px)] font-medium transition-colors ${
-                                    location.pathname === '/room'
+                                className={`text-[clamp(12px,1.1vw,16px)] font-medium transition-colors ${location.pathname === '/room'
                                         ? 'text-white'
                                         : 'text-gray-400 hover:text-white'
-                                }`}
+                                    }`}
                             >
                                 Room
                             </Link>

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import Navigation from '../components/Navigation';
 
 interface FAQ {
     question: string;
@@ -8,20 +9,20 @@ interface FAQ {
 
 const faqs: FAQ[] = [
     {
-        question: '왜 데스크톱 앱을 만들었나요?',
-        answer: '웹 브라우저에서는 화면 녹화를 막을 수 없어요. 하지만 데스크톱 앱에서는 시스템 레벨에서 화면 캡쳐와 녹화를 차단할 수 있어서, 여러분의 표정이 인터넷에 유출되는 걸 막아줘요.',
+        question: '왜 데스크톱 앱을 따로 만들었나요?',
+        answer: '웹 브라우저에서는 화면 녹화를 막을 방법이 없어요. 데스크톱 앱은 시스템 레벨에서 화면 캡처를 차단해서, 배틀 중 내 표정이 녹화되는 걸 막아줘요.',
     },
     {
-        question: '어떻게 화면 녹화를 막나요?',
-        answer: '일렉트론(Electron) 기술을 사용해서, 배틀 중에는 화면 녹화 프로그램이 검은 화면만 캡쳐하도록 처리해요. OBS, 반디캠 등 대부분의 녹화 프로그램에서 작동해요.',
+        question: '어떻게 녹화를 막는 건가요?',
+        answer: '일렉트론(Electron) 기술로 만들어졌어요. 배틀 화면에 특수 보호막을 씌워서 OBS, 반디캠 같은 녹화 프로그램이 검은 화면만 캡처하도록 해요.',
     },
     {
-        question: '웹이랑 뭐가 다른가요?',
-        answer: '기능은 완전히 동일해요! 다만 화면 보호 기능이 추가되어서, 더 안심하고 배틀할 수 있어요.',
+        question: '웹 버전이랑 뭐가 다른가요?',
+        answer: '기능은 100% 동일해요. 화면 보호 기능만 추가된 거라서, 웹에서 하던 것처럼 똑같이 사용하면 돼요.',
     },
     {
-        question: '설치하면 무거워지지 않나요?',
-        answer: '앱 용량은 약 100MB 정도이고, 메모리도 크롬 탭 하나 정도만 사용해요. 컴퓨터에 부담 없이 사용할 수 있어요.',
+        question: '컴퓨터가 느려지지 않나요?',
+        answer: '앱 용량은 약 100MB, 메모리는 크롬 탭 하나 정도만 써요. 대부분의 컴퓨터에서 문제없이 잘 돌아가요.',
     },
 ];
 
@@ -39,74 +40,104 @@ function Download() {
     };
 
     return (
-        <div className="min-h-screen bg-[#0f0f0f] text-white">
-            {/* 히어로 섹션 */}
-            <section className="relative overflow-hidden px-6 py-20 md:py-32">
+        <div className="min-h-screen bg-[#0a0a0a]">
+            {/* 네비게이션 */}
+            <Navigation />
+
+            {/* 히어로 섹션 - 토스 스타일: 큰 여백, 명확한 메시지 */}
+            <section className="relative px-6 pt-20 pb-24 md:pt-32 md:pb-36">
                 {/* 배경 그라데이션 */}
-                <div className="absolute inset-0 pointer-events-none">
-                    <div className="absolute top-1/4 left-1/4 w-96 h-96 bg-indigo-600/20 rounded-full blur-3xl" />
-                    <div className="absolute bottom-1/4 right-1/4 w-80 h-80 bg-purple-600/15 rounded-full blur-3xl" />
+                <div className="absolute inset-0 pointer-events-none overflow-hidden">
+                    <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[800px] h-[600px] bg-gradient-radial from-indigo-600/20 via-transparent to-transparent rounded-full blur-3xl" />
                 </div>
 
-                <div className="relative z-10 max-w-3xl mx-auto text-center">
-                    {/* 뱃지 */}
-                    <div className="inline-flex items-center gap-2 bg-white/10 backdrop-blur-sm px-4 py-2 rounded-full text-sm mb-8">
-                        <span className="w-2 h-2 bg-green-400 rounded-full animate-pulse" />
-                        <span className="text-gray-300">화면 녹화 차단 기능 탑재</span>
-                    </div>
-
-                    {/* 타이틀 */}
-                    <h1 className="text-4xl md:text-5xl font-bold mb-6 leading-tight tracking-tight">
-                        표정 배틀,<br />
-                        <span className="text-transparent bg-clip-text bg-gradient-to-r from-indigo-400 to-purple-400">
-                            더 안전하게
-                        </span>
+                <div className="relative z-10 max-w-2xl mx-auto text-center">
+                    {/* 타이틀 - 토스 스타일: 짧고 임팩트 있게 */}
+                    <h1 className="text-[clamp(32px,6vw,56px)] font-bold text-white mb-6 leading-[1.2] tracking-tight">
+                        녹화 걱정 없이<br />
+                        마음껏 웃으세요
                     </h1>
 
-                    <p className="text-lg text-gray-400 mb-10 leading-relaxed">
-                        데스크톱 앱에서는 화면 녹화가 차단돼요<br />
-                        이제 녹화 걱정 없이 마음껏 웃으세요
+                    <p className="text-[clamp(16px,2vw,20px)] text-gray-400 mb-12 leading-relaxed">
+                        데스크톱 앱은 화면 녹화를 차단해요
                     </p>
 
-                    {/* 다운로드 버튼 */}
+                    {/* 다운로드 버튼 - 토스 스타일: 크고 명확하게 */}
                     <button
                         onClick={handleDownload}
-                        className="group bg-gradient-to-r from-indigo-500 to-purple-500 hover:from-indigo-600 hover:to-purple-600 text-white font-semibold px-8 py-4 rounded-2xl text-lg transition-all duration-200 shadow-lg shadow-indigo-500/25"
+                        className="inline-flex items-center gap-3 bg-white hover:bg-gray-100 text-black font-semibold px-8 py-4 rounded-2xl text-lg transition-all duration-200"
                     >
-                        <span className="flex items-center gap-3">
-                            <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
-                            </svg>
-                            Windows용 다운로드
-                        </span>
+                        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                        </svg>
+                        Windows 다운로드
                     </button>
 
                     <p className="text-sm text-gray-500 mt-4">
-                        macOS 버전은 준비 중이에요
+                        macOS 버전은 곧 출시돼요
                     </p>
                 </div>
             </section>
 
-            {/* FAQ 섹션 */}
-            <section className="px-6 py-16 md:py-24">
+            {/* 기능 설명 - 토스 스타일: 심플한 3단 카드 */}
+            <section className="px-6 py-16 md:py-24 border-t border-white/5">
+                <div className="max-w-4xl mx-auto">
+                    <h2 className="text-2xl md:text-3xl font-bold text-white text-center mb-16">
+                        웹과 똑같은데, 더 안전해요
+                    </h2>
+
+                    <div className="grid md:grid-cols-3 gap-8">
+                        <div className="text-center">
+                            <div className="w-16 h-16 mx-auto mb-6 bg-white/5 rounded-2xl flex items-center justify-center text-3xl">
+                                🛡️
+                            </div>
+                            <h3 className="text-white font-semibold mb-2">화면 녹화 차단</h3>
+                            <p className="text-gray-500 text-sm">
+                                배틀 중 녹화 프로그램은<br />검은 화면만 캡처해요
+                            </p>
+                        </div>
+                        <div className="text-center">
+                            <div className="w-16 h-16 mx-auto mb-6 bg-white/5 rounded-2xl flex items-center justify-center text-3xl">
+                                ⚡
+                            </div>
+                            <h3 className="text-white font-semibold mb-2">가벼운 앱</h3>
+                            <p className="text-gray-500 text-sm">
+                                크롬 탭 하나 정도의<br />메모리만 사용해요
+                            </p>
+                        </div>
+                        <div className="text-center">
+                            <div className="w-16 h-16 mx-auto mb-6 bg-white/5 rounded-2xl flex items-center justify-center text-3xl">
+                                🔄
+                            </div>
+                            <h3 className="text-white font-semibold mb-2">동일한 기능</h3>
+                            <p className="text-gray-500 text-sm">
+                                웹 버전과 100%<br />같은 기능이에요
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            {/* FAQ 섹션 - 토스 스타일: 넉넉한 여백, 깔끔한 아코디언 */}
+            <section className="px-6 py-16 md:py-24 border-t border-white/5">
                 <div className="max-w-2xl mx-auto">
-                    <h2 className="text-2xl md:text-3xl font-bold text-center mb-12">
+                    <h2 className="text-2xl md:text-3xl font-bold text-white text-center mb-12">
                         자주 묻는 질문
                     </h2>
 
-                    <div className="space-y-4">
+                    <div className="space-y-3">
                         {faqs.map((faq, index) => (
                             <div
                                 key={index}
-                                className="bg-white/5 rounded-2xl overflow-hidden transition-all duration-200"
+                                className="bg-white/[0.03] hover:bg-white/[0.05] rounded-2xl overflow-hidden transition-colors"
                             >
                                 <button
                                     onClick={() => toggleFaq(index)}
                                     className="w-full px-6 py-5 text-left flex items-center justify-between gap-4"
                                 >
-                                    <span className="font-medium text-lg">{faq.question}</span>
+                                    <span className="text-white font-medium">{faq.question}</span>
                                     <svg
-                                        className={`w-5 h-5 text-gray-400 transition-transform duration-200 ${openIndex === index ? 'rotate-180' : ''}`}
+                                        className={`w-5 h-5 text-gray-500 transition-transform duration-200 flex-shrink-0 ${openIndex === index ? 'rotate-180' : ''}`}
                                         fill="none"
                                         stroke="currentColor"
                                         viewBox="0 0 24 24"
@@ -115,7 +146,7 @@ function Download() {
                                     </svg>
                                 </button>
                                 <div
-                                    className={`px-6 overflow-hidden transition-all duration-200 ${openIndex === index ? 'pb-5 max-h-40' : 'max-h-0'}`}
+                                    className={`overflow-hidden transition-all duration-200 ${openIndex === index ? 'max-h-40 pb-5 px-6' : 'max-h-0'}`}
                                 >
                                     <p className="text-gray-400 leading-relaxed">
                                         {faq.answer}
@@ -128,19 +159,16 @@ function Download() {
             </section>
 
             {/* CTA 섹션 */}
-            <section className="px-6 py-16 border-t border-white/10">
+            <section className="px-6 py-16 md:py-20 border-t border-white/5">
                 <div className="max-w-xl mx-auto text-center">
-                    <h3 className="text-xl font-bold mb-4">
-                        웹으로 먼저 체험해보세요
-                    </h3>
                     <p className="text-gray-400 mb-6">
-                        데스크톱 앱과 동일한 기능을 웹에서도 사용할 수 있어요
+                        설치 없이 바로 시작하고 싶다면
                     </p>
                     <button
                         onClick={() => navigate('/')}
-                        className="bg-white/10 hover:bg-white/20 text-white font-medium px-6 py-3 rounded-xl transition-colors"
+                        className="text-white font-medium hover:text-gray-300 transition-colors underline underline-offset-4"
                     >
-                        웹으로 시작하기
+                        웹 버전으로 시작하기 →
                     </button>
                 </div>
             </section>

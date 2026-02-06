@@ -114,8 +114,23 @@ function BannerCarousel() {
                 )}
             </div>
 
+            {/* 다음 배너 버튼 - 우측, 은은하게 */}
+            <button
+                onClick={() => handleSlideChange((currentSlide + 1) % bannerSlides.length)}
+                className="absolute z-20 right-3 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center transition-all duration-200 group"
+            >
+                <svg
+                    className="w-4 h-4 text-white/60 group-hover:text-white transition-colors"
+                    fill="none"
+                    stroke="currentColor"
+                    viewBox="0 0 24 24"
+                >
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                </svg>
+            </button>
+
             {/* 인디케이터 */}
-            <div className="absolute bottom-4 right-6 flex gap-2">
+            <div className="absolute z-20 bottom-4 left-6 flex gap-2">
                 {bannerSlides.map((_, index) => (
                     <button
                         key={index}
