@@ -151,7 +151,7 @@ export class SmileDetector {
     this.nextTrackerId = 0;
     this.faceTrackers.clear();
     this.lastTimestamp = 0;
-    console.log('[SmileDetector] Started');
+    //console.log('[SmileDetector] Started');
     requestAnimationFrame(this.runDetectionLoop);
   }
 
@@ -166,7 +166,7 @@ export class SmileDetector {
     
     this.faceTrackers.clear();
     this.lastTimestamp = 0;
-    console.log('[SmileDetector] Stopped');
+    //console.log('[SmileDetector] Stopped');
   }
 
   dispose() {
@@ -175,7 +175,7 @@ export class SmileDetector {
     this.faceDetector = null;
     this.session?.release();
     this.session = null;
-    console.log('[SmileDetector] Disposed');
+    //console.log('[SmileDetector] Disposed');
   }
 
   private runDetectionLoop = async (timestamp: number) => {
@@ -353,37 +353,37 @@ export class SmileDetector {
       const currentTime = performance.now() / 1000;
       const isAboveThreshold = tracker.emaSmile > SMILE_THRESHOLD;
 
-      if (this.shouldLog()) {
-        console.log('[SmileDetector] Inference:', {
-          trackerId: tracker.id,
-          smileProb: smileProb.toFixed(4),
-          emaSmile: tracker.emaSmile.toFixed(4),
-          isAboveThreshold,
-          wasConfirmed: tracker.isConfirmedSmile,
-        });
-      }
+      // if (this.shouldLog()) {
+      //   console.log('[SmileDetector] Inference:', {
+      //     trackerId: tracker.id,
+      //     smileProb: smileProb.toFixed(4),
+      //     emaSmile: tracker.emaSmile.toFixed(4),
+      //     isAboveThreshold,
+      //     wasConfirmed: tracker.isConfirmedSmile,
+      //   });
+      // }
 
       if (isAboveThreshold) {
         if (tracker.smileStartTime === null) {
           tracker.smileStartTime = currentTime;
-          if (this.shouldLog()) {
-            console.log('[SmileDetector] 웃음 시작 감지 (시간:', currentTime.toFixed(2), ')');
-          }
+          // if (this.shouldLog()) {
+          //   console.log('[SmileDetector] 웃음 시작 감지 (시간:', currentTime.toFixed(2), ')');
+          // }
         }
         const elapsedTime = currentTime - (tracker.smileStartTime || 0);
         if (elapsedTime >= SMILE_CONFIRM_DURATION) {
           if (!tracker.isConfirmedSmile) {
-            if (this.shouldLog()) {
-              console.log('[SmileDetector] ✅ 웃음 확정! (경과시간:', elapsedTime.toFixed(3), 's)');
-            }
+            // if (this.shouldLog()) {
+            //   console.log('[SmileDetector] ✅ 웃음 확정! (경과시간:', elapsedTime.toFixed(3), 's)');
+            // }
             tracker.isConfirmedSmile = true;
           }
         }
       } else {
         if (tracker.isConfirmedSmile) {
-          if (this.shouldLog()) {
-            console.log('[SmileDetector] 웃음 해제 (emaSmile:', tracker.emaSmile.toFixed(4), ')');
-          }
+          // if (this.shouldLog()) {
+          //   console.log('[SmileDetector] 웃음 해제 (emaSmile:', tracker.emaSmile.toFixed(4), ')');
+          // }
         }
         tracker.smileStartTime = null;
         tracker.isConfirmedSmile = false;
