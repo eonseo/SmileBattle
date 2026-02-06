@@ -4,6 +4,7 @@ import Random from '../pages/Random';
 import Room from '../pages/Room';
 import NotFound from '../pages/NotFound';
 import MainLayout from '../components/layouts/MainLayout';
+import GameLayout from '../components/layouts/GameLayout';
 import OAuthCallback from '../pages/oauth/OAuthCallback';
 import MatchLoad from '../pages/MatchLoad';
 import MatchingScreen from '../pages/MatchingScreen';
@@ -21,26 +22,32 @@ export const router = createBrowserRouter([
     element: <App />,
     errorElement: <NotFound />,
     children: [
+      // WebsocketLayout을 최상위에 두어 모든 페이지에서 연결 유지
       {
-        element: <MainLayout />,
+        element: <WebsocketLayout />,
         children: [
+          // 로비/매칭 페이지 - MainLayout (Footer 있음)
           {
-            // 웹소켓을 최상위로
-            element: <WebsocketLayout />,
+            element: <MainLayout />,
             children: [
               {
-                // 카메라 프리뷰가 필요한 페이지만
+                // 카메라 프리뷰가 필요한 페이지
                 element: <CheckLayout />,
                 children: [
                   { index: true, element: <Random /> },
                   { path: 'room', element: <Room /> },
                 ]
               },
-              // 카메라 프리뷰 없이 웹소켓만 필요한 페이지
               { path: 'match-load', element: <MatchLoad /> },
               { path: 'room/invite', element: <RoomInvite /> },
               { path: 'matching-screen/:roomId', element: <MatchingScreen /> },
               { path: 'room/matching/:roomId', element: <MatchingScreenFriend /> },
+            ],
+          },
+          // 대전 화면 - GameLayout (Footer 없음)
+          {
+            element: <GameLayout />,
+            children: [
               { path: 'countdown/:roomId', element: <Countdown /> },
               { path: 'battle/:roomId', element: <BattleGame /> },
               { path: 'battle-result', element: <BattleResult /> },
