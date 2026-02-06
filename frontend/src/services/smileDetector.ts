@@ -204,6 +204,9 @@ export class SmileDetector {
          let tracker = this.findMatchingTracker(detection);
         if (!tracker) {
           tracker = this.createNewTracker(detection);
+        }else {
+          // ✅✅✅ 핵심 수정: 기존 tracker를 찾았을 때도 lastDetection 업데이트!
+          (tracker as any).lastDetection = detection;
         }
 
         const faceTensor = this.preprocessFace(detection);
