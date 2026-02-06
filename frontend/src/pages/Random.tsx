@@ -1,11 +1,21 @@
-import { useEffect } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { useNavigate, useLocation } from 'react-router-dom'
 import { mediaDeviceStore } from '../stores/mediaDeviceStore'
 import { userStore } from '../stores/userStore'
 import { useModalRouter } from '../hooks/useModalRouter'
 
+interface LocationState {
+    reportSubmitted?: boolean;
+    wasReported?: boolean;
+}
+
 function Random() {
     const navigate = useNavigate()
+    const location = useLocation()
+    const locationState = location.state as LocationState | null
+    const [showReportNoticeModal, setShowReportNoticeModal] = useState(false)
+    const [reportNoticeMessage, setReportNoticeMessage] = useState('')
+
     const {
         currentCameraId,
         currentMicId,
@@ -24,6 +34,20 @@ function Random() {
     } = userStore()
 
     const { openModal } = useModalRouter()
+
+    // 신고 관련 state 처리
+    useEffect(() => {
+        if (locationState?.reportSubmitted) {
+            setReportNoticeMessage('신고가 정상적으로 접수되었습니다.')
+            setShowReportNoticeModal(true)
+            // state 초기화 (뒤로가기 시 다시 표시되지 않도록)
+            navigate(location.pathname, { replace: true, state: {} })
+        } else if (locationState?.wasReported) {
+            setReportNoticeMessage('상대방에 의해 신고되었습니다.')
+            setShowReportNoticeModal(true)
+            navigate(location.pathname, { replace: true, state: {} })
+        }
+    }, [locationState, navigate, location.pathname])
 
     useEffect(() => {
         if (accessToken) {
@@ -163,6 +187,33 @@ function Random() {
                         </button>
                     </div>
                 </>
+            )}
+
+            {/* 신고 알림 모달 */}
+            {showReportNoticeModal && (
+                <div className="fixed inset-0 bg-black/80 flex items-center justify-center z-[1000]">
+                    <div className="bg-[#1a1a1a] p-8 rounded-3xl max-w-sm w-full mx-4 relative">
+                        <button
+                            onClick={() => setShowReportNoticeModal(false)}
+                            className="absolute top-4 right-4 text-gray-400 hover:text-white transition-colors"
+                        >
+                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                                <path d="M18 6L6 18M6 6l12 12"></path>
+                            </svg>
+                        </button>
+                        <div className="text-center pt-4">
+                            <div className="text-4xl mb-4">
+                                {reportNoticeMessage.includes('접수') ? '✅' : '⚠️'}
+                            </div>
+                            <div className="text-xl font-bold text-white mb-2">
+                                알림
+                            </div>
+                            <div className="text-gray-300">
+                                {reportNoticeMessage}
+                            </div>
+                        </div>
+                    </div>
+                </div>
             )}
         </div>
     )

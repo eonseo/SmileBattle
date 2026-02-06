@@ -6,7 +6,7 @@ const SEQUENCE_LENGTH = 5; // AI 모델 입력 형태: (1, 5, 3, 224, 224) - 5�
 const EMA_ALPHA = 0.3;
 const FACE_PADDING = 0.3;
 const IMAGE_SIZE = 224;
-const SMILE_THRESHOLD = 0.7;
+const SMILE_THRESHOLD = 0.85;
 const SMILE_CONFIRM_DURATION = 0.2; // seconds
 
 
@@ -62,7 +62,7 @@ private lastTimestamp = -1;
   }
 
   async initialize(): Promise<void> {
-    console.log('[SmileDetector] Initializing...');
+    // console.log('[SmileDetector] Initializing...');
     try {
       ort.env.wasm.proxy = false; 
       ort.env.wasm.numThreads = 1; 
@@ -82,7 +82,7 @@ private lastTimestamp = -1;
           }
         }
       });
-      console.log('[SmileDetector] ONNX model loaded');
+      // console.log('[SmileDetector] ONNX model loaded');
 
       // Load MediaPipe Face Detector
       const vision = await FilesetResolver.forVisionTasks(
@@ -95,7 +95,7 @@ private lastTimestamp = -1;
         },
         runningMode: 'VIDEO',
       });
-      console.log('[SmileDetector] FaceDetector loaded');
+      // console.log('[SmileDetector] FaceDetector loaded');
     } catch (error) {
       console.error('[SmileDetector] Initialization failed:', error);
       throw error;
@@ -118,7 +118,7 @@ private lastTimestamp = -1;
     this.faceTrackers.clear();
     this.frameBuffer = [];
     this.lastTimestamp = -1;
-    console.log('[SmileDetector] Started');
+    // console.log('[SmileDetector] Started');
     requestAnimationFrame(this.runDetectionLoop);
   }
 
@@ -128,7 +128,7 @@ private lastTimestamp = -1;
     // 프레임 버퍼의 모든 텐서 정리 및 버퍼 비우기
     this.frameBuffer.forEach(tensor => tensor?.dispose());
     this.frameBuffer = []; // 확실하게 버퍼를 비웁니다.
-    console.log('[SmileDetector] Stopped');
+    // console.log('[SmileDetector] Stopped');
   }
 
   dispose() {
@@ -145,7 +145,7 @@ private lastTimestamp = -1;
       this.session = null;
     }
     
-    console.log('[SmileDetector] Disposed');
+    // console.log('[SmileDetector] Disposed');
   }
 
   private runDetectionLoop = async (timestamp: number) => {
@@ -271,7 +271,7 @@ private lastTimestamp = -1;
     const newId = this.nextTrackerId++;
     const newTracker: FaceTracker = {
       id: newId,
-      emaSmile: 0.5,
+      emaSmile: 0,
       smileStartTime: null,
       isConfirmedSmile: false,
       frameCount: 0,
@@ -357,30 +357,30 @@ private lastTimestamp = -1;
       const currentTime = performance.now() / 1000;
       const isAboveThreshold = tracker.emaSmile > SMILE_THRESHOLD;
 
-      console.log('[SmileDetector] Inference:', {
-        trackerId: tracker.id,
-        smileProb: smileProb.toFixed(4),
-        emaSmile: tracker.emaSmile.toFixed(4),
-        isAboveThreshold,
-        wasConfirmed: tracker.isConfirmedSmile,
-      });
+      // console.log('[SmileDetector] Inference:', {
+      //   trackerId: tracker.id,
+      //   smileProb: smileProb.toFixed(4),
+      //   emaSmile: tracker.emaSmile.toFixed(4),
+      //   isAboveThreshold,
+      //   wasConfirmed: tracker.isConfirmedSmile,
+      // });
 
       if (isAboveThreshold) {
         if (tracker.smileStartTime === null) {
           tracker.smileStartTime = currentTime;
-          console.log('[SmileDetector] 웃음 시작 감지 (시간:', currentTime.toFixed(2), ')');
+          // console.log('[SmileDetector] 웃음 시작 감지 (시간:', currentTime.toFixed(2), ')');
         }
         const elapsedTime = currentTime - (tracker.smileStartTime || 0);
         if (elapsedTime >= SMILE_CONFIRM_DURATION) {
           if (!tracker.isConfirmedSmile) {
-            console.log('[SmileDetector] ✅ 웃음 확정! (경과시간:', elapsedTime.toFixed(3), 's)');
+            // console.log('[SmileDetector] ✅ 웃음 확정! (경과시간:', elapsedTime.toFixed(3), 's)');
             tracker.isConfirmedSmile = true;
           }
         }
       } else {
-        if (tracker.isConfirmedSmile) {
-          console.log('[SmileDetector] 웃음 해제 (emaSmile:', tracker.emaSmile.toFixed(4), ')');
-        }
+        // if (tracker.isConfirmedSmile) {
+        //   console.log('[SmileDetector] 웃음 해제 (emaSmile:', tracker.emaSmile.toFixed(4), ')');
+        // }
         tracker.smileStartTime = null;
         tracker.isConfirmedSmile = false;
       }

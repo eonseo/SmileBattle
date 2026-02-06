@@ -4,6 +4,7 @@ import { FaUserCircle, FaSignal } from 'react-icons/fa';
 import { userStore } from '../stores/userStore';
 import { useWebSocket } from '../context/WebsocketContext';
 import { api } from '../lib/axios';
+import electronIcon from '../assets/electron-icon.png';
 
 interface ParticipantStats {
   totalGames: number;
@@ -20,6 +21,7 @@ interface Participant {
   host: boolean;
   stats?: ParticipantStats;
   profileImageUrl?: string | null;
+  electron?: boolean;
 }
 
 interface LocationState {
@@ -39,20 +41,23 @@ interface PlayerScreenProps extends PlayerData {
   isOpponent?: boolean;
   stream?: MediaStream | null;
   isReady: boolean;
+  electron?: boolean;
 }
 
 /**
  * 개별 플레이어 화면 (내 화면 / 상대 화면)
  */
-const PlayerScreen: React.FC<PlayerScreenProps> = ({ 
-  nickname, 
-  wins, 
-  losses, 
+const PlayerScreen: React.FC<PlayerScreenProps> = ({
+  nickname,
+  wins,
+  losses,
   profileImageUrl,
   isOpponent = false,
   stream,
-  isReady 
+  isReady,
+  electron = false
 }) => {
+  const [showElectronTooltip, setShowElectronTooltip] = useState(false);
   return (
     <div 
       className={`
@@ -84,9 +89,27 @@ const PlayerScreen: React.FC<PlayerScreenProps> = ({
                 <FaUserCircle className={`text-[120px] ${isReady ? 'text-neutral-500' : 'text-black'}`} />
               )}
             </div>
-            <h2 className="text-2xl font-medium m-0 text-white mb-8">
-              {nickname}
-            </h2>
+            <div className="relative flex flex-col items-center mb-8">
+              <div className="flex items-center gap-2">
+                {electron && (
+                  <div
+                    className="relative"
+                    onMouseEnter={() => setShowElectronTooltip(true)}
+                    onMouseLeave={() => setShowElectronTooltip(false)}
+                  >
+                    <img src={electronIcon} alt="Electron" className="w-6 h-6" />
+                  </div>
+                )}
+                <h2 className="text-2xl font-medium m-0 text-white">
+                  {nickname}
+                </h2>
+              </div>
+              {electron && showElectronTooltip && (
+                <div className="absolute top-full mt-2 bg-black/90 text-white text-sm px-3 py-2 rounded-lg whitespace-nowrap z-10 border border-white/20">
+                  {nickname}님은 일렉트론 앱을 사용중입니다.
+                </div>
+              )}
+            </div>
           </>
         )}
         
@@ -164,7 +187,8 @@ const MatchingScreen: React.FC = () => {
     profileImageUrl: profileImage,
   };
 
-  // 상대방 찾기 (participants에서 내가 아닌 사람)
+  // 참가자 정보 찾기
+  const myParticipant = participants?.find(p => p.userId === myId);
   const opponent = participants?.find(p => p.userId !== myId);
   const opponentData: PlayerData = {
     nickname: opponent?.nickname || '상대방',
@@ -297,6 +321,7 @@ const MatchingScreen: React.FC = () => {
             losses={myData.losses}
             profileImageUrl={myData.profileImageUrl}
             isReady={isMyReady}
+            electron={myParticipant?.electron}
           />
 
           {/* 상대 화면 */}
@@ -307,6 +332,7 @@ const MatchingScreen: React.FC = () => {
             profileImageUrl={opponentData.profileImageUrl}
             isOpponent={true}
             isReady={isOpponentReady}
+            electron={opponent?.electron}
           />
         </div>
 

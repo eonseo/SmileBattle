@@ -14,6 +14,7 @@ interface JoinByCodeResponse {
     ready: boolean;
     host: boolean;
     profileImageUrl?: string | null;
+    electron?: boolean;
   }[];
 }
 

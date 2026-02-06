@@ -6,6 +6,7 @@ import { userStore } from '../stores/userStore';
 import { mediaDeviceStore } from '../stores/mediaDeviceStore';
 import VideoPreview from '../components/VideoPreview';
 import { api } from '../lib/axios';
+import electronIcon from '../assets/electron-icon.png';
 
 interface ParticipantStats {
   totalGames: number;
@@ -22,6 +23,7 @@ interface Participant {
   host: boolean;
   stats?: ParticipantStats;
   profileImageUrl?: string | null;
+  electron?: boolean;
 }
 
 interface LocationState {
@@ -43,6 +45,7 @@ interface PlayerScreenProps extends PlayerData {
   isReady: boolean;
   isEmpty?: boolean;
   content?: React.ReactNode;
+  electron?: boolean;
 }
 
 const PlayerScreen: React.FC<PlayerScreenProps> = ({
@@ -54,7 +57,9 @@ const PlayerScreen: React.FC<PlayerScreenProps> = ({
   isReady,
   isEmpty = false,
   content,
+  electron = false,
 }) => {
+  const [showElectronTooltip, setShowElectronTooltip] = useState(false);
   const borderStyle = isEmpty ? 'border-white/10' : 'border-[#00ff88]';
 
   return (
@@ -96,7 +101,25 @@ const PlayerScreen: React.FC<PlayerScreenProps> = ({
               </div>
             )}
 
-            <h2 className="text-xl md:text-2xl font-medium text-white mb-6 md:mb-8 tracking-wide">{nickname}</h2>
+            <div className="relative flex flex-col items-center mb-6 md:mb-8">
+              <div className="flex items-center gap-2">
+                {electron && (
+                  <div
+                    className="relative"
+                    onMouseEnter={() => setShowElectronTooltip(true)}
+                    onMouseLeave={() => setShowElectronTooltip(false)}
+                  >
+                    <img src={electronIcon} alt="Electron" className="w-6 h-6" />
+                  </div>
+                )}
+                <h2 className="text-xl md:text-2xl font-medium text-white tracking-wide">{nickname}</h2>
+              </div>
+              {electron && showElectronTooltip && (
+                <div className="absolute top-full mt-2 bg-black/90 text-white text-sm px-3 py-2 rounded-lg whitespace-nowrap z-10 border border-white/20">
+                  {nickname}님은 일렉트론 앱을 사용중입니다.
+                </div>
+              )}
+            </div>
 
             {isReady && (
               <div className="absolute inset-0 flex items-center justify-center rounded-2xl">
@@ -292,11 +315,11 @@ const RoomMatchingScreen: React.FC = () => {
         case 'RESPONSE_PARTICIPANT_JOINED': {
           console.log('[MatchingRoom] PARTICIPANT_JOINED:', payload.data);
           if (payload.data) {
-            const { userId, nickname: joinedNickname, stats: joinedStats, profileImageUrl: joinedProfileImage } = payload.data as { userId: string; nickname: string; stats?: ParticipantStats; profileImageUrl?: string | null };
+            const { userId, nickname: joinedNickname, stats: joinedStats, profileImageUrl: joinedProfileImage, isElectron } = payload.data as { userId: string; nickname: string; stats?: ParticipantStats; profileImageUrl?: string | null; isElectron?: boolean };
             setParticipants((prev) => {
               if (prev.some((p) => p.userId === userId)) return prev;
               console.log('[MatchingRoom] 참가자 추가:', joinedNickname);
-              return [...prev, { userId, nickname: joinedNickname, ready: false, host: false, stats: joinedStats, profileImageUrl: joinedProfileImage }];
+              return [...prev, { userId, nickname: joinedNickname, ready: false, host: false, stats: joinedStats, profileImageUrl: joinedProfileImage, electron: isElectron }];
             });
           }
           break;
@@ -446,6 +469,7 @@ const RoomMatchingScreen: React.FC = () => {
               profileImageUrl={profileImage}
               isHost={false}
               isReady={isMyReady}
+              electron={myParticipant?.electron}
             />
           )}
           {orderedParticipants
@@ -487,6 +511,7 @@ const RoomMatchingScreen: React.FC = () => {
                   isHost={participant.host}
                   isReady={readyState}
                   content={previewContent}
+                  electron={participant.electron}
                 />
               );
             })}
