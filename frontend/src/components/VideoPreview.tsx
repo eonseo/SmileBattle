@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react"
 import { mediaDeviceStore } from "../stores/mediaDeviceStore"
+import { userStore } from "../stores/userStore"
+import { useModalRouter } from "../hooks/useModalRouter"
 import MicVisualizerOverlay from "./MicVisualizerOverlay"
 
 interface VideoPreviewProps {
@@ -34,6 +36,9 @@ function VideoPreview({
         setMicId,
         micStream,
     } = mediaDeviceStore()
+
+    const { accessToken } = userStore()
+    const { openModal } = useModalRouter()
 
     useEffect(() => {
         if (videoRef.current && cameraStream) {
@@ -85,6 +90,10 @@ function VideoPreview({
                     <button
                         className={`rounded-full px-[clamp(16px,2.3vw,32px)] py-[clamp(6px,1vw,16px)] text-[clamp(14px,1.4vw,20px)] mr-2 ${cameraStream ? 'bg-[#00FF88] text-black' : 'bg-gray-600 text-gray-300'}`}
                         onClick={() => {
+                            if (!accessToken) {
+                                openModal('login')
+                                return
+                            }
                             setShowCameraList(!showCameraList)
                             setShowMicList(false)
                             loadCameras()
@@ -95,6 +104,10 @@ function VideoPreview({
                     <button
                         className={`rounded-full px-[clamp(16px,2.3vw,32px)] py-[clamp(6px,1vw,16px)] text-[clamp(14px,1.4vw,20px)] ${micStream ? 'bg-[#00FF88] text-black' : 'bg-gray-600 text-gray-300'}`}
                         onClick={() => {
+                            if (!accessToken) {
+                                openModal('login')
+                                return
+                            }
                             setShowCameraList(false)
                             setShowMicList(!showMicList)
                             loadMics()
