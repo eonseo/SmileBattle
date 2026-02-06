@@ -35,10 +35,16 @@ function VideoPreview({
         stopMic,
         setMicId,
         micStream,
+        initializeFromStorage,
     } = mediaDeviceStore()
 
     const { accessToken } = userStore()
     const { openModal } = useModalRouter()
+
+    // 컴포넌트 마운트 시 저장된 장치로 자동 연결
+    useEffect(() => {
+        initializeFromStorage()
+    }, [])
 
     useEffect(() => {
         if (videoRef.current && cameraStream) {
