@@ -33,6 +33,13 @@ public class StompJwtInterceptor implements ChannelInterceptor {
 		if (accessor.getCommand() == StompCommand.CONNECT) {
 			log.info("connect요청시 토큰 유효성 검증 시작");
 			String bearerToken = accessor.getFirstNativeHeader("Authorization");
+			
+			// null 체크 및 Bearer prefix 검증
+			if (bearerToken == null || !bearerToken.startsWith("Bearer ")) {
+				log.warn("WebSocket 연결 거부: 유효하지 않은 Authorization 헤더");
+				throw new org.springframework.messaging.MessageDeliveryException("유효하지 않은 인증 정보입니다.");
+			}
+			
 			String token = bearerToken.substring(7); // Bearer 뺌
 			Claims claims = jwtTokenProvider.parseClaims(token);
 

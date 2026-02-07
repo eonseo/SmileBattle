@@ -5,6 +5,7 @@ import { userStore } from '../stores/userStore';
 export const api = axios.create({
   baseURL: import.meta.env.VITE_API_URL || '/api',
   timeout: 10000,
+  withCredentials: true, // 쿠키 자동 전송 (HttpOnly Cookie 기반 Refresh Token)
   headers: {
     'Content-Type': 'application/json',
   },
@@ -110,7 +111,8 @@ api.interceptors.response.use(
       }
 
       try {
-        const response = await api.post('/auth/refresh', { refreshToken });
+        // 쿠키에서 자동으로 refresh_token 전송 (withCredentials: true)
+        const response = await api.post('/auth/refresh');
         const { accessToken, refreshToken: newRefreshToken } = response.data.data;
 
         // 새 토큰 저장 (Zustand + localStorage 동기화)

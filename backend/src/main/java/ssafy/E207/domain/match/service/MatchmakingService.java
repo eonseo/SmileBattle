@@ -76,8 +76,8 @@ public class MatchmakingService {
 		}
 	}
 
-	public void removeFromQueue(UUID userId) {
-		waitingQueue.remove(userId);
+	public synchronized void removeFromQueue(UUID userId) {
+		waitingQueue.removeIf(pu -> pu.userId().equals(userId));
 	}
 
 }
