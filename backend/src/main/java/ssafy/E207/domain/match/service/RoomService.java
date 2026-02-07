@@ -307,11 +307,12 @@ public class RoomService {
 		String token1 = connection1.getToken();
 		String token2 = connection2.getToken();
 
-		// 3. 서버 메모리에 세션, 토큰, 롤 저장
-		this.mapSessions.put(session.getSessionId(), session);
-		this.mapSessionNamesTokens.put(session.getSessionId(), new ConcurrentHashMap<>());
-		this.mapSessionNamesTokens.get(session.getSessionId()).put(token1, OpenViduRole.PUBLISHER);
-		this.mapSessionNamesTokens.get(session.getSessionId()).put(token2, OpenViduRole.PUBLISHER);
+		// 3. 서버 메모리에 세션, 토큰, 롤 저장 (키: roomId로 일관성 유지)
+		String sessionKey = String.valueOf(roomId);
+		this.mapSessions.put(sessionKey, session);
+		this.mapSessionNamesTokens.put(sessionKey, new ConcurrentHashMap<>());
+		this.mapSessionNamesTokens.get(sessionKey).put(token1, OpenViduRole.PUBLISHER);
+		this.mapSessionNamesTokens.get(sessionKey).put(token2, OpenViduRole.PUBLISHER);
 		// 4. 방 참가자 DB에 저장
 		RoomParticipant p1 = createAndSaveParticipant(savedRoom, user1, ParticipantRole.PARTICIPANT,
 			pendingUser1.isElectron());

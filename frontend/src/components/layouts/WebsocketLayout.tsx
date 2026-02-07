@@ -23,12 +23,10 @@ const ensureFreshToken = async (): Promise<string | null> => {
 
   if (!isTokenExpired(token)) return token;
 
-  // 토큰 만료 → refreshToken으로 재발급
-  const refreshToken = localStorage.getItem('refreshToken');
-  if (!refreshToken) return null;
-
+  // 토큰 만료 → 쿠키의 refreshToken으로 재발급
   try {
-    const response = await api.post('/auth/refresh', { refreshToken });
+    // 쿠키에서 자동으로 refresh_token 전송 (withCredentials: true)
+    const response = await api.post('/auth/refresh');
     const { accessToken: newAccessToken, refreshToken: newRefreshToken } = response.data.data;
     userStore.getState().setTokens(newAccessToken, newRefreshToken);
     return newAccessToken;
