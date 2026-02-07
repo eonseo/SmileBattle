@@ -1,125 +1,171 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../lib/axios';
 
+// --- UX Writing (Context: Laughter Battle) ---
+// User updated text preserved
+const STEPS = [
+  "접속자 목록을 확인하고 있어요",
+  "웃음 코드가 맞는 상대를 찾는 중이에요",
+  "매칭이 거의 다 됐어요.. 아마도..?",
+];
+
+const TIPS = [
+  "TIP: 아재개그 하나 준비하셨나요? '왕이 넘어지면? 킹콩!'",
+  "TIP: 꼭 얼굴로 웃길 필요 없습니다.",
+  "TIP: 시작하자마자 콧구멍을 벌렁거려 보세요. 필승법입니다.",
+  "TIP: 소품을 활용하면 승률이 올라갑니다.",
+];
+
 const MatchLoad: React.FC = () => {
-  const [seconds, setSeconds] = useState<number>(0);
   const navigate = useNavigate();
-  const hasStarted = useRef(false);
+  
+  // --- State Machine ---
+  const [currentStep, setCurrentStep] = useState(0);
+  const [currentTip, setCurrentTip] = useState(0);
+  const [isCanceling, setIsCanceling] = useState(false); // For exit animation
+  
+  const hasStartedRef = useRef(false);
 
-  // 매칭 시작 API 호출
+  // --- API Interaction ---
   useEffect(() => {
-    if (hasStarted.current) return;
-    hasStarted.current = true;
+    if (hasStartedRef.current) return;
+    hasStartedRef.current = true;
 
-    const startMatchmaking = async () => {
+    const startMatch = async () => {
       try {
-        const res = await api.post('/matchmaking/start');
-        console.log('매칭 대기열 진입 성공:', res.data);
+        await api.post('/matchmaking/start');
+        console.log('Matchmaking started');
       } catch (error) {
-        console.error('매칭 시작 실패:', error);
-        alert('매칭을 시작할 수 없습니다.');
-        navigate('/');
+        console.error('Failed to start matchmaking:', error);
       }
     };
-
-    startMatchmaking();
-  }, [navigate]);
-
-  // 경과 시간 표시용
-  useEffect(() => {
-    const interval = setInterval(() => {
-      setSeconds((s) => s + 1);
-    }, 1000);
-    return () => clearInterval(interval);
+    startMatch();
   }, []);
 
-  // 매칭 취소
-  const handleCancel = async () => {
-    try {
-      const res = await api.post('/matchmaking/cancel');
-      console.log('매칭 취소 성공:', res.data);
-      navigate('/');
-    } catch (error) {
-      console.error('매칭 취소 실패:', error);
-      navigate('/');
-    }
-  };
+  // --- Step & Tip Rotation ---
+  useEffect(() => {
+    const stepInterval = setInterval(() => {
+      setCurrentStep((prev) => (prev + 1) % STEPS.length);
+    }, 10000); // 5s interval
 
-  const formatTime = (totalSeconds: number): string => {
-    const mins = Math.floor(totalSeconds / 60);
-    const secs = totalSeconds % 60;
-    return `${mins}:${secs.toString().padStart(2, '0')}`;
-  };
+    const tipInterval = setInterval(() => {
+      setCurrentTip((prev) => (prev + 1) % TIPS.length);
+    }, 8000); // 6s interval
+
+    return () => {
+      clearInterval(stepInterval);
+      clearInterval(tipInterval);
+    };
+  }, []);
+
+  // --- Cancel Interaction (Click -> Animation -> Exit) ---
+  const handleCancel = useCallback(async () => {
+    // 1. Visually trigger cancellation immediately
+    setIsCanceling(true);
+
+    // 2. API Call (Fire and forget, or await if needed, but we want UI speed)
+    try {
+      await api.post('/matchmaking/cancel');
+    } catch (error) {
+      console.error('Cancel failed', error);
+    }
+
+    // 3. Smooth transition to home
+    setTimeout(() => {
+      navigate('/');
+    }, 700); // Match this with CSS transition duration
+  }, [navigate]);
 
   return (
-    <div className="h-screen flex flex-col items-center justify-center bg-black text-white font-sans p-4 overflow-hidden">
-      {/* 타이머 영역 */}
-      <div className="text-[clamp(3rem,5vw,8rem)] font-black mb-6 tracking-widest tabular-nums">
-        {formatTime(seconds)}
+    <div 
+      className={`
+        w-full h-full flex flex-col items-center justify-center p-6 relative overflow-hidden 
+        transition-all duration-700 ease-in-out
+        ${isCanceling ? 'opacity-0 scale-95 blur-sm' : 'opacity-100 scale-100 blur-0'}
+      `}
+      aria-live="polite"
+    >
+      {/* Container to center content vertically within the frame */}
+      <div className="flex flex-col items-center w-full max-w-sm gap-10">
+        
+        {/* 1. Loader (Rhythmic Equalizer) */}
+        <div className="relative w-40 h-24 flex items-center justify-center gap-1.5">
+          {/* 5 Bars representing Laughter Frequency */}
+          <div className="w-1.5 bg-white/80 rounded-full animate-[equalizer_1s_ease-in-out_infinite]" style={{ animationDelay: '0s' }} />
+          <div className="w-1.5 bg-white/90 rounded-full animate-[equalizer_1s_ease-in-out_infinite]" style={{ animationDelay: '0.1s' }} />
+          <div className="w-1.5 bg-white rounded-full animate-[equalizer_1s_ease-in-out_infinite]" style={{ animationDelay: '0.2s' }} />
+          <div className="w-1.5 bg-white/90 rounded-full animate-[equalizer_1s_ease-in-out_infinite]" style={{ animationDelay: '0.3s' }} />
+          <div className="w-1.5 bg-white/80 rounded-full animate-[equalizer_1s_ease-in-out_infinite]" style={{ animationDelay: '0.4s' }} />
+          
+          {/* Subtle Glow Behind */}
+          <div className="absolute inset-0 bg-white/5 blur-2xl rounded-full scale-75 animate-pulse" />
+        </div>
+
+        {/* 2. Status & Context */}
+        <div className="text-center space-y-2 mt-2">
+          <h1 className="text-[26px] font-bold leading-tight text-white" style={{ fontFamily: 'Yeongdo-Regular, sans-serif' }}>
+            딱 맞는 상대를<br />찾고 있어요
+          </h1>
+          
+          <div className="h-6 flex items-center justify-center">
+             <p key={currentStep} className="text-[15px] text-gray-400 animate-fadeInUp">
+               {STEPS[currentStep]}
+             </p>
+          </div>
+        </div>
+
+        {/* 3. TIP (Compact & Relevant) */}
+        <div className="w-full bg-white/5 rounded-xl px-4 py-3 flex items-start gap-3 border border-white/5 backdrop-blur-sm mt-16">
+           <span className="text-[11px] font-bold text-[#00ff88] mt-0.5 shrink-0 bg-[#00ff88]/10 px-1.5 py-0.5 rounded">TIP</span>
+           <p key={currentTip} className="text-[14px] text-gray-300 leading-snug animate-fadeIn break-keep">
+             {TIPS[currentTip].replace("TIP: ", "")}
+           </p>
+        </div>
+
+        {/* 4. Cancel (Control) */}
+        <div className="w-full flex justify-center pt-2">
+          <button
+            onClick={handleCancel}
+            disabled={isCanceling}
+            className={`
+              relative group px-8 py-3 rounded-full transition-all duration-300
+              ${isCanceling ? 'bg-red-500/10 text-red-400 cursor-not-allowed' : 'hover:bg-white/5 text-gray-500 hover:text-gray-300 cursor-pointer'}
+            `}
+            aria-label="매칭 그만두기"
+          >
+            <span className="text-[15px] font-medium flex items-center gap-2">
+               {isCanceling ? (
+                 <>
+                   <span className="animate-spin text-xs">⏳</span>
+                   <span>그만두는 중...</span>
+                 </>
+               ) : (
+                 "매칭 그만두기"
+               )}
+            </span>
+          </button>
+        </div>
       </div>
-
-      {/* 로딩 원 영역 */}
-      <div className="relative w-[clamp(7rem,8vw,14rem)] h-[clamp(7rem,8vw,14rem)] mb-6">
-        {/* 가이드 배경 고리 (16px 두께) */}
-        <div className="absolute inset-0 border-[16px] border-white/5 rounded-full" />
-
-        {/* 커스텀 스타일이 적용된 스피너 */}
-        <div className="mono-spinner" />
-      </div>
-
-      {/* TIP 영역 */}
-      <div className="max-w-3xl w-full text-center space-y-2 mb-6 bg-white/5 p-5 rounded-2xl backdrop-blur-md border border-white/10 px-8">
-        <p className="text-[clamp(1.125rem,1.5vw,1.75rem)]">
-          <span className="font-bold text-green-500">TIP:</span> 웃기는 방법을 모르겠다고요?
-        </p>
-        <p className="text-[clamp(1rem,1.2vw,1.5rem)] text-white/90 leading-relaxed">
-          과일 성대모사를 해보는 건 어때요?
-        </p>
-      </div>
-
-      {/* 매칭 취소 버튼 */}
-      <button 
-        className="px-6 py-2.5 bg-white text-black rounded-full font-semibold hover:bg-gray-200 transition-all hover:scale-105 active:scale-95 flex items-center gap-2 text-sm"
-        onClick={handleCancel}
-      >
-        <span className="text-base font-light">✕</span>
-        <span>매칭 취소</span>
-      </button>
-
-      {/* CSS-in-JS 스타일 (글로벌 CSS에 추가 권장) */}
+      
       <style>{`
-        .mono-spinner {
-          position: relative;
-          width: 100%;
-          height: 100%;
-          border-radius: 50%;
-          background: conic-gradient(
-            from 0deg, 
-            rgba(255, 255, 255, 1) 0%, 
-            rgba(156, 163, 175, 0.5) 50%, 
-            transparent 100%
-          );
-          -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 16px), black 0);
-          mask: radial-gradient(farthest-side, transparent calc(100% - 16px), black 0);
-          animation: spin 1.2s linear infinite;
+        @keyframes fadeInUp {
+          from { opacity: 0; transform: translateY(10px); }
+          to { opacity: 1; transform: translateY(0); }
         }
-
-        .mono-spinner::after {
-          content: "";
-          position: absolute;
-          top: 0;
-          left: 50%;
-          transform: translateX(-50%);
-          width: 16px;
-          height: 16px;
-          background: #fff;
-          border-radius: 50%;
+        .animate-fadeInUp {
+          animation: fadeInUp 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
         }
-
-        @keyframes spin {
-          from { transform: rotate(0deg); }
-          to { transform: rotate(360deg); }
+        @keyframes fadeIn {
+          from { opacity: 0; }
+          to { opacity: 1; }
+        }
+        .animate-fadeIn {
+          animation: fadeIn 0.8s ease-out forwards;
+        }
+        @keyframes equalizer {
+          0%, 100% { height: 10px; opacity: 0.5; }
+          50% { height: 50px; opacity: 1; }
         }
       `}</style>
     </div>
