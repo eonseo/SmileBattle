@@ -101,33 +101,38 @@ const PlayerScreen: React.FC<PlayerScreenProps> = ({
                 {content}
               </div>
             ) : (
-              <div className={`rounded-full p-5 md:p-6 mb-6 transition-colors duration-300 relative ${isReady ? 'bg-neutral-700' : 'bg-white'}`}>
-                {profileImageUrl ? (
-                  <img
-                    src={profileImageUrl}
-                    alt="profile"
-                    className="w-[100px] h-[100px] md:w-[120px] md:h-[120px] rounded-full object-cover"
-                  />
-                ) : (
-                  <FaUserCircle className={`text-[100px] md:text-[120px] ${isReady ? 'text-neutral-500' : 'text-black'}`} />
-                )}
+             <div className="relative w-32 h-32 md:w-36 md:h-36 rounded-full flex items-center justify-center mb-6">
+                <div className={`w-full h-full rounded-full overflow-hidden border-4 border-black/50 bg-[#2b2b2b] relative transition-all duration-500 ${isReady ? 'brightness-[0.3]' : 'brightness-100'}`}>
+                   {profileImageUrl ? (
+                    <img
+                      src={profileImageUrl}
+                      alt="profile"
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <FaUserCircle className="w-full h-full text-white/20 p-2" />
+                  )}
+                </div>
                 {isHost && (
-                  <div className="absolute -top-6 left-1/2 -translate-x-1/2 text-3xl md:text-4xl text-[#00ff88]">
+                  <div className="absolute -top-4 left-1/2 -translate-x-1/2 text-3xl text-[#00ff88] z-30 drop-shadow-md">
                     <FaCrown />
                   </div>
+                )}
+                
+                {/* Ready Overlay (Rotated Stamp Style) */}
+                {isReady && (
+                    <div className="absolute inset-0 z-20 flex items-center justify-center animate-scaleIn">
+                        <div className="transform -rotate-[15deg] bg-black/80 backdrop-blur-sm border-[4px] border-[#00ff88] px-6 py-2 shadow-[0_0_20px_rgba(0,255,136,0.5)] flex items-center justify-center min-w-[130%] hover:scale-105 transition-transform duration-300">
+                            <span className="text-[#00ff88] font-black text-3xl md:text-4xl tracking-widest drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)]">
+                                READY
+                            </span>
+                        </div>
+                    </div>
                 )}
               </div>
             )}
 
             <h2 className="text-xl md:text-2xl font-medium text-white mb-6 md:mb-8 tracking-wide">{nickname}</h2>
-
-            {isReady && (
-              <div className="absolute inset-0 flex items-center justify-center rounded-2xl">
-                <div className="border-[3px] border-[#00ff88] text-[#00ff88] text-3xl font-bold py-3 px-10 rounded-lg bg-black/80 tracking-[4px] shadow-[0_0_15px_rgba(0,255,136,0.5)]">
-                  READY
-                </div>
-              </div>
-            )}
 
             <div className="flex gap-3 md:gap-4 mt-auto">
               <div className={`py-2 px-4 md:px-6 rounded-full font-medium transition-colors ${isReady ? 'bg-blue-700/60 text-white/80' : 'bg-blue-600 text-white'}`}>
