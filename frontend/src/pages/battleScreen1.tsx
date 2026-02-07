@@ -112,6 +112,9 @@ const BattleGame = () => {
   const detectorRef = useRef<SmileDetector | null>(null);
   const [aiResults, setAiResults] = useState<DetectionResult[]>([]);
   const [isAiReady, setIsAiReady] = useState(false);
+  const remoteDetectorRef = useRef<SmileDetector | null>(null);
+  const [remoteAiResults, setRemoteAiResults] = useState<DetectionResult[]>([]);
+  const [isRemoteAiReady, setIsRemoteAiReady] = useState(false);
   const [showNoFaceWarning, setShowNoFaceWarning] = useState(false);
   const noFaceStartRef = useRef<number | null>(null);
   const noFaceForfeitSentRef = useRef(false);
@@ -142,6 +145,38 @@ const BattleGame = () => {
       detectorRef.current?.dispose();
       detectorRef.current = null;
       console.log('[AI] Smile Detector 정리');
+    };
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    const setupRemoteDetector = async () => {
+      if (!isMyTurn || remoteDetectorRef.current) return;
+      remoteDetectorRef.current = new SmileDetector();
+      try {
+        await remoteDetectorRef.current.initialize();
+        if (!cancelled) {
+          setIsRemoteAiReady(true);
+        }
+      } catch (error) {
+        console.error('[AI] Remote Smile Detector 초기화 실패:', error);
+        remoteDetectorRef.current?.dispose();
+        remoteDetectorRef.current = null;
+      }
+    };
+
+    setupRemoteDetector();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isMyTurn]);
+
+  useEffect(() => {
+    return () => {
+      remoteDetectorRef.current?.dispose();
+      remoteDetectorRef.current = null;
     };
   }, []);
 
@@ -252,6 +287,27 @@ const BattleGame = () => {
     NO_FACE_WARNING_MS,
     NO_FACE_FORFEIT_MS,
   ]);
+
+  useEffect(() => {
+    if (!isMyTurn || !isRemoteAiReady || !remoteVideoRef.current || showCountdown || showTurnResultModal) {
+      remoteDetectorRef.current?.stop();
+      setRemoteAiResults([]);
+      return;
+    }
+
+    const videoEl = remoteVideoRef.current;
+    console.log('[AI] Remote face detection started');
+
+    remoteDetectorRef.current?.start(videoEl, (results) => {
+      setRemoteAiResults(results);
+    });
+
+    return () => {
+      console.log('[AI] Remote face detection stopped');
+      remoteDetectorRef.current?.stop();
+      setRemoteAiResults([]);
+    };
+  }, [isMyTurn, isRemoteAiReady, showCountdown, showTurnResultModal, subscriber]);
 
 
   // --- OpenVidu Setup ---
@@ -377,6 +433,9 @@ const BattleGame = () => {
     if (timerIntervalRef.current) {
       window.clearInterval(timerIntervalRef.current);
     }
+    // 새 턴 타이머 시작 시 이전 턴 플래그 리셋
+    turnSwapSentRef.current = false;
+    turnSwapLockRef.current = false;
 
     timerIntervalRef.current = window.setInterval(() => {
       setTimeRemaining(prev => {
@@ -399,6 +458,9 @@ const BattleGame = () => {
       window.clearInterval(timerIntervalRef.current);
       timerIntervalRef.current = null;
     }
+    // 카운트다운 시작 시 이전 턴 플래그 리셋
+    turnSwapSentRef.current = false;
+    turnSwapLockRef.current = true;
 
     setShowCountdown(true);
     setCountdownNumber(3);
@@ -705,11 +767,11 @@ const BattleGame = () => {
     if (showCountdown) return '';
     // 방어 턴일 때 웃고 있으면 녹색 테두리
     if (!isMyTurn && aiResults.some(r => r.isSmiling)) {
-      return 'shadow-[0_0_0_4px_#34D399]';
+      return 'md:shadow-[0_0_0_4px_#34D399]';
     }
     return isMyTurn
-      ? 'shadow-[0_0_0_4px_#ff4444]'
-      : 'shadow-[0_0_0_4px_#44ff44]';
+      ? 'md:shadow-[0_0_0_4px_#ff4444]'
+      : 'md:shadow-[0_0_0_4px_#44ff44]';
   };
 
   const getOpponentVideoBorderStyle = () => {
@@ -726,7 +788,10 @@ const BattleGame = () => {
       : 'border-green-500 text-green-500';
   };
 
-  const smileProb = aiResults[0]?.smileProb ?? 0;
+  const defenderSmileProb = isMyTurn
+    ? (remoteAiResults[0]?.smileProb ?? 0)
+    : (aiResults[0]?.smileProb ?? 0);
+  const isDefenderSmileReady = isMyTurn ? isRemoteAiReady : isAiReady;
 
   // 승부차기 스타일 점수판 데이터
   const myAttackResults = turnHistory.filter(t => t.attackerId === myUserId);
@@ -756,12 +821,6 @@ const BattleGame = () => {
             <div className="absolute bottom-5 left-5 bg-black/60 px-3 py-1 rounded text-white text-sm">
               나
             </div>
-            {/* Smile detection debug info */}
-            {!isMyTurn && isAiReady && (
-              <div className="absolute bottom-12 left-5 bg-black/60 px-3 py-1 rounded text-white text-sm">
-                웃음 확률: {Math.round(smileProb * 100)}%
-              </div>
-            )}
             <div className="absolute top-5 right-5 flex gap-1">
               <div className="w-1 h-2 bg-white rounded-sm"></div>
               <div className="w-1 h-3 bg-white rounded-sm"></div>
@@ -788,6 +847,11 @@ const BattleGame = () => {
           <div className="text-lg font-bold mt-5 h-10 flex items-center justify-center drop-shadow-md text-white">
             {getGameInfo()}
           </div>
+          {!showCountdown && isDefenderSmileReady && (
+            <div className="text-sm text-white/80 mt-2 drop-shadow-md">
+              웃음 감지: {Math.round(defenderSmileProb * 100)}%
+            </div>
+          )}
         </div>
 
         {/* Opponent video + scoreboard */}
