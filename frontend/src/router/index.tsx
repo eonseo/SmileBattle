@@ -52,6 +52,8 @@ export const router = createBrowserRouter([
               { path: 'countdown/:roomId', element: <Countdown /> },
               { path: 'battle/:roomId', element: <BattleGame /> },
               { path: 'battle-result', element: <BattleResult /> },
+              // TEST ROUTE
+              { path: 'test/countdown', element: <Countdown /> },
             ],
           },
         ],

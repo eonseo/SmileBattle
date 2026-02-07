@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useLocation, useNavigate, useParams, useBlocker } from 'react-router-dom';
-import { FaUserCircle, FaSignal } from 'react-icons/fa';
+import { FaUserCircle, FaSignal, FaCheck, FaTimes } from 'react-icons/fa';
 import { userStore } from '../stores/userStore';
 import { useWebSocket } from '../context/WebsocketContext';
 import { api } from '../lib/axios';
@@ -42,11 +42,9 @@ interface PlayerScreenProps extends PlayerData {
   stream?: MediaStream | null;
   isReady: boolean;
   electron?: boolean;
+  connectionQuality?: 'good' | 'unstable' | 'bad'; // Added prop
 }
 
-/**
- * 개별 플레이어 화면 (내 화면 / 상대 화면)
- */
 const PlayerScreen: React.FC<PlayerScreenProps> = ({
   nickname,
   wins,
@@ -55,79 +53,108 @@ const PlayerScreen: React.FC<PlayerScreenProps> = ({
   isOpponent = false,
   stream,
   isReady,
-  electron = false
+  electron = false,
+  connectionQuality = 'good' // Default to good
 }) => {
   const [showElectronTooltip, setShowElectronTooltip] = useState(false);
+  
+  // Dynamic Styles based on State
+  const containerStyle = isReady
+    ? "border-[#00ff88]/50 shadow-[0_0_20px_rgba(0,255,136,0.1)]"
+    : "border-white/10";
+
+  // Connection Status Color
+  const getConnectionColor = (quality: string) => {
+    switch (quality) {
+        case 'unstable': return 'bg-orange-500';
+        case 'bad': return 'bg-red-500';
+        default: return 'bg-green-500';
+    }
+  };
+
   return (
     <div 
       className={`
-        flex-1 rounded-2xl p-8 min-h-[45vh] flex flex-col relative
-        transition-all duration-300 bg-black border-[3px] border-[#00ff88]
+        relative flex1 rounded-3xl p-6 min-h-[40vh] md:min-h-[50vh] flex flex-col items-center
+        transition-all duration-500 bg-white/5 backdrop-blur-md border ${containerStyle} overflow-hidden group
       `}
     >
-      {/* 상단 영역: 일렉트론 아이콘(좌) + 신호 아이콘(우) */}
-      <div className="flex justify-between items-start mb-5">
-        {/* 일렉트론 아이콘 (좌측 상단) */}
+      {/* Background Ambience */}
+      <div className={`absolute inset-0 bg-gradient-to-b ${isOpponent ? 'from-red-500/5' : 'from-blue-500/5'} to-transparent opacity-50`} />
+      
+      {/* Helper Status (Electron / Connect) */}
+      <div className="w-full flex justify-between items-start z-10 mb-4">
         {electron ? (
           <div
-            className="relative z-20"
+            className="relative"
             onMouseEnter={() => setShowElectronTooltip(true)}
             onMouseLeave={() => setShowElectronTooltip(false)}
           >
-            <img src={electronIcon} alt="Electron" className="w-8 h-8 cursor-pointer bg-white rounded-full p-0.5" />
+            <div className="bg-white/10 p-1.5 rounded-lg border border-white/10">
+               <img src={electronIcon} alt="Electron" className="w-5 h-5 opacity-80" />
+            </div>
             {showElectronTooltip && (
-              <div className="absolute top-full left-0 mt-2 bg-black/90 text-white text-sm px-3 py-2 rounded-lg whitespace-nowrap z-30 border border-white/20">
-                {nickname}님은 일렉트론 앱을 사용중입니다.
+              <div className="absolute top-full left-0 mt-2 bg-black/90 text-white text-xs px-3 py-2 rounded-lg whitespace-nowrap border border-white/20">
+                Electron App 사용자
               </div>
             )}
           </div>
         ) : (
-          <div className="w-6" />
-        )}
-        <FaSignal className="text-2xl text-white" />
-      </div>
-      
-      {/* 비디오 영역 */}
-      <div className="flex-1 flex flex-col items-center justify-center relative">
-        {stream ? (
-          <div className="text-white">Stream Active</div>
-        ) : (
-          <>
-            <div className={`rounded-full p-3 mb-6 transition-colors ${isReady ? 'bg-neutral-700' : 'bg-white'}`}>
-              {profileImageUrl ? (
-                <img
-                  src={profileImageUrl}
-                  alt="프로필"
-                  className="w-[120px] h-[120px] rounded-full object-cover"
-                />
-              ) : (
-                <FaUserCircle className={`text-[120px] ${isReady ? 'text-neutral-500' : 'text-black'}`} />
-              )}
-            </div>
-            <h2 className="text-2xl font-medium m-0 text-white mb-8">
-              {nickname}
-            </h2>
-          </>
+          <div />
         )}
         
-        {/* 준비 완료 오버레이 */}
-        {isReady && (
-          <div className="absolute inset-0 flex items-center justify-center rounded-2xl">
-            <div className="border-[3px] border-[#00ff88] text-[#00ff88] text-3xl font-bold py-3 px-10 rounded-lg bg-black/80 tracking-[4px] shadow-[0_0_15px_rgba(0,255,136,0.5)]">
-              READY
-            </div>
-          </div>
-        )}
+        {/* Live Indicator (Traffic Light) */}
+        <div className={`flex items-center gap-1.5 px-3 py-1 rounded-full border border-white/5 bg-black/20`}>
+            <div className={`w-2 h-2 rounded-full ${getConnectionColor(connectionQuality)} animate-pulse`} />
+            <span className="text-[10px] text-white/50 font-mono">LIVE</span>
+        </div>
       </div>
+      
+      {/* Avatar & Info */}
+      <div className="flex-1 flex flex-col items-center justify-center relative z-10 w-full">
+         
+         {/* Avatar Circle */}
+         <div className="relative w-32 h-32 md:w-40 md:h-40 rounded-full flex items-center justify-center mb-6">
+            {/* Glow Ring */}
+            <div className={`absolute inset-0 rounded-full border border-white/10 ${isReady ? 'animate-pulse border-[#00ff88]/30 shadow-[0_0_30px_rgba(0,255,136,0.2)]' : ''}`} />
+            
+            <div className={`w-full h-full rounded-full overflow-hidden border-4 border-black/50 bg-[#2b2b2b] relative transition-all duration-500 ${isReady ? 'brightness-[0.3]' : 'brightness-100'}`}>
+               {profileImageUrl ? (
+                 <img src={profileImageUrl} alt="Profile" className="w-full h-full object-cover" />
+               ) : (
+                 <FaUserCircle className="w-full h-full text-white/20 p-2" />
+               )}
+            </div>
 
-      {/* 전적 영역 */}
-      <div className="flex gap-4 justify-center mt-auto">
-        <div className={`py-2 px-6 rounded-full font-medium transition-colors ${isReady ? 'bg-blue-700/60 text-white/80' : 'bg-blue-600 text-white'}`}>
-          Win : {wins}
-        </div>
-        <div className={`py-2 px-6 rounded-full font-medium transition-colors ${isReady ? 'bg-red-800/60 text-white/80' : 'bg-red-600 text-white'}`}>
-          Lose : {losses}
-        </div>
+            {/* Ready Overlay (Rotated Stamp Style) */}
+            {isReady && (
+                <div className="absolute inset-0 z-20 flex items-center justify-center animate-scaleIn">
+                    <div className="transform -rotate-[15deg] bg-black/80 backdrop-blur-sm border-[4px] border-[#00ff88] px-6 py-2 shadow-[0_0_20px_rgba(0,255,136,0.5)] flex items-center justify-center min-w-[130%] hover:scale-105 transition-transform duration-300">
+                        <span className="text-[#00ff88] font-black text-3xl md:text-4xl tracking-widest drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)]">
+                            READY
+                        </span>
+                    </div>
+                </div>
+            )}
+         </div>
+
+         {/* Name */}
+         <h2 className="text-2xl md:text-3xl font-bold text-white mb-8 tracking-tight" style={{ fontFamily: 'Yeongdo-Regular, sans-serif' }}>
+           {nickname}
+         </h2>
+
+         {/* Stats (Compact Pills) */}
+         <div className="flex items-center gap-3 w-full max-w-[200px]">
+            <div className="flex-1 flex flex-col items-center bg-white/5 rounded-xl py-3 border border-white/5 group-hover:border-white/10 transition-colors">
+                <span className="text-[10px] text-white/40 uppercase tracking-wider mb-1">Win</span>
+                <span className="text-xl font-bold text-blue-400">{wins}</span>
+            </div>
+            <div className="w-[1px] h-8 bg-white/10" />
+            <div className="flex-1 flex flex-col items-center bg-white/5 rounded-xl py-3 border border-white/5 group-hover:border-white/10 transition-colors">
+                <span className="text-[10px] text-white/40 uppercase tracking-wider mb-1">Lose</span>
+                <span className="text-xl font-bold text-red-400">{losses}</span>
+            </div>
+         </div>
       </div>
     </div>
   );
@@ -307,55 +334,116 @@ const MatchingScreen: React.FC = () => {
 
   return (
     <>
-      {/* 플레이어 화면 + 컨트롤 섹션 */}
-      <div className="w-full max-w-[90vw] mb-16">
-        {/* 플레이어 화면 컨테이너 */}
-        <div className="flex flex-col lg:flex-row gap-6 mb-8">
-          {/* 내 화면 */}
-          <PlayerScreen
-            nickname={myData.nickname}
-            wins={myData.wins}
-            losses={myData.losses}
-            profileImageUrl={myData.profileImageUrl}
-            isReady={isMyReady}
-            electron={myParticipant?.electron}
-          />
-
-          {/* 상대 화면 */}
-          <PlayerScreen
-            nickname={opponentData.nickname}
-            wins={opponentData.wins}
-            losses={opponentData.losses}
-            profileImageUrl={opponentData.profileImageUrl}
-            isOpponent={true}
-            isReady={isOpponentReady}
-            electron={opponent?.electron}
-          />
+      {/* Play Area Container */}
+      <div className="w-full max-w-6xl px-4 mb-8 flex flex-col items-center">
+        
+        {/* Match Title */}
+        <div className="mb-10 text-center animate-fadeIn">
+            <h2 className="text-white/50 text-sm font-bold tracking-[0.3em] uppercase mb-2">Match Found</h2>
+            <div className="w-12 h-1 bg-[#00ff88]/50 mx-auto rounded-full" />
         </div>
 
-        {/* 컨트롤 바 */}
-        <div className="flex items-center justify-center relative">
+        {/* Players & VS Container */}
+        <div className="flex flex-col md:flex-row items-center justify-center gap-6 md:gap-12 w-full relative">
+          
+          {/* Player 1 (Me) */}
+          <div className="w-full md:w-[45%] z-10 animate-fadeInLeft">
+             <PlayerScreen
+                nickname={myData.nickname}
+                wins={myData.wins}
+                losses={myData.losses}
+                profileImageUrl={myData.profileImageUrl}
+                isReady={isMyReady}
+                electron={myParticipant?.electron}
+                connectionQuality="good" // Mocked for now, can be dynamic later
+             />
+          </div>
+
+          {/* VS Divider (Fixed: Simplified for robustness) */}
+          <div className="relative z-20 flex flex-col items-center justify-center shrink-0 animate-scaleIn delay-300">
+             <span 
+                className="text-6xl md:text-8xl font-black italic text-[#00ff88] drop-shadow-[0_0_20px_rgba(0,255,136,0.4)]" 
+                style={{ fontFamily: 'Yeongdo-Regular, sans-serif' }}
+             >
+               VS
+             </span>
+          </div>
+
+          {/* Player 2 (Opponent) */}
+          <div className="w-full md:w-[45%] z-10 animate-fadeInRight">
+             <PlayerScreen
+                nickname={opponentData.nickname}
+                wins={opponentData.wins}
+                losses={opponentData.losses}
+                profileImageUrl={opponentData.profileImageUrl}
+                isOpponent={true}
+                isReady={isOpponentReady}
+                electron={opponent?.electron}
+                connectionQuality="good" // Mocked
+             />
+          </div>
+        </div>
+
+        {/* Controls Section */}
+        <div className="flex flex-col items-center gap-6 mt-12 w-full max-w-md animate-fadeInUp delay-500">
+          
+          {/* Ready Button (Reverted to Solid/Bordered Style) */}
           <button
-            className={`
-              py-3.5 px-10 text-lg font-bold rounded-lg cursor-pointer
-              transition-all duration-300 hover:scale-105
+             className={`
+              w-full py-4 text-xl font-bold rounded-2xl cursor-pointer
+              transition-all duration-200 transform active:scale-[0.98]
+              flex items-center justify-center gap-2
               ${isMyReady
-                ? 'border-[3px] border-[#00ff88] bg-[#00ff88] text-black hover:bg-[#00dd77]'
-                : 'border-[3px] border-[#00ff88] bg-transparent text-[#00ff88]'
+                ? 'bg-transparent border-2 border-[#00ff88] text-[#00ff88] hover:bg-[#00ff88]/10'
+                : 'bg-[#00ff88] border-2 border-[#00ff88] text-black hover:bg-[#00e67a] hover:border-[#00e67a] shadow-[0_0_20px_rgba(0,255,136,0.3)] hover:shadow-[0_0_30px_rgba(0,255,136,0.5)]'
               }
             `}
             onClick={handleReady}
           >
-            {isMyReady ? '취소' : 'READY'}
+            {isMyReady ? (
+               <>
+                 <span>준비 취소</span>
+                 <FaTimes />
+               </>
+            ) : (
+               <>
+                 <span>GAME READY</span>
+                 <FaCheck />
+               </>
+            )}
           </button>
+          
+          {/* Skip Button (Updated Text) */}
           <button
             onClick={handleSkip}
-            className="absolute right-0 py-2.5 px-5 text-sm font-medium rounded-lg border border-gray-600 text-gray-400 hover:text-white hover:border-gray-400 transition-colors"
+            className="text-white/40 text-sm font-medium hover:text-white transition-colors flex items-center gap-2 py-2 px-6 rounded-full hover:bg-white/5 group"
           >
-            건너뛰기 &rarr;
+            다른 상대 찾기 
+            <span className="group-hover:translate-x-1 transition-transform">→</span>
           </button>
         </div>
+
       </div>
+
+      <style>{`
+        @keyframes fadeInLeft {
+            from { opacity: 0; transform: translateX(-20px); }
+            to { opacity: 1; transform: translateX(0); }
+        }
+        .animate-fadeInLeft { animation: fadeInLeft 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+        
+        @keyframes fadeInRight {
+            from { opacity: 0; transform: translateX(20px); }
+            to { opacity: 1; transform: translateX(0); }
+        }
+        .animate-fadeInRight { animation: fadeInRight 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+
+        @keyframes scaleIn {
+            from { opacity: 0; transform: scale(0.5); }
+            to { opacity: 1; transform: scale(1); }
+        }
+        .animate-scaleIn { animation: scaleIn 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) forwards; }
+      `}</style>
 
       {/* 양쪽 모두 준비 완료 시 표시 */}
       {isMyReady && isOpponentReady && (
