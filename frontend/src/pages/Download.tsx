@@ -35,8 +35,8 @@ function Download() {
     };
 
     const handleDownload = () => {
-        // TODO: 실제 다운로드 URL로 변경
-        window.open('https://github.com/your-repo/releases/latest', '_blank');
+        // Prod MinIO URL (dist.zip)
+        window.location.href = 'https://i14e207.p.ssafy.io/objects/electron-builds/dist.zip';
     };
 
     return (
